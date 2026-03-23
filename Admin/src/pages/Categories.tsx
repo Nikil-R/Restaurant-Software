@@ -64,6 +64,16 @@ const IcoUpload = () => (
     <path d="M20.39 18.39A5 5 0 0 0 18 9h-1.26A8 8 0 1 0 3 16.3"/>
   </svg>
 )
+const IcoGrid = () => (
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+    <rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/>
+  </svg>
+)
+const IcoList = () => (
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+    <line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/>
+  </svg>
+)
 
 interface ModalProps {
   mode: 'add' | 'edit'
@@ -187,10 +197,14 @@ const Categories: React.FC = () => {
   const [showAdd,    setShowAdd]    = useState(false)
   const [editCat,    setEditCat]    = useState<Category | null>(null)
   const [deleteCat,  setDeleteCat]  = useState<Category | null>(null)
+  const [viewMode,   setViewMode]   = useState<'cards' | 'table'>('cards')
+  const [activeBubble, setActiveBubble] = useState<number | null>(null)
 
   const filtered = categories.filter(c =>
     c.name.toLowerCase().includes(search.toLowerCase())
   )
+
+  const activeCatData = activeBubble !== null ? categories.find(c => c.id === activeBubble) : null
 
   const handleAdd = (name: string, image: string | null, itemCount: number) => {
     setCategories(p => [...p, { id: _nextId++, name, image, itemCount }])
@@ -227,7 +241,7 @@ const Categories: React.FC = () => {
               onChange={e => setSearch(e.target.value)}
             />
           </div>
-          
+
           <button className="theme-toggle-btn inline" onClick={toggleTheme} title="Toggle Theme">
             {isDark ? <SunIcon /> : <MoonIcon />}
           </button>
@@ -238,14 +252,111 @@ const Categories: React.FC = () => {
         </div>
       </div>
 
-      <div className="section-toolbar">
-        <span className="section-title">All Categories</span>
+      {/* Category Bubbles - right-aligned strip below search bar */}
+      <div className="bubbles-strip">
+        {categories.map(cat => (
+          <button
+            key={cat.id}
+            className={`category-bubble${activeBubble === cat.id ? ' active' : ''}`}
+            onClick={() => setActiveBubble(prev => prev === cat.id ? null : cat.id)}
+            title={cat.name}
+          >
+            {cat.image
+              ? <img src={cat.image} alt={cat.name} className="bubble-img" />
+              : <span className="bubble-placeholder">{cat.name.charAt(0)}</span>
+            }
+          </button>
+        ))}
+      </div>
+
+      {/* Category Items Popup */}
+      {activeCatData && (
+        <div className="cat-popup-overlay" onClick={() => setActiveBubble(null)}>
+          <div className="cat-popup-box" onClick={e => e.stopPropagation()}>
+            <div className="cat-popup-header">
+              {activeCatData.image && <img src={activeCatData.image} alt={activeCatData.name} className="cat-popup-img" />}
+              <div>
+                <h3>{activeCatData.name}</h3>
+                <span className="cat-popup-count">{activeCatData.itemCount} ITEMS</span>
+              </div>
+              <button className="modal-close" onClick={() => setActiveBubble(null)}><IcoClose /></button>
+            </div>
+            <div className="cat-popup-body">
+              {Array.from({ length: activeCatData.itemCount }, (_, i) => (
+                <div key={i} className="cat-popup-item">
+                  <span className="cat-popup-item-icon">🍽️</span>
+                  <span>{activeCatData.name} Item #{i + 1}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      <div className="view-actions-row">
+        <div className="view-toggle-group">
+          <button 
+            className={`view-toggle-btn ${viewMode === 'cards' ? 'active' : ''}`}
+            onClick={() => setViewMode('cards')}
+            title="Card View"
+          >
+            <IcoGrid />
+          </button>
+          <button 
+            className={`view-toggle-btn ${viewMode === 'table' ? 'active' : ''}`}
+            onClick={() => setViewMode('table')}
+            title="Table View"
+          >
+            <IcoList />
+          </button>
+        </div>
       </div>
 
       {filtered.length === 0 ? (
         <div className="empty-state">
           <div className="empty-state-icon">📂</div>
           <h3>No categories found</h3>
+        </div>
+      ) : viewMode === 'cards' ? (
+        <div className="category-grid">
+          {filtered.map((cat) => (
+            <div key={cat.id} className="category-card">
+              <div className="card-image-wrap">
+                {cat.image ? (
+                  <img src={cat.image} alt={cat.name} />
+                ) : (
+                  <div className="card-image-placeholder">No Image</div>
+                )}
+              </div>
+              <div className="card-content">
+                <div className="card-header">
+                  <div>
+                    <h3 className="card-name">{cat.name}</h3>
+                    <span className="card-id">#{cat.id}</span>
+                  </div>
+                  <div className="card-actions">
+                    <button 
+                      className="btn-card-action" 
+                      onClick={() => setEditCat(cat)} 
+                      title="Edit"
+                    >
+                      <IcoEdit />
+                    </button>
+                    <button 
+                      className="btn-card-action delete" 
+                      onClick={() => setDeleteCat(cat)} 
+                      title="Delete"
+                    >
+                      <IcoTrash />
+                    </button>
+                  </div>
+                </div>
+                <div className="card-stats">
+                  <span className="card-item-count">{cat.itemCount} ITEMS</span>
+                </div>
+              </div>
+            </div>
+          ))}
         </div>
       ) : (
         <div className="table-container">
