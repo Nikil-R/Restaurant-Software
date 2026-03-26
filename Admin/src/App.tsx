@@ -5,6 +5,7 @@ import DashboardLayout from './layouts/DashboardLayout'
 import Dashboard from './pages/Dashboard'
 import Categories from './pages/Categories'
 import FoodProducts from './pages/FoodProducts'
+import Inventory from './pages/Inventory'
 
 const App: React.FC = () => {
   return (
@@ -15,6 +16,7 @@ const App: React.FC = () => {
           <Route index element={<Dashboard />} />
           <Route path="categories" element={<Categories />} />
           <Route path="food-products" element={<FoodProducts />} />
+          <Route path="inventory" element={<Inventory />} />
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

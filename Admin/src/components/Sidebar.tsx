@@ -1,5 +1,5 @@
 import React from 'react'
-import { NavLink, useNavigate } from 'react-router-dom'
+import { NavLink } from 'react-router-dom'
 
 const DashboardIcon = () => (
   <svg className="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -21,24 +21,63 @@ const FoodIcon = () => (
   </svg>
 )
 
-const LogoutIcon = () => (
-  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-    <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/>
+const InventoryIcon = () => (
+  <svg className="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/>
+    <polyline points="7.5 4.21 12 6.81 16.5 4.21"/>
+    <polyline points="7.5 19.79 7.5 14.6 3 12"/>
+    <polyline points="21 12 16.5 14.6 16.5 19.79"/>
+    <polyline points="12 22.08 12 16.8"/>
+  </svg>
+)
+
+const AnalyticsIcon = () => (
+  <svg className="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/>
+  </svg>
+)
+
+const BillingIcon = () => (
+  <svg className="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <rect x="3" y="4" width="18" height="16" rx="2"/><line x1="3" y1="10" x2="21" y2="10"/>
+  </svg>
+)
+
+const OrderIcon = () => (
+  <svg className="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>
+  </svg>
+)
+
+const HistoryIcon = () => (
+  <svg className="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 .49-9"/>
+  </svg>
+)
+
+const TableIcon = () => (
+  <svg className="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="9" y1="21" x2="9" y2="9"/>
+  </svg>
+)
+
+const StaffIcon = () => (
+  <svg className="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+  </svg>
+)
+
+const SettingsIcon = () => (
+  <svg className="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.6 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09A1.65 1.65 0 0 0 15 4.6a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9c.36.52.86.88 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
   </svg>
 )
 
 const Sidebar: React.FC = () => {
-  const navigate = useNavigate()
-
-  const handleLogout = () => {
-    localStorage.removeItem('isAdminLoggedIn')
-    navigate('/')
-  }
-
   return (
     <aside className="sidebar">
       <div className="sidebar-brand">
-        <div className="sidebar-brand-icon">R</div>
+        <div className="sidebar-brand-icon">🍴</div>
         <div>
           <div className="sidebar-brand-text">RestaurantOS</div>
           <div className="sidebar-brand-sub">Admin Panel</div>
@@ -47,17 +86,6 @@ const Sidebar: React.FC = () => {
 
       <div className="sidebar-section-label">Overview</div>
       <nav className="sidebar-nav">
-        <NavLink
-          to="/dashboard"
-          end
-          className={({ isActive }) => `nav-item${isActive ? ' active' : ''}`}
-        >
-          <DashboardIcon />
-          Dashboard
-        </NavLink>
-
-        <div className="sidebar-section-label" style={{ padding: '14px 0 6px', fontSize: '9.5px' }}>Menu Management</div>
-
         <NavLink
           to="/dashboard/categories"
           className={({ isActive }) => `nav-item${isActive ? ' active' : ''}`}
@@ -74,10 +102,62 @@ const Sidebar: React.FC = () => {
           Food Products
         </NavLink>
 
-        <button className="nav-item" onClick={handleLogout} style={{ marginTop: 'auto' }}>
-          <LogoutIcon />
-          Admin Login
+        <NavLink
+          to="/dashboard/inventory"
+          className={({ isActive }) => `nav-item${isActive ? ' active' : ''}`}
+        >
+          <InventoryIcon />
+          Inventory
+        </NavLink>
+
+        <div className="sidebar-section-label" style={{ padding: '14px 0 6px', fontSize: '9.5px' }}>Billing & POS</div>
+
+        <button className="nav-item nav-item-static" type="button">
+          <BillingIcon />
+          Billing & POS
         </button>
+
+        <button className="nav-item nav-item-static" type="button">
+          <AnalyticsIcon />
+          Analytics
+        </button>
+
+        <div className="sidebar-section-label" style={{ padding: '14px 0 6px', fontSize: '9.5px' }}>Orders</div>
+
+        <button className="nav-item nav-item-static" type="button">
+          <OrderIcon />
+          Active Orders
+        </button>
+
+        <button className="nav-item nav-item-static" type="button">
+          <HistoryIcon />
+          Order History
+        </button>
+
+        <button className="nav-item nav-item-static" type="button">
+          <TableIcon />
+          Table Management
+        </button>
+
+        <div className="sidebar-section-label" style={{ padding: '14px 0 6px', fontSize: '9.5px' }}>Settings</div>
+
+        <button className="nav-item nav-item-static" type="button">
+          <StaffIcon />
+          Staff
+        </button>
+
+        <button className="nav-item nav-item-static" type="button">
+          <SettingsIcon />
+          Settings
+        </button>
+
+        <div className="sidebar-user-card">
+          <div className="sidebar-user-avatar">A</div>
+          <div>
+            <div className="sidebar-user-name">Admin User</div>
+            <div className="sidebar-user-role">Super Admin</div>
+          </div>
+        </div>
       </nav>
     </aside>
   )
