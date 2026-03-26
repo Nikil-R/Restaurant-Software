@@ -11,6 +11,7 @@ D:\Resturant pos\backend\src\main\java\com\restaurant\pos\controller\AuthControl
 D:\Resturant pos\backend\src\main\java\com\restaurant\pos\entity\ActiveToken.java
 D:\Resturant pos\backend\src\main\java\com\restaurant\pos\entity\EmailOtp.java
 D:\Resturant pos\backend\src\main\java\com\restaurant\pos\entity\User.java
+D:\Resturant pos\backend\src\main\java\com\restaurant\pos\entity\Role.java
 D:\Resturant pos\backend\src\main\java\com\restaurant\pos\entity\Token.java
 D:\Resturant pos\backend\src\main\java\com\restaurant\pos\security\JwtUtils.java
 D:\Resturant pos\backend\src\main\java\com\restaurant\pos\service\AuthService.java

@@ -24,6 +24,10 @@ public class User {
     @Column(nullable = false, unique = true)
     private String mobile;
 
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    private Role role;
+
     @Column(name = "password_hash", nullable = false)
     private String password;
 

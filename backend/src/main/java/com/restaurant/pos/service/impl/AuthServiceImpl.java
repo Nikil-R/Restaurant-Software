@@ -48,6 +48,7 @@ public class AuthServiceImpl implements AuthService {
         user.setEmail(signUpRequest.getEmail());
         user.setMobile(signUpRequest.getMobile());
         user.setPassword(encoder.encode(signUpRequest.getPassword()));
+        user.setRole(com.restaurant.pos.entity.Role.ADMIN);
 
         userRepository.save(user);
 

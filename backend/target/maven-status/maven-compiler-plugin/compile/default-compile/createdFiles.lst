@@ -17,3 +17,4 @@ com\restaurant\pos\security\UserDetailsServiceImpl.class
 com\restaurant\pos\repository\UserRepository.class
 com\restaurant\pos\service\impl\AuthServiceImpl.class
 com\restaurant\pos\dto\LoginRequest.class
+com\restaurant\pos\entity\Role.class
