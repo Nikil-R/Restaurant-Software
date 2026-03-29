@@ -1,23 +1,62 @@
 import React, { useState, useRef } from 'react'
 import { useTheme } from '../layouts/DashboardLayout'
+import { Pencil } from 'lucide-react'
 
 interface Category {
   id: number
   name: string
+  description: string
   image: string | null
   itemCount: number
+  active: boolean
+}
+
+interface FoodItem {
+  id: number
+  name: string
+  price: number
+  status: 'ACTIVE' | 'INACTIVE'
+  image: string
 }
 
 const SEED: Category[] = [
-  { id: 1, name: 'Starters',     image: '/starters.png', itemCount: 12 },
-  { id: 2, name: 'Main Course',  image: '/main.png',     itemCount: 24 },
-  { id: 3, name: 'Beverages',    image: '/beverages.png', itemCount: 18 },
-  { id: 4, name: 'Desserts',     image: '/desserts.png',  itemCount: 9  },
-  { id: 5, name: 'Grills',       image: '/grills.png',    itemCount: 15 },
-  { id: 6, name: 'Soups',        image: '/soups.png',     itemCount: 7  },
+  { id: 1, name: 'Starters',    description: 'Appetizers & finger foods', image: '/starters.png',   itemCount: 12, active: true },
+  { id: 2, name: 'Main Course', description: 'Hearty entrees & signature dishes', image: '/main.png',        itemCount: 24, active: true },
+  { id: 3, name: 'Beverages',   description: 'Refreshing hot & cold drinks', image: '/beverages.png',   itemCount: 18, active: true },
+  { id: 4, name: 'Desserts',    description: 'Sweet treats & pastries', image: '/desserts.png',    itemCount: 9,  active: true },
+  { id: 5, name: 'Grills',      description: 'BBQ meats & smoked specials', image: '/grills.png',      itemCount: 15, active: false },
+  { id: 6, name: 'Soups',       description: 'Warm, comforting bowls', image: '/soups.png',       itemCount: 7,  active: true },
 ]
 
-const MAX_ITEMS = 100
+// Mock food items per category
+const FOOD_ITEMS: Record<string, FoodItem[]> = {
+  Starters: [
+    { id: 101, name: 'Caesar Salad', price: 8.99, status: 'ACTIVE', image: 'https://loremflickr.com/80/80/salad?lock=1' },
+    { id: 102, name: 'Paneer Tikka', price: 9.99, status: 'ACTIVE', image: 'https://loremflickr.com/80/80/indian,appetizer?lock=2' },
+    { id: 103, name: 'Spring Rolls', price: 6.49, status: 'INACTIVE', image: 'https://loremflickr.com/80/80/springroll?lock=3' },
+  ],
+  'Main Course': [
+    { id: 201, name: 'Butter Chicken', price: 14.99, status: 'ACTIVE', image: 'https://loremflickr.com/80/80/chicken,curry?lock=10' },
+    { id: 202, name: 'Veg Biryani', price: 11.99, status: 'ACTIVE', image: 'https://loremflickr.com/80/80/biryani?lock=11' },
+    { id: 203, name: 'Pasta Arrabiata', price: 13.49, status: 'ACTIVE', image: 'https://loremflickr.com/80/80/pasta?lock=12' },
+  ],
+  Beverages: [
+    { id: 301, name: 'Mango Lassi', price: 4.49, status: 'INACTIVE', image: 'https://loremflickr.com/80/80/mango,drink?lock=20' },
+    { id: 302, name: 'Iced Coffee', price: 3.99, status: 'ACTIVE', image: 'https://loremflickr.com/80/80/coffee?lock=21' },
+  ],
+  Desserts: [
+    { id: 401, name: 'Chocolate Lava Cake', price: 6.99, status: 'ACTIVE', image: 'https://loremflickr.com/80/80/chocolate,cake?lock=30' },
+    { id: 402, name: 'Blueberry Cheesecake', price: 7.99, status: 'INACTIVE', image: 'https://loremflickr.com/80/80/cheesecake?lock=31' },
+  ],
+  Grills: [
+    { id: 501, name: 'BBQ Ribeye Steak', price: 24.99, status: 'ACTIVE', image: 'https://loremflickr.com/80/80/steak?lock=40' },
+    { id: 502, name: 'Grilled Chicken', price: 18.99, status: 'ACTIVE', image: 'https://loremflickr.com/80/80/grilled,chicken?lock=41' },
+  ],
+  Soups: [
+    { id: 601, name: 'Tom Yum Soup', price: 7.49, status: 'ACTIVE', image: 'https://loremflickr.com/80/80/soup?lock=50' },
+    { id: 602, name: 'French Onion Soup', price: 6.99, status: 'ACTIVE', image: 'https://loremflickr.com/80/80/onion,soup?lock=51' },
+  ],
+}
 
 const SunIcon = () => (
   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
@@ -37,20 +76,6 @@ const IcoSearch = () => (
 const IcoPlus = () => (
   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round">
     <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
-  </svg>
-)
-const IcoEdit = () => (
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-    <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
-    <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>
-  </svg>
-)
-const IcoTrash = () => (
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-    <polyline points="3 6 5 6 21 6"/>
-    <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>
-    <path d="M10 11v6"/><path d="M14 11v6"/>
-    <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/>
   </svg>
 )
 const IcoClose = () => (
@@ -74,20 +99,28 @@ const IcoList = () => (
     <line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/>
   </svg>
 )
+const IcoArrowLeft = () => (
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+    <line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/>
+  </svg>
+)
 
 interface ModalProps {
   mode: 'add' | 'edit'
   initial?: Category
-  onSave: (name: string, image: string | null, itemCount: number) => void
+  onSave: (name: string, description: string, image: string | null, itemCount: number) => void
   onClose: () => void
 }
 
+const MAX_ITEMS = 100
+
 const CategoryModal: React.FC<ModalProps> = ({ mode, initial, onSave, onClose }) => {
-  const [name, setName]           = useState(initial?.name ?? '')
-  const [image, setImage]         = useState<string | null>(initial?.image ?? null)
-  const [itemCount, setItemCount] = useState<number>(initial?.itemCount ?? 0)
-  const [err, setErr]             = useState('')
-  const fileRef                   = useRef<HTMLInputElement>(null)
+  const [name, setName]               = useState(initial?.name ?? '')
+  const [description, setDescription] = useState(initial?.description ?? '')
+  const [image, setImage]             = useState<string | null>(initial?.image ?? null)
+  const [itemCount, setItemCount]     = useState<number>(initial?.itemCount ?? 0)
+  const [err, setErr]                 = useState('')
+  const fileRef                       = useRef<HTMLInputElement>(null)
 
   const readFile = (file: File) => {
     const r = new FileReader()
@@ -97,7 +130,7 @@ const CategoryModal: React.FC<ModalProps> = ({ mode, initial, onSave, onClose })
 
   const handleSave = () => {
     if (!name.trim()) { setErr('Category name is required.'); return }
-    onSave(name.trim(), image, itemCount)
+    onSave(name.trim(), description.trim(), image, itemCount)
   }
 
   return (
@@ -117,6 +150,15 @@ const CategoryModal: React.FC<ModalProps> = ({ mode, initial, onSave, onClose })
               onChange={e => { setName(e.target.value); setErr('') }}
             />
             {err && <span style={{ fontSize: 11, color: '#e11d48' }}>{err}</span>}
+          </div>
+          <div className="form-field">
+            <label>Description</label>
+            <input
+              type="text"
+              placeholder="e.g. Appetizers & finger foods"
+              value={description}
+              onChange={e => setDescription(e.target.value)}
+            />
           </div>
           <div className="form-field">
             <label>Number of Items</label>
@@ -165,245 +207,247 @@ const CategoryModal: React.FC<ModalProps> = ({ mode, initial, onSave, onClose })
   )
 }
 
-const ConfirmDelete: React.FC<{
-  name: string
-  onConfirm: () => void
-  onCancel: () => void
-}> = ({ name, onConfirm, onCancel }) => (
-  <div className="modal-overlay" onClick={e => e.target === e.currentTarget && onCancel()}>
-    <div className="modal-box confirm-box">
-      <div className="modal-header">
-        <h3>Delete Category</h3>
-        <button className="modal-close" onClick={onCancel}><IcoClose /></button>
-      </div>
-      <div className="modal-body">
-        <div className="confirm-icon">🗑️</div>
-        <p>Are you sure you want to delete <strong>"{name}"</strong>?</p>
-      </div>
-      <div className="modal-footer">
-        <button className="btn-cancel" onClick={onCancel}>Cancel</button>
-        <button className="btn-danger" onClick={onConfirm}>Yes, Delete</button>
-      </div>
-    </div>
-  </div>
-)
-
 let _nextId = SEED.length + 1
 
 const Categories: React.FC = () => {
   const { isDark, toggleTheme } = useTheme()
   const [categories, setCategories] = useState<Category[]>(SEED)
-  const [search,     setSearch]     = useState('')
-  const [showAdd,    setShowAdd]    = useState(false)
-  const [editCat,    setEditCat]    = useState<Category | null>(null)
-  const [deleteCat,  setDeleteCat]  = useState<Category | null>(null)
-  const [viewMode,   setViewMode]   = useState<'cards' | 'table'>('cards')
-  const [activeBubble, setActiveBubble] = useState<number | null>(null)
+  const [search, setSearch]         = useState('')
+  const [showAdd, setShowAdd]       = useState(false)
+  const [editCat, setEditCat]       = useState<Category | null>(null)
+  const [viewMode, setViewMode]     = useState<'cards' | 'table'>('cards')
+  const [selectedCat, setSelectedCat] = useState<Category | null>(null)
 
   const filtered = categories.filter(c =>
-    c.name.toLowerCase().includes(search.toLowerCase())
+    c.name.toLowerCase().includes(search.toLowerCase()) || 
+    c.description.toLowerCase().includes(search.toLowerCase())
   )
 
-  const activeCatData = activeBubble !== null ? categories.find(c => c.id === activeBubble) : null
-
-  const handleAdd = (name: string, image: string | null, itemCount: number) => {
-    setCategories(p => [...p, { id: _nextId++, name, image, itemCount }])
+  const handleAdd = (name: string, description: string, image: string | null, itemCount: number) => {
+    setCategories(p => [...p, { id: _nextId++, name, description, image, itemCount, active: true }])
     setShowAdd(false)
   }
 
-  const handleEdit = (name: string, image: string | null, itemCount: number) => {
+  const handleEdit = (name: string, description: string, image: string | null, itemCount: number) => {
     if (!editCat) return
-    setCategories(p => p.map(c => c.id === editCat.id ? { ...c, name, image, itemCount } : c))
+    setCategories(p => p.map(c => c.id === editCat.id ? { ...c, name, description, image, itemCount } : c))
     setEditCat(null)
   }
 
-  const handleDelete = () => {
-    if (!deleteCat) return
-    setCategories(p => p.filter(c => c.id !== deleteCat.id))
-    setDeleteCat(null)
+  const toggleActive = (id: number) => {
+    setCategories(p => p.map(c => c.id === id ? { ...c, active: !c.active } : c))
   }
+
+  // Foods to show for selected category
+  const catFoods = selectedCat ? (FOOD_ITEMS[selectedCat.name] ?? []) : []
 
   return (
     <div className="categories-page">
-      <div className="page-header">
+      {/* ── Navigation Bar ── */}
+      <nav className="categories-navbar">
         <div className="page-header-left">
-          <h1>Categories</h1>
-          <div className="page-sub">
-            {categories.length} {categories.length === 1 ? 'category' : 'categories'}
-          </div>
-        </div>
-        <div className="page-header-actions">
-          <div className="search-bar">
-            <IcoSearch />
-            <input
-              placeholder="Search..."
-              value={search}
-              onChange={e => setSearch(e.target.value)}
-            />
-          </div>
-
-          <button className="theme-toggle-btn inline" onClick={toggleTheme} title="Toggle Theme">
-            {isDark ? <SunIcon /> : <MoonIcon />}
-          </button>
-
-          <button className="btn-primary" onClick={() => setShowAdd(true)}>
-            <IcoPlus /> Add Category
-          </button>
-        </div>
-      </div>
-
-      {/* Category Bubbles - right-aligned strip below search bar */}
-      <div className="bubbles-strip">
-        {categories.map(cat => (
-          <button
-            key={cat.id}
-            className={`category-bubble${activeBubble === cat.id ? ' active' : ''}`}
-            onClick={() => setActiveBubble(prev => prev === cat.id ? null : cat.id)}
-            title={cat.name}
-          >
-            {cat.image
-              ? <img src={cat.image} alt={cat.name} className="bubble-img" />
-              : <span className="bubble-placeholder">{cat.name.charAt(0)}</span>
-            }
-          </button>
-        ))}
-      </div>
-
-      {/* Category Items Popup */}
-      {activeCatData && (
-        <div className="cat-popup-overlay" onClick={() => setActiveBubble(null)}>
-          <div className="cat-popup-box" onClick={e => e.stopPropagation()}>
-            <div className="cat-popup-header">
-              {activeCatData.image && <img src={activeCatData.image} alt={activeCatData.name} className="cat-popup-img" />}
+          {selectedCat ? (
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+              <button
+                className="cat-back-btn"
+                onClick={() => setSelectedCat(null)}
+                title="Back to categories"
+              >
+                <IcoArrowLeft />
+              </button>
               <div>
-                <h3>{activeCatData.name}</h3>
-                <span className="cat-popup-count">{activeCatData.itemCount} ITEMS</span>
+                <h1>{selectedCat.name}</h1>
+                <div className="page-sub">{catFoods.length} products in this category</div>
               </div>
-              <button className="modal-close" onClick={() => setActiveBubble(null)}><IcoClose /></button>
             </div>
-            <div className="cat-popup-body">
-              {Array.from({ length: activeCatData.itemCount }, (_, i) => (
-                <div key={i} className="cat-popup-item">
-                  <span className="cat-popup-item-icon">🍽️</span>
-                  <span>{activeCatData.name} Item #{i + 1}</span>
+          ) : (
+            <div>
+              <h1 style={{fontSize: 26, margin: 0, fontWeight: 800, marginTop: -4}}>Categories</h1>
+              <div className="page-sub" style={{marginTop: 4, fontWeight: 600}}>
+                {categories.length} {categories.length === 1 ? 'category' : 'categories'}
+              </div>
+            </div>
+          )}
+        </div>
+
+        {!selectedCat && (
+          <div className="page-header-actions">
+            <div className="search-bar">
+              <IcoSearch />
+              <input
+                placeholder="Search..."
+                value={search}
+                onChange={e => setSearch(e.target.value)}
+              />
+            </div>
+
+            <button className="theme-toggle-btn inline" onClick={toggleTheme} title="Toggle Theme">
+              {isDark ? <SunIcon /> : <MoonIcon />}
+            </button>
+
+            <button className="btn-primary" onClick={() => setShowAdd(true)}>
+              <IcoPlus /> Add Category
+            </button>
+          </div>
+        )}
+      </nav>
+
+      {/* ── Category Food Products Panel ── */}
+      {selectedCat ? (
+        <div className="cat-products-panel">
+          {catFoods.length === 0 ? (
+            <div className="empty-state">
+              <div className="empty-state-icon">🍽️</div>
+              <h3>No products in {selectedCat.name}</h3>
+            </div>
+          ) : (
+            <div className="cat-products-grid">
+              {catFoods.map(item => (
+                <div key={item.id} className="cat-product-card">
+                  <div className="cat-product-img-wrap">
+                    <img src={item.image} alt={item.name} />
+                  </div>
+                  <div className="cat-product-info">
+                    <div className="cat-product-name">{item.name}</div>
+                    <div className="cat-product-price">${item.price.toFixed(2)}</div>
+                    <span className={`cat-product-status ${item.status === 'ACTIVE' ? 'active' : 'inactive'}`}>
+                      {item.status}
+                    </span>
+                  </div>
                 </div>
               ))}
             </div>
-          </div>
-        </div>
-      )}
-
-      <div className="view-actions-row">
-        <div className="view-toggle-group">
-          <button 
-            className={`view-toggle-btn ${viewMode === 'cards' ? 'active' : ''}`}
-            onClick={() => setViewMode('cards')}
-            title="Card View"
-          >
-            <IcoGrid />
-          </button>
-          <button 
-            className={`view-toggle-btn ${viewMode === 'table' ? 'active' : ''}`}
-            onClick={() => setViewMode('table')}
-            title="Table View"
-          >
-            <IcoList />
-          </button>
-        </div>
-      </div>
-
-      {filtered.length === 0 ? (
-        <div className="empty-state">
-          <div className="empty-state-icon">📂</div>
-          <h3>No categories found</h3>
-        </div>
-      ) : viewMode === 'cards' ? (
-        <div className="category-grid">
-          {filtered.map((cat) => (
-            <div key={cat.id} className="category-card">
-              <div className="card-image-wrap">
-                {cat.image ? (
-                  <img src={cat.image} alt={cat.name} />
-                ) : (
-                  <div className="card-image-placeholder">No Image</div>
-                )}
-              </div>
-              <div className="card-content">
-                <div className="card-header">
-                  <div>
-                    <h3 className="card-name">{cat.name}</h3>
-                    <span className="card-id">#{cat.id}</span>
-                  </div>
-                  <div className="card-actions">
-                    <button 
-                      className="btn-card-action" 
-                      onClick={() => setEditCat(cat)} 
-                      title="Edit"
-                    >
-                      <IcoEdit />
-                    </button>
-                    <button 
-                      className="btn-card-action delete" 
-                      onClick={() => setDeleteCat(cat)} 
-                      title="Delete"
-                    >
-                      <IcoTrash />
-                    </button>
-                  </div>
-                </div>
-                <div className="card-stats">
-                  <span className="card-item-count">{cat.itemCount} ITEMS</span>
-                </div>
-              </div>
-            </div>
-          ))}
+          )}
         </div>
       ) : (
-        <div className="table-container">
-          <table className="category-table">
-            <thead>
-              <tr>
-                <th>ID</th>
-                <th>Image</th>
-                <th>Category Name</th>
-                <th>Items</th>
-                <th style={{ textAlign: 'right' }}>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filtered.map((cat) => (
-                <tr key={cat.id}>
-                  <td><span className="table-id">#{cat.id}</span></td>
-                  <td>
-                    <div className="table-img">
-                      {cat.image 
-                        ? <img src={cat.image} alt={cat.name} /> 
-                        : <div style={{ fontSize: 10, color: '#94a3b8' }}>N/A</div>
-                      }
+        <>
+          {/* ── View Toggle Row ── */}
+          <div className="view-actions-row">
+            <div className="view-toggle-group">
+              <button
+                className={`view-toggle-btn ${viewMode === 'cards' ? 'active' : ''}`}
+                onClick={() => setViewMode('cards')}
+                title="Card View"
+              >
+                <IcoGrid />
+              </button>
+              <button
+                className={`view-toggle-btn ${viewMode === 'table' ? 'active' : ''}`}
+                onClick={() => setViewMode('table')}
+                title="Table View"
+              >
+                <IcoList />
+              </button>
+            </div>
+          </div>
+
+          {filtered.length === 0 ? (
+            <div className="empty-state">
+              <div className="empty-state-icon">📂</div>
+              <h3>No categories found</h3>
+            </div>
+          ) : viewMode === 'cards' ? (
+            /* ── Card View ── */
+            <div className="category-grid">
+              {filtered.map(cat => (
+                <div
+                  key={cat.id}
+                  className="category-card"
+                  onClick={() => setSelectedCat(cat)}
+                  style={{ cursor: 'pointer' }}
+                >
+                  <div className="card-image-wrap">
+                    {cat.image ? (
+                      <img src={cat.image} alt={cat.name} />
+                    ) : (
+                      <div className="card-image-placeholder">No Image</div>
+                    )}
+                  </div>
+                  <div className="card-content">
+                    <div className="card-header">
+                      <div>
+                        <h3 className="card-name">{cat.name}</h3>
+                        <div className="card-description">{cat.description || 'No description provided'}</div>
+                      </div>
+                      <div className="card-actions">
+                        <button
+                          className="btn-card-edit"
+                          onClick={e => { e.stopPropagation(); setEditCat(cat) }}
+                          title="Edit"
+                        >
+                          <Pencil size={15} strokeWidth={2.2} />
+                        </button>
+                      </div>
                     </div>
-                  </td>
-                  <td><span className="table-name">{cat.name}</span></td>
-                  <td><span className="table-badge">{cat.itemCount} ITEMS</span></td>
-                  <td>
-                    <div className="table-actions" style={{ justifyContent: 'flex-end' }}>
-                      <button className="btn-table-action" onClick={() => setEditCat(cat)} title="Edit">
-                        <IcoEdit />
-                      </button>
-                      <button className="btn-table-action delete" onClick={() => setDeleteCat(cat)} title="Delete">
-                        <IcoTrash />
-                      </button>
+                    <div className="card-stats">
+                      <span className="card-item-count">{cat.itemCount} ITEMS</span>
                     </div>
-                  </td>
-                </tr>
+                  </div>
+                </div>
               ))}
-            </tbody>
-          </table>
-        </div>
+            </div>
+          ) : (
+            /* ── Table View ── */
+            <div className="table-container">
+              <table className="category-table">
+                <thead>
+                  <tr>
+                    <th>Category</th>
+                    <th>Image</th>
+                    <th>Description</th>
+                    <th>Items</th>
+                    <th style={{ textAlign: 'right' }}>Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filtered.map(cat => (
+                    <tr key={cat.id}>
+                      <td>
+                        <span
+                          className="table-name"
+                          style={{ cursor: 'pointer' }}
+                          onClick={() => setSelectedCat(cat)}
+                        >
+                          {cat.name}
+                        </span>
+                      </td>
+                      <td>
+                        <div
+                          className="table-img"
+                          style={{ cursor: 'pointer' }}
+                          onClick={() => setSelectedCat(cat)}
+                        >
+                          {cat.image
+                            ? <img src={cat.image} alt={cat.name} />
+                            : <div style={{ fontSize: 10, color: '#94a3b8' }}>N/A</div>
+                          }
+                        </div>
+                      </td>
+                      <td><span className="table-id">{cat.description}</span></td>
+                      <td><span className="table-badge">{cat.itemCount} ITEMS</span></td>
+                      <td>
+                        <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+                          <button
+                            className={`cat-status-toggle ${cat.active ? 'active' : 'inactive'}`}
+                            onClick={(e) => { e.stopPropagation(); toggleActive(cat.id); }}
+                            title={cat.active ? 'Mark as Inactive' : 'Mark as Active'}
+                          >
+                            <span className="cat-status-dot" />
+                            {cat.active ? 'Active' : 'Inactive'}
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </>
       )}
 
-      {showAdd   && <CategoryModal mode="add"  onSave={handleAdd}  onClose={() => setShowAdd(false)} />}
-      {editCat   && <CategoryModal mode="edit" initial={editCat}   onSave={handleEdit} onClose={() => setEditCat(null)} />}
-      {deleteCat && <ConfirmDelete name={deleteCat.name} onConfirm={handleDelete} onCancel={() => setDeleteCat(null)} />}
+      {showAdd  && <CategoryModal mode="add"  onSave={handleAdd}  onClose={() => setShowAdd(false)} />}
+      {editCat  && <CategoryModal mode="edit" initial={editCat}   onSave={handleEdit} onClose={() => setEditCat(null)} />}
     </div>
   )
 }

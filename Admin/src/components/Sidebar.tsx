@@ -1,5 +1,5 @@
-import React from 'react'
-import { NavLink } from 'react-router-dom'
+import React, { useState } from 'react'
+import { NavLink, useNavigate } from 'react-router-dom'
 
 const DashboardIcon = () => (
   <svg className="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -73,7 +73,31 @@ const SettingsIcon = () => (
   </svg>
 )
 
+const LoginIcon = () => (
+  <svg className="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" y1="12" x2="3" y2="12"/>
+  </svg>
+)
+
+const LogoutIcon = () => (
+  <svg className="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/>
+  </svg>
+)
+
 const Sidebar: React.FC = () => {
+  const navigate = useNavigate()
+  const [showAuthMenu, setShowAuthMenu] = useState(false)
+
+  const handleLogout = () => {
+    localStorage.removeItem('isAdminLoggedIn')
+    navigate('/', { replace: true })
+  }
+
+  const handleLogin = () => {
+    navigate('/', { replace: true })
+  }
+
   return (
     <aside className="sidebar">
       <div className="sidebar-brand">
@@ -84,7 +108,7 @@ const Sidebar: React.FC = () => {
         </div>
       </div>
 
-      <div className="sidebar-section-label">Overview</div>
+      <div className="sidebar-section-label" style={{ fontSize: '13px' }}>Overview</div>
       <nav className="sidebar-nav">
         <NavLink
           to="/dashboard/categories"
@@ -110,55 +134,88 @@ const Sidebar: React.FC = () => {
           Inventory
         </NavLink>
 
-        <div className="sidebar-section-label" style={{ padding: '14px 0 6px', fontSize: '9.5px' }}>Billing & POS</div>
+        <div className="sidebar-section-label" style={{ padding: '14px 0 6px', fontSize: '13px' }}>Billing & POS</div>
 
-        <button className="nav-item nav-item-static" type="button">
+        <button className="nav-item nav-item-static" type="button" style={{ fontFamily: 'inherit', fontSize: '15px' }}>
           <BillingIcon />
           Billing & POS
         </button>
 
-        <button className="nav-item nav-item-static" type="button">
+        <button className="nav-item nav-item-static" type="button" style={{ fontFamily: 'inherit', fontSize: '15px' }}>
           <AnalyticsIcon />
           Analytics
         </button>
 
-        <div className="sidebar-section-label" style={{ padding: '14px 0 6px', fontSize: '9.5px' }}>Orders</div>
+        <div className="sidebar-section-label" style={{ padding: '14px 0 6px', fontSize: '13px' }}>Orders</div>
 
-        <button className="nav-item nav-item-static" type="button">
+        <button className="nav-item nav-item-static" type="button" style={{ fontFamily: 'inherit', fontSize: '15px' }}>
           <OrderIcon />
           Active Orders
         </button>
 
-        <button className="nav-item nav-item-static" type="button">
+        <button className="nav-item nav-item-static" type="button" style={{ fontFamily: 'inherit', fontSize: '15px' }}>
           <HistoryIcon />
           Order History
         </button>
 
-        <button className="nav-item nav-item-static" type="button">
+        <button className="nav-item nav-item-static" type="button" style={{ fontFamily: 'inherit', fontSize: '15px' }}>
           <TableIcon />
           Table Management
         </button>
 
-        <div className="sidebar-section-label" style={{ padding: '14px 0 6px', fontSize: '9.5px' }}>Settings</div>
+        <div className="sidebar-section-label" style={{ padding: '14px 0 6px', fontSize: '13px' }}>Settings</div>
 
-        <button className="nav-item nav-item-static" type="button">
+        <button className="nav-item nav-item-static" type="button" style={{ fontFamily: 'inherit', fontSize: '15px' }}>
           <StaffIcon />
           Staff
         </button>
 
-        <button className="nav-item nav-item-static" type="button">
+        <button className="nav-item nav-item-static" type="button" style={{ fontFamily: 'inherit', fontSize: '15px' }}>
           <SettingsIcon />
           Settings
         </button>
 
-        <div className="sidebar-user-card">
-          <div className="sidebar-user-avatar">A</div>
-          <div>
-            <div className="sidebar-user-name">Admin User</div>
-            <div className="sidebar-user-role">Super Admin</div>
-          </div>
-        </div>
       </nav>
+
+      {/* Auth / User section at the bottom */}
+      <div className="sidebar-bottom">
+        <div 
+          className="sidebar-user-card" 
+          onClick={() => setShowAuthMenu(!showAuthMenu)}
+          style={{ cursor: 'pointer', transition: 'background 0.2s', ...(showAuthMenu ? { background: 'rgba(255,255,255,.1)' } : {}) }}
+        >
+          <div className="sidebar-user-avatar">A</div>
+          <div style={{ flex: 1 }}>
+            <div className="sidebar-user-name" style={{ fontSize: '14px' }}>Admin User</div>
+            <div className="sidebar-user-role" style={{ fontSize: '12px' }}>Super Admin</div>
+          </div>
+          <svg style={{ width: 16, height: 16, color: 'rgba(255,255,255,0.5)', transform: showAuthMenu ? 'rotate(180deg)' : 'rotate(0deg)', transition: 'transform 0.2s' }} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <polyline points="6 9 12 15 18 9"/>
+          </svg>
+        </div>
+        
+        {showAuthMenu && (
+          <div style={{ display: 'flex', gap: '8px', marginTop: '10px', animation: 'fadeIn 0.2s ease' }}>
+            <button 
+              className="sidebar-admin-btn" 
+              onClick={handleLogin} 
+              title="Switch User / Login"
+              style={{ fontFamily: 'inherit', fontSize: '13px', justifyContent: 'center' }}
+            >
+              <LoginIcon /> Login
+            </button>
+            
+            <button 
+              className="sidebar-admin-btn" 
+              onClick={handleLogout} 
+              title="Logout"
+              style={{ fontFamily: 'inherit', fontSize: '13px', justifyContent: 'center' }}
+            >
+              <LogoutIcon /> Logout
+            </button>
+          </div>
+        )}
+      </div>
     </aside>
   )
 }
