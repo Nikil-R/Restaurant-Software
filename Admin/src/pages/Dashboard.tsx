@@ -20,17 +20,17 @@ interface TableItem {
 
 // ---- Mock Data ----
 const ORDERS: Order[] = [
-  { id: '#ORD-1042', type: 'Dine-In',   customer: 'Table 04',  amount: '$45.00',  status: 'Preparing' },
-  { id: '#ORD-1041', type: 'Delivery',  typeDetail: 'UberEats', customer: 'Mike R.',  amount: '$32.50',  status: 'Ready for Pickup' },
-  { id: '#ORD-1040', type: 'Takeaway',  customer: 'Walk-in',   amount: '$18.00',  status: 'Completed' },
-  { id: '#ORD-1039', type: 'Dine-In',   customer: 'Table 12',  amount: '$112.00', status: 'Paid' },
-  { id: '#ORD-1038', type: 'Delivery',  typeDetail: 'DoorDash', customer: 'Sarah W.', amount: '$42.80',  status: 'Preparing' },
+  { id: '#ORD-1042', type: 'Dine-In',   customer: 'Table 04',  amount: '₹45.00',  status: 'Preparing' },
+  { id: '#ORD-1041', type: 'Delivery',  typeDetail: 'UberEats', customer: 'Mike R.',  amount: '₹32.50',  status: 'Ready for Pickup' },
+  { id: '#ORD-1040', type: 'Takeaway',  customer: 'Walk-in',   amount: '₹18.00',  status: 'Completed' },
+  { id: '#ORD-1039', type: 'Dine-In',   customer: 'Table 12',  amount: '₹112.00', status: 'Paid' },
+  { id: '#ORD-1038', type: 'Delivery',  typeDetail: 'DoorDash', customer: 'Sarah W.', amount: '₹42.80',  status: 'Preparing' },
 ]
 
 const TABLES: TableItem[] = [
   { id: 'T-01', state: 'occupied',  seats: 4, seatsUsed: 2, time: '45m' },
   { id: 'T-02', state: 'available', seats: 4, seatsUsed: 0 },
-  { id: 'T-03', state: 'billing',   seats: 4, seatsUsed: 4, amount: '$84.50' },
+  { id: 'T-03', state: 'billing',   seats: 4, seatsUsed: 4, amount: '₹84.50' },
   { id: 'T-04', state: 'occupied',  seats: 6, seatsUsed: 6, time: '1h 15m' },
 ]
 
@@ -60,10 +60,9 @@ const TrendUpIcon = () => (
     <polyline points="17 6 23 6 23 12"/>
   </svg>
 )
-const DollarIcon = () => (
+const RupeeIcon = () => (
   <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#94a3b8" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-    <line x1="12" y1="1" x2="12" y2="23"/>
-    <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>
+    <path d="M6 3h12M6 8h12M14.5 21L6 13h4c6 0 6-10 0-10"/>
   </svg>
 )
 const ClipboardIcon = () => (
@@ -214,9 +213,13 @@ const Dashboard: React.FC = () => {
   const [isCalendarOpen, setIsCalendarOpen] = useState(false)
   
   // Modals
-  const [activeModal, setActiveModal] = useState<'none' | 'new_order' | 'table_details'>('none')
+  const [activeModal, setActiveModal] = useState<'none' | 'new_order' | 'table_details' | 'profile'>('none')
   const [modalTypeOptions, setModalTypeOptions] = useState<Order['type']>('Dine-In')
   const [selectedTable, setSelectedTable] = useState<TableItem | null>(null)
+
+  // Profile Data
+  const [profileData, setProfileData] = useState({ name: 'Sarah Jenkins', role: 'Manager · Main Branch', email: 'admin@os' })
+  const [editProfileData, setEditProfileData] = useState(profileData)
 
   // Form entries
   const [customerName, setCustomerName] = useState('')
@@ -255,7 +258,7 @@ const Dashboard: React.FC = () => {
       id: `#ORD-${1043 + orders.length}`,
       type: modalTypeOptions,
       customer: customerName,
-      amount: orderAmount.startsWith('$') ? orderAmount : `$${orderAmount}`,
+      amount: orderAmount.startsWith('₹') ? orderAmount : `₹${orderAmount}`,
       status: 'Preparing'
     }
     setOrders([newOrder, ...orders])
@@ -277,7 +280,7 @@ const Dashboard: React.FC = () => {
         } else if (statusTo === 'occupied') {
            return { ...t, state: statusTo, seatsUsed: t.seats, time: '0m', amount: undefined }
         } else if (statusTo === 'billing') {
-           return { ...t, state: statusTo, amount: '$' + (Math.random() * 50 + 20).toFixed(2) }
+           return { ...t, state: statusTo, amount: '₹' + (Math.random() * 500 + 200).toFixed(2) }
         }
       }
       return t
@@ -349,15 +352,14 @@ const Dashboard: React.FC = () => {
             >
               <div className="db-user-avatar">SJ</div>
               <div className="db-user-info">
-                <div className="db-user-name">Sarah Jenkins</div>
-                <div className="db-user-role">Manager · Main Branch</div>
+                <div className="db-user-name">{profileData.name}</div>
+                <div className="db-user-role">{profileData.role}</div>
               </div>
               <ChevronDownIcon />
             </div>
             {isAdminMenuOpen && (
               <div className="db-dropdown-menu">
-                <button className="db-dropdown-item" onClick={() => { setIsAdminMenuOpen(false); showNotification('Opening Profile...'); }}>Profile</button>
-                <button className="db-dropdown-item" onClick={() => { setIsAdminMenuOpen(false); showNotification('Opening Settings...'); }}>Settings</button>
+                <button className="db-dropdown-item" onClick={() => { setIsAdminMenuOpen(false); setEditProfileData(profileData); setActiveModal('profile'); }}>Profile</button>
                 <button className="db-dropdown-item db-dropdown-item--danger" onClick={handleLogout}>Logout</button>
               </div>
             )}
@@ -421,9 +423,9 @@ const Dashboard: React.FC = () => {
         <div className="db-stat-card">
           <div className="db-stat-top">
             <span className="db-stat-label">Gross Sales (Today)</span>
-            <span className="db-stat-icon"><DollarIcon /></span>
+            <span className="db-stat-icon"><RupeeIcon /></span>
           </div>
-          <div className="db-stat-value">$2,854.50</div>
+          <div className="db-stat-value">₹2,85,450</div>
           <div className="db-stat-trend db-trend-up">
             <TrendUpIcon /> +14.5% from yesterday
           </div>
@@ -445,7 +447,7 @@ const Dashboard: React.FC = () => {
             <span className="db-stat-label">Avg. Order Value</span>
             <span className="db-stat-icon"><CircleInfoIcon /></span>
           </div>
-          <div className="db-stat-value">$20.10</div>
+          <div className="db-stat-value">₹2,010</div>
           <div className="db-stat-trend db-trend-neutral">— No change</div>
         </div>
         {/* Online Orders */}
@@ -673,6 +675,50 @@ const Dashboard: React.FC = () => {
               )}
               <div style={{ flex: 1 }}></div>
               <button className="db-btn db-btn--secondary" onClick={() => setActiveModal('none')}>Close</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {activeModal === 'profile' && (
+        <div className="db-modal-overlay" onClick={() => setActiveModal('none')}>
+          <div className="db-modal-content" onClick={e => e.stopPropagation()}>
+            <div className="db-modal-header">
+              <h3 className="db-modal-title">Edit Profile</h3>
+              <button className="db-modal-close" onClick={() => setActiveModal('none')}><CloseIcon /></button>
+            </div>
+            
+            <div className="db-form-group">
+              <span className="db-form-label">Name</span>
+              <input 
+                type="text" 
+                className="db-form-input" 
+                value={editProfileData.name}
+                onChange={e => setEditProfileData({ ...editProfileData, name: e.target.value })}
+              />
+            </div>
+            <div className="db-form-group">
+              <span className="db-form-label">Role</span>
+              <input 
+                type="text" 
+                className="db-form-input" 
+                value={editProfileData.role}
+                onChange={e => setEditProfileData({ ...editProfileData, role: e.target.value })}
+              />
+            </div>
+            <div className="db-form-group">
+              <span className="db-form-label">Email</span>
+              <input 
+                type="email" 
+                className="db-form-input" 
+                value={editProfileData.email}
+                onChange={e => setEditProfileData({ ...editProfileData, email: e.target.value })}
+              />
+            </div>
+
+            <div className="db-modal-actions">
+              <button className="db-btn db-btn--secondary" onClick={() => setActiveModal('none')}>Cancel</button>
+              <button className="db-btn db-btn--primary" onClick={() => { setProfileData(editProfileData); setActiveModal('none'); showNotification('Profile updated'); }}>Save Changes</button>
             </div>
           </div>
         </div>
