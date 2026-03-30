@@ -7,7 +7,6 @@ interface Category {
   name: string
   description: string
   image: string | null
-  itemCount: number
   active: boolean
 }
 
@@ -20,12 +19,12 @@ interface FoodItem {
 }
 
 const SEED: Category[] = [
-  { id: 1, name: 'Starters',    description: 'Appetizers & finger foods', image: '/starters.png',   itemCount: 12, active: true },
-  { id: 2, name: 'Main Course', description: 'Hearty entrees & signature dishes', image: '/main.png',        itemCount: 24, active: true },
-  { id: 3, name: 'Beverages',   description: 'Refreshing hot & cold drinks', image: '/beverages.png',   itemCount: 18, active: true },
-  { id: 4, name: 'Desserts',    description: 'Sweet treats & pastries', image: '/desserts.png',    itemCount: 9,  active: true },
-  { id: 5, name: 'Grills',      description: 'BBQ meats & smoked specials', image: '/grills.png',      itemCount: 15, active: false },
-  { id: 6, name: 'Soups',       description: 'Warm, comforting bowls', image: '/soups.png',       itemCount: 7,  active: true },
+  { id: 1, name: 'Starters',    description: 'Appetizers & finger foods', image: '/starters.png',   active: true },
+  { id: 2, name: 'Main Course', description: 'Hearty entrees & signature dishes', image: '/main.png',        active: true },
+  { id: 3, name: 'Beverages',   description: 'Refreshing hot & cold drinks', image: '/beverages.png',   active: true },
+  { id: 4, name: 'Desserts',    description: 'Sweet treats & pastries', image: '/desserts.png',    active: true },
+  { id: 5, name: 'Grills',      description: 'BBQ meats & smoked specials', image: '/grills.png',      active: false },
+  { id: 6, name: 'Soups',       description: 'Warm, comforting bowls', image: '/soups.png',       active: true },
 ]
 
 // Mock food items per category
@@ -108,7 +107,7 @@ const IcoArrowLeft = () => (
 interface ModalProps {
   mode: 'add' | 'edit'
   initial?: Category
-  onSave: (name: string, description: string, image: string | null, itemCount: number) => void
+  onSave: (name: string, description: string, image: string | null) => void
   onClose: () => void
 }
 
@@ -118,7 +117,6 @@ const CategoryModal: React.FC<ModalProps> = ({ mode, initial, onSave, onClose })
   const [name, setName]               = useState(initial?.name ?? '')
   const [description, setDescription] = useState(initial?.description ?? '')
   const [image, setImage]             = useState<string | null>(initial?.image ?? null)
-  const [itemCount, setItemCount]     = useState<number>(initial?.itemCount ?? 0)
   const [err, setErr]                 = useState('')
   const fileRef                       = useRef<HTMLInputElement>(null)
 
@@ -130,7 +128,7 @@ const CategoryModal: React.FC<ModalProps> = ({ mode, initial, onSave, onClose })
 
   const handleSave = () => {
     if (!name.trim()) { setErr('Category name is required.'); return }
-    onSave(name.trim(), description.trim(), image, itemCount)
+    onSave(name.trim(), description.trim(), image)
   }
 
   return (
@@ -141,39 +139,6 @@ const CategoryModal: React.FC<ModalProps> = ({ mode, initial, onSave, onClose })
           <button className="modal-close" onClick={onClose}><IcoClose /></button>
         </div>
         <div className="modal-body">
-          <div className="form-field">
-            <label>Category Name *</label>
-            <input
-              type="text"
-              placeholder="e.g. Starters..."
-              value={name}
-              onChange={e => { setName(e.target.value); setErr('') }}
-            />
-            {err && <span style={{ fontSize: 11, color: '#e11d48' }}>{err}</span>}
-          </div>
-          <div className="form-field">
-            <label>Description</label>
-            <input
-              type="text"
-              placeholder="e.g. Appetizers & finger foods"
-              value={description}
-              onChange={e => setDescription(e.target.value)}
-            />
-          </div>
-          <div className="form-field">
-            <label>Number of Items</label>
-            <input
-              type="text"
-              inputMode="numeric"
-              placeholder={`0 – ${MAX_ITEMS}`}
-              value={itemCount === 0 ? '' : itemCount}
-              onChange={e => {
-                const v = parseInt(e.target.value)
-                if (e.target.value === '') { setItemCount(0); return }
-                if (!isNaN(v) && v >= 0) setItemCount(Math.min(v, MAX_ITEMS))
-              }}
-            />
-          </div>
           <div className="form-field">
             <label>Category Image</label>
             {image ? (
@@ -194,6 +159,25 @@ const CategoryModal: React.FC<ModalProps> = ({ mode, initial, onSave, onClose })
                 <div className="img-upload-text">Click to upload</div>
               </div>
             )}
+          </div>
+          <div className="form-field">
+            <label>Category Name *</label>
+            <input
+              type="text"
+              placeholder="e.g. Starters..."
+              value={name}
+              onChange={e => { setName(e.target.value); setErr('') }}
+            />
+            {err && <span style={{ fontSize: 11, color: '#e11d48' }}>{err}</span>}
+          </div>
+          <div className="form-field">
+            <label>Description</label>
+            <input
+              type="text"
+              placeholder="e.g. Appetizers & finger foods"
+              value={description}
+              onChange={e => setDescription(e.target.value)}
+            />
           </div>
         </div>
         <div className="modal-footer">
@@ -223,14 +207,14 @@ const Categories: React.FC = () => {
     c.description.toLowerCase().includes(search.toLowerCase())
   )
 
-  const handleAdd = (name: string, description: string, image: string | null, itemCount: number) => {
-    setCategories(p => [...p, { id: _nextId++, name, description, image, itemCount, active: true }])
+  const handleAdd = (name: string, description: string, image: string | null) => {
+    setCategories(p => [...p, { id: _nextId++, name, description, image, active: true }])
     setShowAdd(false)
   }
 
-  const handleEdit = (name: string, description: string, image: string | null, itemCount: number) => {
+  const handleEdit = (name: string, description: string, image: string | null) => {
     if (!editCat) return
-    setCategories(p => p.map(c => c.id === editCat.id ? { ...c, name, description, image, itemCount } : c))
+    setCategories(p => p.map(c => c.id === editCat.id ? { ...c, name, description, image } : c))
     setEditCat(null)
   }
 
@@ -263,9 +247,6 @@ const Categories: React.FC = () => {
           ) : (
             <div>
               <h1 style={{fontSize: 26, margin: 0, fontWeight: 800, marginTop: -4}}>Categories</h1>
-              <div className="page-sub" style={{marginTop: 4, fontWeight: 600}}>
-                {categories.length} {categories.length === 1 ? 'category' : 'categories'}
-              </div>
             </div>
           )}
         </div>
@@ -380,7 +361,7 @@ const Categories: React.FC = () => {
                       </div>
                     </div>
                     <div className="card-stats">
-                      <span className="card-item-count">{cat.itemCount} ITEMS</span>
+                      <span className="card-item-count">{(FOOD_ITEMS[cat.name] || []).length} ITEMS</span>
                     </div>
                   </div>
                 </div>
@@ -396,7 +377,8 @@ const Categories: React.FC = () => {
                     <th>Image</th>
                     <th>Description</th>
                     <th>Items</th>
-                    <th style={{ textAlign: 'right' }}>Status</th>
+                    <th>Status</th>
+                    <th style={{ textAlign: 'right' }}>Action</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -424,9 +406,9 @@ const Categories: React.FC = () => {
                         </div>
                       </td>
                       <td><span className="table-id">{cat.description}</span></td>
-                      <td><span className="table-badge">{cat.itemCount} ITEMS</span></td>
+                      <td><span className="table-badge">{(FOOD_ITEMS[cat.name] || []).length} ITEMS</span></td>
                       <td>
-                        <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+                        <div>
                           <button
                             className={`cat-status-toggle ${cat.active ? 'active' : 'inactive'}`}
                             onClick={(e) => { e.stopPropagation(); toggleActive(cat.id); }}
@@ -434,6 +416,17 @@ const Categories: React.FC = () => {
                           >
                             <span className="cat-status-dot" />
                             {cat.active ? 'Active' : 'Inactive'}
+                          </button>
+                        </div>
+                      </td>
+                      <td>
+                        <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+                          <button
+                            className="btn-card-edit"
+                            onClick={e => { e.stopPropagation(); setEditCat(cat) }}
+                            title="Edit"
+                          >
+                            <Pencil size={15} strokeWidth={2.2} />
                           </button>
                         </div>
                       </td>
