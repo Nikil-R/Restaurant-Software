@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import App from './App'
 import './styles/login.css'
 import './styles/dashboard.css'
+import './styles/dashboard-new.css'
 import './styles/categories-extra.css'
 
 const root = createRoot(document.getElementById('root') as HTMLElement)

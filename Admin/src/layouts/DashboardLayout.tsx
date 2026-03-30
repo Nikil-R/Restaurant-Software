@@ -33,8 +33,8 @@ const DashboardLayout: React.FC = () => {
 
   return (
     <ThemeContext.Provider value={{ isDark, toggleTheme }}>
-      <div className="dashboard-outer-wrapper">
-        <div id="app-fixed-container" className={isDark ? 'dark-theme' : ''}>
+      <div className={`dashboard-outer-wrapper ${isDark ? 'dark-theme' : ''}`}>
+        <div id="app-fixed-container">
           <div className="admin-layout">
             <Sidebar />
             <main className="main-content">

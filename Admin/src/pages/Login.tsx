@@ -18,7 +18,7 @@ const Login: React.FC = () => {
       // Credentials updated to match screenshot
       if (email === 'admin@os' && password === 'admin') {
         localStorage.setItem('isAdminLoggedIn', 'true')
-        navigate('/dashboard/categories')
+        navigate('/dashboard')
       } else {
         setError('Invalid credentials. Use admin@os / admin')
       }
