@@ -1,26 +1,37 @@
 package com.restaurant.pos.security;
 
-import com.restaurant.pos.entity.User;
-import com.restaurant.pos.repository.UserRepository;
-import lombok.RequiredArgsConstructor;
+import com.restaurant.pos.entity.SignUpUser;
+import com.restaurant.pos.repository.SignUpUserRepository;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+
+import org.springframework.context.annotation.Primary;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 @Service
-@RequiredArgsConstructor
+@Primary
 public class UserDetailsServiceImpl implements UserDetailsService {
-    
-    private final UserRepository userRepository;
+	private static final Logger logger = LoggerFactory.getLogger(UserDetailsServiceImpl.class);
 
-    @Override
-    @Transactional
-    public UserDetails loadUserByUsername(String identifier) throws UsernameNotFoundException {
-        User user = userRepository.findByEmailOrMobile(identifier, identifier)
-                .orElseThrow(() -> new UsernameNotFoundException("User Not Found with identifier: " + identifier));
+	private final SignUpUserRepository userRepository;
 
-        return UserDetailsImpl.build(user);
-    }
+	@Autowired
+	public UserDetailsServiceImpl(SignUpUserRepository userRepository) {
+		this.userRepository = userRepository;
+	}
+
+	@Override
+	public UserDetails loadUserByUsername(String username) throws UsernameNotFoundException {
+		SignUpUser user = userRepository.findByEmailOrPhone(username).orElseThrow(
+				() -> new UsernameNotFoundException("User not found with email or phone: " + username));
+		
+		logger.info("Loading User from DB: {}", username);
+		UserDetailsImpl userDetails = UserDetailsImpl.build(user);
+		logger.info("Returning UserDetailsImpl for: {}", userDetails.getUsername());
+		return userDetails;
+	}
 }

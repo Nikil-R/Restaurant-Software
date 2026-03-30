@@ -1,4 +1,4 @@
-package com.restaurant.pos.entity;
+package com.restaurant.pos.Enum;
 
 public enum Role {
     SUPER_ADMIN,

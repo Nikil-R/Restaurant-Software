@@ -1,29 +1,34 @@
 package com.restaurant.pos.controller;
 
-import com.restaurant.pos.dto.LoginRequest;
-import com.restaurant.pos.dto.MessageResponse;
-import com.restaurant.pos.dto.SignupRequest;
-import com.restaurant.pos.service.AuthService;
+import com.restaurant.pos.RequestDto.LoginRequest;
+import com.restaurant.pos.RequestDto.MessageResponse;
+import com.restaurant.pos.RequestDto.SignupRequestDto;
+import com.restaurant.pos.Iservice.AuthService;
 import jakarta.validation.Valid;
-import lombok.RequiredArgsConstructor;
+
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 @CrossOrigin(origins = "*", maxAge = 3600)
 @RestController
 @RequestMapping("/api/auth/v1/admin")
-@RequiredArgsConstructor
 public class AuthController {
 
     private final AuthService authService;
 
-    @PostMapping("/login")
-    public ResponseEntity<MessageResponse> authenticateUser(@Valid @RequestBody LoginRequest loginRequest) {
+    @Autowired
+	public AuthController(AuthService authService) {
+		this.authService = authService;
+	}
+
+	@PostMapping("/login")
+    public ResponseEntity<?> authenticateUser(@Valid @RequestBody LoginRequest loginRequest) {
         return ResponseEntity.ok(authService.authenticateUser(loginRequest));
     }
 
-    @PostMapping({"", "/"})
-    public ResponseEntity<?> registerUser(@Valid @RequestBody SignupRequest signUpRequest) {
+	@PostMapping("/signup")
+    public ResponseEntity<?> registerUser(@Valid @RequestBody SignupRequestDto signUpRequest) {
         try {
             MessageResponse response = authService.registerUser(signUpRequest);
             return ResponseEntity.ok(response);
