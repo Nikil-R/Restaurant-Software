@@ -57,7 +57,6 @@ const CATEGORIES: CategoryKey[] = ['All Items', 'Combos', 'Burgers', 'Pizzas', '
 
 const SERVICE_MODES: ServiceMode[] = ['Dine-in', 'Takeaway', 'Delivery']
 const PAYMENT_METHODS: PaymentMethod[] = ['Cash', 'UPI', 'Card']
-const QUICK_DISCOUNTS = [0, 5, 10]
 
 const currency = (value: number) => `₹${Math.round(value)}`
 
@@ -867,20 +866,7 @@ const BillingPOS: React.FC = () => {
               <strong>{currency(subtotal)}</strong>
             </div>
             <div>
-              <span>
-                Bill discount
-                <div className="pos-discount-quick">
-                  {QUICK_DISCOUNTS.map((discount) => (
-                    <button
-                      key={discount}
-                      className={discountPercent === discount ? 'active' : ''}
-                      onClick={() => setDiscountPercent(discount)}
-                    >
-                      {discount}%
-                    </button>
-                  ))}
-                </div>
-              </span>
+              <span>Bill discount</span>
               <strong className="negative">-{currency(discountAmount)}</strong>
             </div>
             <div>
