@@ -8,6 +8,8 @@ import FoodProducts from './pages/FoodProducts'
 import Inventory from './pages/Inventory'
 import BillingPOS from './pages/BillingPOS'
 
+import Orders from './pages/Orders'
+
 const App: React.FC = () => {
   return (
     <BrowserRouter>
@@ -16,6 +18,7 @@ const App: React.FC = () => {
         <Route path="/dashboard" element={<DashboardLayout />}>
           <Route index element={<Dashboard />} />
           <Route path="billing-pos" element={<BillingPOS />} />
+          <Route path="orders" element={<Orders />} />
           <Route path="categories" element={<Categories />} />
           <Route path="food-products" element={<FoodProducts />} />
           <Route path="inventory" element={<Inventory />} />

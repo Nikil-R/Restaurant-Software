@@ -100,10 +100,10 @@ const Sidebar: React.FC = () => {
           <POSIcon />
           <span>POS / Billing</span>
         </NavLink>
-        <button className="sb-item sb-item--btn" type="button">
+        <NavLink to="/dashboard/orders" className={({ isActive }) => `sb-item${isActive ? ' sb-item--active' : ''}`}>
           <OrdersIcon />
           <span>Orders</span>
-        </button>
+        </NavLink>
       </nav>
 
       {/* MANAGEMENT */}
