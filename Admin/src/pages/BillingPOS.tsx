@@ -100,14 +100,6 @@ const SplitIcon = () => (
   </svg>
 )
 
-const PrintIcon = () => (
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-    <rect x="7" y="3" width="10" height="5" />
-    <rect x="6" y="14" width="12" height="7" />
-    <path d="M6 10H5a2 2 0 0 0-2 2v2h3" />
-    <path d="M18 14h3v-2a2 2 0 0 0-2-2h-1" />
-  </svg>
-)
 
 const HoldIcon = () => (
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -284,80 +276,7 @@ const BillingPOS: React.FC = () => {
     }
   }, [showUserMenu])
 
-  const applyDiscount = () => {
-    const parsed = Number.parseInt(discountDraft, 10)
-    if (Number.isNaN(parsed) || parsed < 0 || parsed > 80) {
-      showToast('Discount must be between 0% and 80%')
-      return
-    }
 
-    setDiscountPercent(parsed)
-    setShowDiscountEditor(false)
-    showToast(`Discount updated to ${parsed}%`)
-  }
-
-  const printKOT = () => {
-    if (cart.length === 0) {
-      showToast('Add items before printing KOT')
-      return
-    }
-
-    const kotRows = cart
-      .map(
-        (cartItem, index) =>
-          `<tr><td>${index + 1}</td><td>${cartItem.item.name}</td><td>${cartItem.qty}</td></tr>`,
-      )
-      .join('')
-
-    const printWindow = window.open('', '_blank', 'width=480,height=700')
-    if (!printWindow) {
-      showToast('Popup blocked. Allow popups to print KOT.')
-      return
-    }
-
-    const serviceMeta =
-      serviceMode === 'Dine-in'
-        ? `Table: ${selectedTable}`
-        : serviceMode === 'Takeaway'
-          ? `Takeaway: ${takeawayName || 'Walk-in Pickup'}`
-          : `Delivery: ${deliveryAddress || 'Address pending'}`
-
-    const content = `
-      <html>
-        <head>
-          <title>KOT ${currentOrderId}</title>
-          <style>
-            @import url('https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap');
-            body { font-family: 'Manrope', 'Segoe UI', Tahoma, sans-serif; padding: 18px; color: #111; }
-            h2 { margin: 0 0 10px; font-size: 28px; }
-            .meta { margin-bottom: 16px; font-size: 16px; color: #555; }
-            table { width: 100%; border-collapse: collapse; }
-            th, td { border-bottom: 1px solid #ddd; padding: 10px 6px; font-size: 17px; text-align: left; }
-            th { font-size: 15px; }
-            .right { text-align: right; }
-          </style>
-        </head>
-        <body>
-          <h2>Kitchen Order Ticket</h2>
-          <div class="meta">Order: ${currentOrderId} | Mode: ${serviceMode} | ${serviceMeta}</div>
-          <table>
-            <thead>
-              <tr><th>#</th><th>Item</th><th class="right">Qty</th></tr>
-            </thead>
-            <tbody>${kotRows}</tbody>
-          </table>
-        </body>
-      </html>
-    `
-
-    printWindow.document.write(content)
-    printWindow.document.close()
-    printWindow.focus()
-    printWindow.print()
-    printWindow.close()
-
-    showToast('KOT sent to printer')
-  }
 
   const printReceiptDocument = (markAsPaid: boolean) => {
     if (cart.length === 0) {
@@ -612,12 +531,13 @@ const BillingPOS: React.FC = () => {
 
   return (
     <div className="pos-page">
-      <div className="pos-header-row">
-        <div className="pos-title-wrap">
-          <h1>POS/Billing</h1>
-          <span className="pos-online-pill">
-            <span className="pos-online-dot" /> Online & Synced
-          </span>
+      <div className="pos-header">
+        <div className="pos-header-left">
+          <h1 className="pos-title">POS / Billing</h1>
+          <div className="pos-online-badge">
+            <span className="pos-online-dot" />
+            ONLINE & SYNCED
+          </div>
         </div>
         <div className="pos-mode-tabs" role="tablist" aria-label="Service mode">
           {SERVICE_MODES.map((mode) => (
@@ -647,11 +567,11 @@ const BillingPOS: React.FC = () => {
               aria-expanded={showUserMenu}
               aria-haspopup="menu"
             >
-              <img src="https://i.pravatar.cc/64?img=47" alt="Sarah Jenkins" />
-              <span>
-                <strong>Sarah Jenkins</strong>
-                <small>Manager - Main Branch</small>
-              </span>
+              <div className="pos-user-avatar">SJ</div>
+              <div className="pos-user-info">
+                <div className="pos-user-name">Sarah Jenkins</div>
+                <div className="pos-user-role">Manager · Main Branch</div>
+              </div>
               <ChevronDownIcon />
             </button>
 
@@ -805,10 +725,6 @@ const BillingPOS: React.FC = () => {
               <SplitIcon />
               <span>Split Bill</span>
             </button>
-            <button type="button" onClick={printKOT}>
-              <PrintIcon />
-              <span>Print KOT</span>
-            </button>
             <button type="button" onClick={handleHoldBill}>
               <HoldIcon />
               <span>Hold Bill</span>
@@ -824,12 +740,15 @@ const BillingPOS: React.FC = () => {
                 min={0}
                 max={80}
                 value={discountDraft}
-                onChange={(e) => setDiscountDraft(e.target.value)}
+                onChange={(e) => {
+                  const val = e.target.value
+                  setDiscountDraft(val)
+                  const parsed = Number.parseInt(val, 10)
+                  if (!Number.isNaN(parsed) && parsed >= 0 && parsed <= 80) {
+                    setDiscountPercent(parsed)
+                  }
+                }}
               />
-              <div className="pos-discount-editor-actions">
-                <button type="button" onClick={() => setShowDiscountEditor(false)}>Cancel</button>
-                <button type="button" onClick={applyDiscount}>Apply</button>
-              </div>
             </div>
           )}
 
@@ -948,29 +867,6 @@ const BillingPOS: React.FC = () => {
             </div>
           </div>}
 
-          <div className="pos-payment-methods">
-            <button
-              className={paymentMethod === 'Cash' ? 'active' : ''}
-              onClick={() => setPaymentMethod('Cash')}
-            >
-              <CashIcon />
-              <span>Cash</span>
-            </button>
-            <button
-              className={paymentMethod === 'UPI' ? 'active' : ''}
-              onClick={() => setPaymentMethod('UPI')}
-            >
-              <UpiIcon />
-              <span>UPI</span>
-            </button>
-            <button
-              className={paymentMethod === 'Card' ? 'active' : ''}
-              onClick={() => setPaymentMethod('Card')}
-            >
-              <CardIcon />
-              <span>Card</span>
-            </button>
-          </div>
 
           <div className="pos-action-row">
             <button className="pos-secondary" onClick={handlePrint}>Print Receipt</button>
