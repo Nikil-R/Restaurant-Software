@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom'
 type ServiceMode = 'Dine-in' | 'Takeaway' | 'Delivery'
 type PaymentMethod = 'Cash' | 'UPI' | 'Card'
 type CategoryKey = 'All Items' | 'Combos' | 'Burgers' | 'Pizzas' | 'Beverages' | 'Desserts'
+type AddressLabel = 'Home' | 'Work' | 'Other'
 
 interface MenuItem {
   id: number
@@ -33,8 +34,15 @@ interface HeldBill {
   serviceMode: ServiceMode
   selectedTable: string
   takeawayName: string
+  deliveryCustomerName: string
+  deliveryCustomerNumber: string
+  deliveryCityPinCode: string
+  deliveryLabel: AddressLabel
+  deliveryHouseBlock: string
+  deliveryLandmark: string
+  deliveryStreet: string
+  deliveryLocality: string
   deliveryAddress: string
-  deliveryFee: number
 }
 
 const START_ORDER_NUMBER = 1042
@@ -57,6 +65,7 @@ const CATEGORIES: CategoryKey[] = ['All Items', 'Combos', 'Burgers', 'Pizzas', '
 
 const SERVICE_MODES: ServiceMode[] = ['Dine-in', 'Takeaway', 'Delivery']
 const PAYMENT_METHODS: PaymentMethod[] = ['Cash', 'UPI', 'Card']
+const DELIVERY_LABELS: AddressLabel[] = ['Home', 'Work', 'Other']
 
 const currency = (value: number) => `₹${Math.round(value)}`
 
@@ -153,8 +162,14 @@ const BillingPOS: React.FC = () => {
   const [serviceMode, setServiceMode] = useState<ServiceMode>('Dine-in')
   const [selectedTable, setSelectedTable] = useState<string>(DEFAULT_TABLE)
   const [takeawayName, setTakeawayName] = useState('')
-  const [deliveryAddress, setDeliveryAddress] = useState('')
-  const [deliveryFeeDraft, setDeliveryFeeDraft] = useState('40')
+  const [deliveryCustomerName, setDeliveryCustomerName] = useState('')
+  const [deliveryCustomerNumber, setDeliveryCustomerNumber] = useState('')
+  const [deliveryCityPinCode, setDeliveryCityPinCode] = useState('')
+  const [deliveryLabel, setDeliveryLabel] = useState<AddressLabel>('Home')
+  const [deliveryHouseBlock, setDeliveryHouseBlock] = useState('')
+  const [deliveryLandmark, setDeliveryLandmark] = useState('')
+  const [deliveryStreet, setDeliveryStreet] = useState('')
+  const [deliveryLocality, setDeliveryLocality] = useState('')
   const [search, setSearch] = useState('')
   const [activeCategory, setActiveCategory] = useState<CategoryKey>('All Items')
   const [cart, setCart] = useState<CartItem[]>([
@@ -220,12 +235,16 @@ const BillingPOS: React.FC = () => {
   const discountAmount = subtotal * (discountPercent / 100)
   const taxableBase = Math.max(subtotal - discountAmount, 0)
   const gstAmount = taxableBase * (weightedTaxPercent / 100)
-  const deliveryFee = Number.isNaN(Number.parseFloat(deliveryFeeDraft))
-    ? 0
-    : Math.max(Number.parseFloat(deliveryFeeDraft), 0)
-  const serviceCharge = serviceMode === 'Takeaway' ? 20 : serviceMode === 'Delivery' ? deliveryFee : 0
-  const serviceChargeLabel = serviceMode === 'Takeaway' ? 'Packaging charge' : 'Delivery charge'
-  const grandTotal = taxableBase + gstAmount + serviceCharge
+  const deliveryAddress = useMemo(() => {
+    const parts = [
+      deliveryHouseBlock.trim(),
+      deliveryLandmark.trim(),
+      deliveryStreet.trim(),
+      deliveryLocality.trim(),
+    ].filter(Boolean)
+    return parts.join(', ')
+  }, [deliveryHouseBlock, deliveryLandmark, deliveryStreet, deliveryLocality])
+  const grandTotal = taxableBase + gstAmount
 
   const splitPrimaryAmount = useMemo(() => {
     const parsed = Number.parseFloat(splitPrimaryAmountDraft)
@@ -305,12 +324,7 @@ const BillingPOS: React.FC = () => {
         ? selectedTable
         : serviceMode === 'Takeaway'
           ? takeawayName || 'Walk-in Pickup'
-          : deliveryAddress || 'Address pending'
-
-    const serviceChargeLine =
-      serviceCharge > 0
-        ? `<div class="line"><span>${serviceChargeLabel}</span><strong>${currency(serviceCharge)}</strong></div>`
-        : ''
+          : `${deliveryCustomerName || 'Customer pending'} (${deliveryCustomerNumber || 'No number'}) • ${deliveryLabel} • ${deliveryAddress || 'Address pending'} • PIN ${deliveryCityPinCode || 'N/A'}`
 
     const receiptWindow = window.open('', '_blank', 'width=520,height=760')
     if (!receiptWindow) {
@@ -365,7 +379,6 @@ const BillingPOS: React.FC = () => {
               <div class="line"><span>Subtotal</span><strong>${currency(subtotal)}</strong></div>
               <div class="line"><span>Discount (${discountPercent}%)</span><strong>- ${currency(discountAmount)}</strong></div>
               <div class="line"><span>GST</span><strong>${currency(gstAmount)}</strong></div>
-              ${serviceChargeLine}
               <div class="line total"><span>Total</span><strong>${currency(grandTotal)}</strong></div>
             </div>
 
@@ -433,8 +446,15 @@ const BillingPOS: React.FC = () => {
       serviceMode,
       selectedTable,
       takeawayName,
+      deliveryCustomerName,
+      deliveryCustomerNumber,
+      deliveryCityPinCode,
+      deliveryLabel,
+      deliveryHouseBlock,
+      deliveryLandmark,
+      deliveryStreet,
+      deliveryLocality,
       deliveryAddress,
-      deliveryFee,
     }
 
     setHeldBills((prev) => [bill, ...prev].slice(0, 6))
@@ -446,8 +466,14 @@ const BillingPOS: React.FC = () => {
     setSplitSecondaryMethod('Cash')
     setSplitPrimaryAmountDraft('0')
     setTakeawayName('')
-    setDeliveryAddress('')
-    setDeliveryFeeDraft('40')
+    setDeliveryCustomerName('')
+    setDeliveryCustomerNumber('')
+    setDeliveryCityPinCode('')
+    setDeliveryLabel('Home')
+    setDeliveryHouseBlock('')
+    setDeliveryLandmark('')
+    setDeliveryStreet('')
+    setDeliveryLocality('')
     setSelectedTable(DEFAULT_TABLE)
     setOrderNumber((prev) => prev + 1)
     showToast(`Bill ${currentOrderId} moved to hold`)
@@ -468,8 +494,14 @@ const BillingPOS: React.FC = () => {
     setServiceMode(held.serviceMode)
     setSelectedTable(held.selectedTable)
     setTakeawayName(held.takeawayName)
-    setDeliveryAddress(held.deliveryAddress)
-    setDeliveryFeeDraft(String(held.deliveryFee))
+    setDeliveryCustomerName(held.deliveryCustomerName || '')
+    setDeliveryCustomerNumber(held.deliveryCustomerNumber || '')
+    setDeliveryCityPinCode(held.deliveryCityPinCode || '')
+    setDeliveryLabel(held.deliveryLabel || 'Home')
+    setDeliveryHouseBlock(held.deliveryHouseBlock || '')
+    setDeliveryLandmark(held.deliveryLandmark || '')
+    setDeliveryStreet(held.deliveryStreet || '')
+    setDeliveryLocality(held.deliveryLocality || '')
     setHeldBills((prev) => prev.filter((item) => item.id !== held.id))
     showToast(`Restored ${held.orderId}`)
   }
@@ -495,8 +527,26 @@ const BillingPOS: React.FC = () => {
       return
     }
 
-    if (serviceMode === 'Delivery' && deliveryAddress.trim().length < 8) {
-      showToast('Please enter a valid delivery address')
+    if (serviceMode === 'Delivery' && deliveryCustomerName.trim().length === 0) {
+      showToast('Please enter customer name for delivery')
+      return
+    }
+
+    if (serviceMode === 'Delivery' && !/^\d{10}$/.test(deliveryCustomerNumber.trim())) {
+      showToast('Please enter a valid 10-digit customer number')
+      return
+    }
+
+    if (serviceMode === 'Delivery' && !/^\d{6}$/.test(deliveryCityPinCode.trim())) {
+      showToast('Please enter a valid 6-digit city PIN code')
+      return
+    }
+
+    if (
+      serviceMode === 'Delivery' &&
+      (deliveryHouseBlock.trim().length === 0 || deliveryStreet.trim().length === 0 || deliveryLocality.trim().length === 0)
+    ) {
+      showToast('Please fill house/building, street and locality for delivery')
       return
     }
 
@@ -523,8 +573,14 @@ const BillingPOS: React.FC = () => {
     setSplitSecondaryMethod('Cash')
     setSplitPrimaryAmountDraft('0')
     setTakeawayName('')
-    setDeliveryAddress('')
-    setDeliveryFeeDraft('40')
+    setDeliveryCustomerName('')
+    setDeliveryCustomerNumber('')
+    setDeliveryCityPinCode('')
+    setDeliveryLabel('Home')
+    setDeliveryHouseBlock('')
+    setDeliveryLandmark('')
+    setDeliveryStreet('')
+    setDeliveryLocality('')
     setSelectedTable(DEFAULT_TABLE)
     setOrderNumber((prev) => prev + 1)
   }
@@ -552,9 +608,6 @@ const BillingPOS: React.FC = () => {
             </button>
           ))}
         </div>
-        <button className="pos-table-chip" type="button">
-          {serviceMode === 'Dine-in' ? selectedTable : serviceMode}
-        </button>
         <div className="pos-header-right">
           <button className="pos-bell-btn" type="button" aria-label="Notifications">
             <BellIcon />
@@ -622,7 +675,14 @@ const BillingPOS: React.FC = () => {
           <div className="pos-items-grid">
             {filteredMenu.map((menuItem) => (
               <article className="pos-item-card" key={menuItem.id}>
-                <img src={menuItem.image} alt={menuItem.name} />
+                <button
+                  type="button"
+                  className="pos-item-image-btn"
+                  onClick={() => addToCart(menuItem)}
+                  aria-label={`Add ${menuItem.name}`}
+                >
+                  <img src={menuItem.image} alt={menuItem.name} />
+                </button>
                 <div className="pos-item-body">
                   <h3>{menuItem.name}</h3>
                   <div className="pos-item-meta">
@@ -684,28 +744,76 @@ const BillingPOS: React.FC = () => {
                   value={takeawayName}
                   onChange={(e) => setTakeawayName(e.target.value)}
                 />
-                <small>Packaging charge: {currency(20)}</small>
               </>
             )}
 
             {serviceMode === 'Delivery' && (
               <>
                 <p>Delivery Details</p>
-                <textarea
-                  placeholder="Enter delivery address"
-                  value={deliveryAddress}
-                  onChange={(e) => setDeliveryAddress(e.target.value)}
+                <input
+                  type="text"
+                  placeholder="Customer name"
+                  value={deliveryCustomerName}
+                  onChange={(e) => setDeliveryCustomerName(e.target.value)}
                 />
-                <div className="pos-delivery-fee-row">
-                  <label htmlFor="delivery-fee">Delivery fee</label>
-                  <input
-                    id="delivery-fee"
-                    type="number"
-                    min={0}
-                    value={deliveryFeeDraft}
-                    onChange={(e) => setDeliveryFeeDraft(e.target.value)}
-                  />
+                <input
+                  type="tel"
+                  inputMode="numeric"
+                  placeholder="Customer number"
+                  value={deliveryCustomerNumber}
+                  onChange={(e) => setDeliveryCustomerNumber(e.target.value.replace(/\D/g, '').slice(0, 10))}
+                />
+                <div className="pos-delivery-label-row">
+                  <label>Address label</label>
+                  <div className="pos-delivery-label-options" role="tablist" aria-label="Address labels">
+                    {DELIVERY_LABELS.map((label) => (
+                      <button
+                        key={label}
+                        type="button"
+                        className={deliveryLabel === label ? 'active' : ''}
+                        onClick={() => setDeliveryLabel(label)}
+                        role="tab"
+                        aria-selected={deliveryLabel === label}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
                 </div>
+                <input
+                  type="text"
+                  placeholder="House no., floor, building/block"
+                  value={deliveryHouseBlock}
+                  onChange={(e) => setDeliveryHouseBlock(e.target.value)}
+                />
+                <input
+                  type="text"
+                  placeholder="Landmark / area name"
+                  value={deliveryLandmark}
+                  onChange={(e) => setDeliveryLandmark(e.target.value)}
+                />
+                <input
+                  type="text"
+                  placeholder="Street"
+                  value={deliveryStreet}
+                  onChange={(e) => setDeliveryStreet(e.target.value)}
+                />
+                <input
+                  type="text"
+                  placeholder="Locality"
+                  value={deliveryLocality}
+                  onChange={(e) => setDeliveryLocality(e.target.value)}
+                />
+                <input
+                  type="tel"
+                  inputMode="numeric"
+                  placeholder="City PIN code"
+                  value={deliveryCityPinCode}
+                  onChange={(e) => setDeliveryCityPinCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                />
+                <small>
+                  Address preview: {deliveryAddress || 'Enter house/building, landmark, street and locality'}
+                </small>
               </>
             )}
           </div>
@@ -713,6 +821,8 @@ const BillingPOS: React.FC = () => {
           <div className="pos-order-actions">
             <button
               type="button"
+              className={showDiscountEditor ? 'active' : ''}
+              aria-expanded={showDiscountEditor}
               onClick={() => {
                 setDiscountDraft(String(discountPercent))
                 setShowDiscountEditor((prev) => !prev)
@@ -721,7 +831,12 @@ const BillingPOS: React.FC = () => {
               <DiscountIcon />
               <span>Discount</span>
             </button>
-            <button type="button" onClick={() => setShowSplitPanel((prev) => !prev)}>
+            <button
+              type="button"
+              className={showSplitPanel ? 'active' : ''}
+              aria-expanded={showSplitPanel}
+              onClick={() => setShowSplitPanel((prev) => !prev)}
+            >
               <SplitIcon />
               <span>Split Bill</span>
             </button>
@@ -770,7 +885,6 @@ const BillingPOS: React.FC = () => {
                       +
                     </button>
                   </div>
-                  <strong>{currency(cartItem.item.price * cartItem.qty)}</strong>
                   <button className="pos-remove-btn" onClick={() => removeItem(cartItem.item.id)}>
                     Remove
                   </button>
@@ -792,12 +906,6 @@ const BillingPOS: React.FC = () => {
               <span>GST auto-calculation ({weightedTaxPercent.toFixed(1)}%)</span>
               <strong>{currency(gstAmount)}</strong>
             </div>
-            {serviceCharge > 0 && (
-              <div>
-                <span>{serviceChargeLabel}</span>
-                <strong>{currency(serviceCharge)}</strong>
-              </div>
-            )}
             <div className="pos-grand-total">
               <span>Total</span>
               <strong>{currency(grandTotal)}</strong>

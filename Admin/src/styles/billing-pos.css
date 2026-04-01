@@ -73,16 +73,6 @@
   box-shadow: 0 3px 10px rgba(31, 109, 226, 0.25);
 }
 
-.pos-table-chip {
-  border: none;
-  border-radius: 8px;
-  background: #1f6de2;
-  color: #ffffff;
-  font-size: 13px;
-  font-weight: 700;
-  padding: 8px 12px;
-}
-
 .pos-header-right {
   display: flex;
   align-items: center;
@@ -321,6 +311,16 @@
   background: #ffffff;
 }
 
+.pos-item-image-btn {
+  border: none;
+  padding: 0;
+  margin: 0;
+  width: 100%;
+  display: block;
+  background: transparent;
+  cursor: pointer;
+}
+
 .pos-item-card img {
   width: 100%;
   height: 118px;
@@ -514,6 +514,41 @@
   color: #64748b;
 }
 
+.pos-delivery-label-row {
+  margin-top: 8px;
+}
+
+.pos-delivery-label-row label {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #52627a;
+}
+
+.pos-delivery-label-options {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.pos-delivery-label-options button {
+  border: 1px solid #dce4f2;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #64748b;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 6px;
+  cursor: pointer;
+}
+
+.pos-delivery-label-options button.active {
+  border-color: #1f6de2;
+  background: #edf3ff;
+  color: #1f6de2;
+}
+
 .pos-delivery-fee-row {
   display: flex;
   align-items: center;
@@ -562,6 +597,12 @@
 
 .pos-order-actions button:hover {
   border-color: #1f6de2;
+  color: #1f6de2;
+}
+
+.pos-order-actions button.active {
+  border-color: #1f6de2;
+  background: #edf3ff;
   color: #1f6de2;
 }
 
@@ -635,14 +676,10 @@
 .pos-cart-controls {
   display: flex;
   align-items: center;
-  gap: 6px;
-}
-
-.pos-cart-controls strong {
-  font-size: 14px;
-  color: #1e293b;
-  min-width: 44px;
-  text-align: right;
+  margin-left: auto;
+  min-width: 128px;
+  justify-content: space-between;
+  gap: 16px;
 }
 
 .pos-qty-stepper {
