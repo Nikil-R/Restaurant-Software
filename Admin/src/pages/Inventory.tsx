@@ -22,6 +22,9 @@ interface InventoryItem {
   price?: number;
   active?: boolean;
   imageUrl?: string;
+  type: 'kitchen' | 'food';
+  shelfLife?: string;
+  dietary?: 'Veg' | 'Egg' | 'Non-Veg';
 }
 
 interface Ingredient { name: string; qty: string; }
@@ -43,12 +46,14 @@ interface AddFormData {
   autoReorder: boolean;
   sellingPrice: string;
   taxRate: string;
-  dietaryPref: 'Veg' | 'Egg' | 'Non-Vog';
+  dietaryPref: 'Veg' | 'Egg' | 'Non-Veg';
   dineIn: boolean;
   takeaway: boolean;
   delivery: boolean;
   ingredients: Ingredient[];
   imageUrl: string;
+  shelfLifeValue: string;
+  shelfLifeUnit: string;
 }
 
 interface Toast { id: number; type: 'success' | 'error'; message: string; }
@@ -64,6 +69,8 @@ const defaultForm: AddFormData = {
   dietaryPref: 'Veg', dineIn: true, takeaway: true, delivery: false,
   ingredients: [],
   imageUrl: '',
+  shelfLifeValue: '',
+  shelfLifeUnit: 'Days',
 };
 
 const KITCHEN_CATEGORIES = ['Vegetables', 'Bakery', 'Meat & Poultry', 'Dairy', 'Packaging', 'Spices', 'Beverages'];
@@ -72,12 +79,24 @@ const UNITS = ['Kilograms (kg)', 'Grams (g)', 'Litres (L)', 'Millilitres (ml)', 
 const TAX_RATES = ['0% (Exempt)', '5% (Default Food Tax)', '12%', '18%', 'Custom'];
 
 const SEED_ITEMS: InventoryItem[] = [
-  { id: 1, name: 'Avocado (Fresh)', category: 'Vegetables', stock: 4.0, unit: 'kg', status: 'Critical', vendor: 'GreenFarms Inc.', minStock: 10, price: 290 },
-  { id: 2, name: 'Sourdough Buns', category: 'Bakery', stock: 12, unit: 'Units', status: 'Low Stock', vendor: 'City Bakery Ltd.', minStock: 30, price: 65 },
-  { id: 3, name: 'Premium Ground Beef', category: 'Meat & Poultry', stock: 45.5, unit: 'kg', status: 'In Stock', vendor: 'Prime Meats Wholesale', minStock: 20, price: 980 },
-  { id: 4, name: 'Cheddar Cheese (Slices)', category: 'Dairy', stock: 12.0, unit: 'kg', status: 'Adequate', vendor: 'DairyCo Distributors', minStock: 10, price: 720 },
-  { id: 5, name: 'Whole Milk (1L)', category: 'Dairy', stock: 0, unit: 'L', status: 'Out of Stock', vendor: 'DairyCo Distributors', minStock: 5, price: 68 },
-  { id: 6, name: 'Espresso Beans', category: 'Beverages', stock: 8.0, unit: 'kg', status: 'In Stock', vendor: 'Heritage Roast Co.', minStock: 3, price: 1850 },
+  // Kitchen Items (Ingredients)
+  { id: 1, name: 'Fresh Avocado', category: 'Vegetables', stock: 4.0, unit: 'kg', status: 'Critical', vendor: 'GreenFarms Inc.', minStock: 10, price: 290, type: 'kitchen', shelfLife: '3 Days' },
+  { id: 2, name: 'Sourdough Burger Buns', category: 'Bakery', stock: 12, unit: 'Units', status: 'Low Stock', vendor: 'City Bakery Ltd.', minStock: 30, price: 65, type: 'kitchen', shelfLife: '5 Days' },
+  { id: 3, name: 'Premium Ground Beef', category: 'Meat & Poultry', stock: 45.5, unit: 'kg', status: 'In Stock', vendor: 'Prime Meats Wholesale', minStock: 20, price: 980, type: 'kitchen', shelfLife: '7 Days' },
+  { id: 4, name: 'Cheddar Cheese (Slices)', category: 'Dairy', stock: 12.0, unit: 'kg', status: 'Adequate', vendor: 'DairyCo Distributors', minStock: 10, price: 720, type: 'kitchen', shelfLife: '15 Days' },
+  { id: 5, name: 'Whole Milk (1L)', category: 'Dairy', stock: 0, unit: 'L', status: 'Out of Stock', vendor: 'DairyCo Distributors', minStock: 5, price: 68, type: 'kitchen', shelfLife: '3 Days' },
+  { id: 6, name: 'Espresso Coffee Beans', category: 'Beverages', stock: 8.0, unit: 'kg', status: 'In Stock', vendor: 'Heritage Roast Co.', minStock: 3, price: 1850, type: 'kitchen', shelfLife: '6 Months' },
+  
+  // Food Items (Menu)
+  { id: 7, name: 'Classic Cheeseburger', category: 'Mains', stock: 15, unit: 'Units', status: 'Adequate', vendor: 'Main Kitchen', minStock: 10, price: 249, type: 'food', shelfLife: '1 Day', dietary: 'Non-Veg' },
+  { id: 8, name: 'Pepperoni Pizza (8")', category: 'Mains', stock: 8, unit: 'Units', status: 'Low Stock', vendor: 'Bakery Dept', minStock: 15, price: 399, type: 'food', shelfLife: '2 Days', dietary: 'Non-Veg' },
+  { id: 9, name: 'Crispy French Fries', category: 'Snacks', stock: 25, unit: 'Units', status: 'In Stock', vendor: 'Fryer Station', minStock: 10, price: 129, type: 'food', shelfLife: '7 Days', dietary: 'Veg' },
+  { id: 10, name: 'Spicy Chicken Wrap', category: 'Mains', stock: 12, unit: 'Units', status: 'Adequate', vendor: 'Main Kitchen', minStock: 5, price: 199, type: 'food', shelfLife: '14 Days', dietary: 'Non-Veg' },
+  { id: 11, name: 'Iced Caramel Latte', category: 'Beverages', stock: 30, unit: 'Units', status: 'In Stock', vendor: 'Barista Counter', minStock: 10, price: 159, type: 'food', shelfLife: '7 Days', dietary: 'Veg' },
+  { id: 12, name: 'Chocolate Lava Cake', category: 'Desserts', stock: 20, unit: 'Units', status: 'In Stock', vendor: 'Bakery Dept', minStock: 5, price: 179, type: 'food', shelfLife: '3 Days', dietary: 'Egg' },
+  { id: 13, name: 'Fresh Greek Salad', category: 'Starters', stock: 15, unit: 'Units', status: 'Adequate', vendor: 'Cold Section', minStock: 5, price: 189, type: 'food', shelfLife: '7 Days', dietary: 'Veg' },
+  { id: 14, name: 'Classic Mojito', category: 'Beverages', stock: 40, unit: 'Units', status: 'In Stock', vendor: 'Main Bar', minStock: 10, price: 219, type: 'food', shelfLife: '14 Days', dietary: 'Veg' },
+  { id: 15, name: 'Butter Croissant', category: 'Desserts', stock: 10, unit: 'Units', status: 'Low Stock', vendor: 'Bakery Dept', minStock: 20, price: 99, type: 'food', shelfLife: '7 Days', dietary: 'Veg' },
 ];
 
 /* ───────────── Helpers ───────────── */
@@ -95,7 +114,7 @@ const Inventory: React.FC = () => {
   const [view, setView]                 = useState<'list' | 'add'>('list');
   const [editingId, setEditingId]       = useState<number | null>(null);
   const [activeTab, setActiveTab]       = useState('Stock Overview');
-  const [activeSubtab, setActiveSubtab] = useState('Raw Materials');
+  const [activeSubtab, setActiveSubtab] = useState('Kitchen Items');
   const [search, setSearch]             = useState('');
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [selectedStatus, setSelectedStatus]     = useState('All');
@@ -142,9 +161,23 @@ const Inventory: React.FC = () => {
   }, []);
 
   /* ── Filtered items ── */
-  const ALL_CATEGORIES = ['All', ...Array.from(new Set(items.map(i => i.category)))];
+  const subtabItems = useMemo(() => {
+    return items.filter(i => activeSubtab === 'Kitchen Items' ? i.type === 'kitchen' : i.type === 'food');
+  }, [items, activeSubtab]);
 
-  const filteredItems = useMemo(() => items.filter(item => {
+  const ALL_CATEGORIES = useMemo(() => {
+    return ['All', ...Array.from(new Set(subtabItems.map(i => i.category)))];
+  }, [subtabItems]);
+
+  const expiringItems = useMemo(() => {
+    return subtabItems.filter(i => i.shelfLife && (
+      i.shelfLife.startsWith('1 ') || 
+      i.shelfLife.startsWith('2 ') || 
+      i.shelfLife.startsWith('3 ')
+    ));
+  }, [subtabItems]);
+
+  const filteredItems = useMemo(() => subtabItems.filter(item => {
     const q = search.toLowerCase();
     const ms = item.name.toLowerCase().includes(q) || item.vendor.toLowerCase().includes(q) || item.category.toLowerCase().includes(q);
     const mc = selectedCategory === 'All' || item.category === selectedCategory;
@@ -152,7 +185,7 @@ const Inventory: React.FC = () => {
       (selectedStatus === 'Requires Action' && ['Low Stock', 'Critical', 'Out of Stock'].includes(item.status)) ||
       item.status === selectedStatus;
     return ms && mc && mst;
-  }), [items, search, selectedCategory, selectedStatus]);
+  }), [subtabItems, search, selectedCategory, selectedStatus]);
 
   /* ── Status helpers ── */
   const getDotClass = (s: string) =>
@@ -221,6 +254,9 @@ const Inventory: React.FC = () => {
       status: computeStatus(stock, minStock),
       active: true,
       imageUrl: form.imageUrl || undefined,
+      type: form.itemType,
+      shelfLife: form.shelfLifeValue ? `${form.shelfLifeValue} ${form.shelfLifeUnit}` : undefined,
+      dietary: form.itemType === 'food' ? form.dietaryPref : undefined,
     };
     if (editingId) {
       setItems(prev => prev.map(i => i.id === editingId ? item : i));
@@ -245,12 +281,16 @@ const Inventory: React.FC = () => {
     setEditingId(item.id);
     setForm({
       ...defaultForm,
+      itemType: item.type,
       name: item.name, category: item.category, unit: item.unit,
       vendor: item.vendor,
       costPerUnit: String(item.price ?? ''),
       openingStock: String(item.stock),
       lowStockAlert: String(item.minStock),
       imageUrl: item.imageUrl ?? '',
+      shelfLifeValue: item.shelfLife ? item.shelfLife.split(' ')[0] : '',
+      shelfLifeUnit: (item.shelfLife ? item.shelfLife.split(' ')[1] : 'Days') as any,
+      dietaryPref: item.dietary || 'Veg',
     });
     setImagePreview(item.imageUrl ?? '');
     setErrors({});
@@ -327,7 +367,7 @@ const Inventory: React.FC = () => {
   const renderAddForm = () => (
     <div className="add-item-page">
       {/* Sticky sub-header */}
-      <div className="add-item-subheader" style={{ paddingLeft: 0, paddingRight: 0 }}>
+      <div className="add-item-subheader">
         <div className="add-item-subheader-left">
           <button className="add-back-btn" onClick={handleDiscard} title="Back to inventory">
             <ArrowLeft size={18} />
@@ -345,13 +385,13 @@ const Inventory: React.FC = () => {
             {isSaving ? (
               <span className="spin-icon">↻</span>
             ) : (
-              <><Plus size={15} /> {editingId ? 'Save Changes' : 'Save Item'}</>
+              <><Check size={15} /> {editingId ? 'Save Changes' : 'Save Item'}</>
             )}
           </button>
         </div>
       </div>
 
-      <div className="add-item-body" style={{ paddingLeft: 0, paddingRight: 16 }}>
+      <div className="add-item-body">
         {/* ── Left column ── */}
         <div className="add-item-main">
 
@@ -497,6 +537,11 @@ const Inventory: React.FC = () => {
                   </select>
                 </div>
               </div>
+              <div className="add-form-field" style={{ marginTop: 16 }}>
+                <label className="add-form-label">Production Dept (Internal)</label>
+                <input type="text" className="add-form-input" placeholder="e.g., Main Kitchen, Bakery, Bar..."
+                  value={form.vendor} onChange={e => setF('vendor', e.target.value)} />
+              </div>
             </div>
           )}
 
@@ -605,24 +650,64 @@ const Inventory: React.FC = () => {
             )}
           </div>
 
+
+          {/* Shelf Life */}
+          <div className="add-form-card">
+            <span className="add-form-card-title">Shelf Life</span>
+            <span className="add-form-card-subtitle" style={{ display: 'block', marginBottom: 16 }}>Estimated longevity of the product.</span>
+            <div className="add-form-grid-2" style={{ gridTemplateColumns: '85px 1fr', gap: '10px' }}>
+              <input
+                type="number"
+                className="add-form-input"
+                placeholder="0"
+                value={form.shelfLifeValue}
+                onChange={e => setF('shelfLifeValue', e.target.value)}
+              />
+              <select
+                className="add-form-input add-form-select"
+                style={{ paddingRight: '32px' }}
+                value={form.shelfLifeUnit}
+                onChange={e => setF('shelfLifeUnit', e.target.value)}
+              >
+                {['Days', 'Weeks', 'Months', 'Years'].map(u => <option key={u} value={u}>{u}</option>)}
+              </select>
+            </div>
+          </div>
+
+          {/* Dietary Preference (Only for Food) */}
+          {form.itemType === 'food' && (
+            <div className="add-form-card">
+              <span className="add-form-card-title">Dietary Preference</span>
+              <span className="add-form-card-subtitle" style={{ display: 'block', marginBottom: 16 }}>Specify food classification.</span>
+              <div className="dietary-selector">
+                {[
+                  { id: 'Veg', label: 'Veg', color: '#10b981' },
+                  { id: 'Egg', label: 'Egg', color: '#f59e0b' },
+                  { id: 'Non-Veg', label: 'Non-Veg', color: '#ef4444' }
+                ].map(opt => (
+                  <button 
+                    key={opt.id}
+                    className={`dietary-btn ${form.dietaryPref === opt.id ? 'active' : ''}`}
+                    onClick={() => setF('dietaryPref', opt.id as any)}
+                  >
+                    <div className="dietary-box" style={{ borderColor: opt.color }}>
+                      <div className="dietary-dot" style={{ backgroundColor: opt.color }} />
+                    </div>
+                    <span>{opt.label}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
           {/* Storage / Dietary */}
-          {form.itemType === 'kitchen' ? (
+          {form.itemType === 'kitchen' && (
             <div className="add-form-card">
               <span className="add-form-card-title">Storage Requirements</span>
               <span className="add-form-card-subtitle" style={{ display: 'block', marginBottom: 16 }}>Helps organize inventory sections.</span>
               <div className="storage-btn-group">
                 {(['Dry', 'Fridge', 'Frozen'] as const).map(s => (
                   <button key={s} className={`storage-btn${form.storageType === s ? ' active' : ''}`} onClick={() => setF('storageType', s)}>{s}</button>
-                ))}
-              </div>
-            </div>
-          ) : (
-            <div className="add-form-card">
-              <span className="add-form-card-title">Dietary Preference</span>
-              <span className="add-form-card-subtitle" style={{ display: 'block', marginBottom: 16 }}>Helps customers filter items.</span>
-              <div className="storage-btn-group">
-                {(['Veg', 'Egg', 'Non-Vog'] as const).map(d => (
-                  <button key={d} className={`storage-btn${form.dietaryPref === d ? ' active' : ''}`} onClick={() => setF('dietaryPref', d)}>{d}</button>
                 ))}
               </div>
             </div>
@@ -721,51 +806,59 @@ const Inventory: React.FC = () => {
       </div>
 
       {/* ── Body ───────────────────────── */}
-      <div className="inv-content-scroll" style={{ paddingLeft: 0, paddingRight: 0 }}>
+      <div className="inv-content-scroll">
         {view === 'add' ? renderAddForm() : (
           <>
             {/* Tab bar */}
-            <div className="inv-tab-container" style={{ paddingLeft: 0, paddingRight: 0 }}>
+            <div className="inv-tab-container">
               {['Stock Overview', 'Purchase Entry', 'Vendors', 'Wastage Tracker', 'Consumption Reports'].map(tab => (
                 <div key={tab} className={`inv-tab${activeTab === tab ? ' active' : ''}`} onClick={() => setActiveTab(tab)}>{tab}</div>
               ))}
             </div>
 
             {activeTab === 'Stock Overview' ? (
-              <div className="inv-dashboard-content" style={{ paddingLeft: 0, paddingRight: 0 }}>
+              <div className="inv-dashboard-content">
 
                 {/* Metrics row */}
                 <div className="inv-metrics">
                   <div className="inv-metric-card">
                     <div className="inv-metric-icon blue"><Package size={22} /></div>
                     <div className="inv-metric-body">
-                      <span className="inv-metric-label">Total SKU Items</span>
-                      <span className="inv-metric-value">{items.length}</span>
-                      <span className="inv-metric-trend green"><ArrowUpRight size={13} /> {items.filter(i => i.id > 4).length} added recently</span>
-                    </div>
-                  </div>
-                  <div className="inv-metric-card">
-                    <div className="inv-metric-icon red"><AlertTriangle size={22} /></div>
-                    <div className="inv-metric-body">
-                      <span className="inv-metric-label">Low Stock Alerts</span>
-                      <span className="inv-metric-value">{items.filter(i => ['Low Stock','Critical','Out of Stock'].includes(i.status)).length}</span>
-                      <span className="inv-metric-trend red"><ArrowUpRight size={13} /> Needs attention</span>
+                      <span className="inv-metric-label">Total Items</span>
+                      <span className="inv-metric-value">{subtabItems.length}</span>
+                      <span className="inv-metric-trend gray"><ArrowUpRight size={13} /> {subtabItems.filter(i => i.stock > 0).length} in stock</span>
                     </div>
                   </div>
                   <div className="inv-metric-card">
                     <div className="inv-metric-icon green"><Wallet size={22} /></div>
                     <div className="inv-metric-body">
-                      <span className="inv-metric-label">Total Inventory Value</span>
-                      <span className="inv-metric-value">₹{items.reduce((a, i) => a + (i.stock * (i.price ?? 0)), 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
-                      <span className="inv-metric-trend green"><ArrowDownRight size={13} /> Live calculation</span>
+                      <span className="inv-metric-label">Valuation (INR)</span>
+                      <span className="inv-metric-value">₹{(subtabItems.reduce((acc, i) => acc + (i.stock * (i.price || 0)), 0) / 1000).toFixed(1)}k</span>
+                      <span className="inv-metric-trend green"><ArrowUpRight size={13} /> Current Value</span>
+                    </div>
+                  </div>
+                  <div className="inv-metric-card">
+                    <div className="inv-metric-icon red"><AlertTriangle size={22} /></div>
+                    <div className="inv-metric-body">
+                      <span className="inv-metric-label">Low Stock</span>
+                      <span className="inv-metric-value">{subtabItems.filter(i => ['Low Stock', 'Critical'].includes(i.status)).length}</span>
+                      <span className="inv-metric-trend red"><ArrowUpRight size={13} /> {subtabItems.filter(i => i.status === 'Critical').length} critical</span>
                     </div>
                   </div>
                   <div className="inv-metric-card">
                     <div className="inv-metric-icon yellow"><Trash2 size={22} /></div>
                     <div className="inv-metric-body">
-                      <span className="inv-metric-label">Today&apos;s Wastage</span>
-                      <span className="inv-metric-value">₹259.00</span>
-                      <span className="inv-metric-trend gray"><Minus size={13} /> 2 items reported</span>
+                      <span className="inv-metric-label">Wastage (MoM)</span>
+                      <span className="inv-metric-value">₹0.0</span>
+                      <span className="inv-metric-trend gray"><Minus size={13} /> 0 items reported</span>
+                    </div>
+                  </div>
+                  <div className="inv-metric-card">
+                    <div className="inv-metric-icon purple"><AlertCircle size={22} /></div>
+                    <div className="inv-metric-body">
+                      <span className="inv-metric-label">Expiring Soon</span>
+                      <span className="inv-metric-value">{expiringItems.length}</span>
+                      <span className="inv-metric-trend red"><ArrowDownRight size={13} /> Immediate action</span>
                     </div>
                   </div>
                 </div>
@@ -776,8 +869,8 @@ const Inventory: React.FC = () => {
                   <div className="inv-list-section">
                     <div className="inv-table-tools">
                       <div className="inv-subtab-pill">
-                        {['Raw Materials', 'Finished Goods', 'Packaging'].map(t => (
-                          <button key={t} className={`inv-subtab-item${activeSubtab === t ? ' active' : ''}`} onClick={() => setActiveSubtab(t)}>{t}</button>
+                        {['Kitchen Items', 'Food Items'].map(t => (
+                          <button key={t} className={`inv-subtab-item${activeSubtab === t ? ' active' : ''}`} onClick={() => { setActiveSubtab(t); setSelectedCategory('All'); }}>{t}</button>
                         ))}
                       </div>
                       <div className="inv-filter-bar">
@@ -835,7 +928,7 @@ const Inventory: React.FC = () => {
                       <div className="inv-table-container">
                         <table className="inv-table">
                           <thead>
-                            <tr><th>ITEM DETAILS</th><th>CURRENT STOCK</th><th>STATUS</th><th>PREFERRED VENDOR</th><th></th></tr>
+                            <tr><th>ITEM DETAILS</th><th>CURRENT STOCK</th><th>STATUS</th><th>{activeSubtab === 'Kitchen Items' ? 'PREFERRED VENDOR' : 'PRODUCTION DEPT'}</th><th></th></tr>
                           </thead>
                           <tbody>
                             {filteredItems.map(item => (
@@ -844,7 +937,17 @@ const Inventory: React.FC = () => {
                                   <div className="inv-item-info">
                                     {item.imageUrl && <img src={item.imageUrl} alt={item.name} className="item-thumb" />}
                                     <div>
-                                      <span className="inv-item-primary">{item.name}</span>
+                                      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                                        {item.type === 'food' && item.dietary && (
+                                          <div className="dietary-box small" style={{ borderColor: item.dietary === 'Veg' ? '#10b981' : item.dietary === 'Egg' ? '#f59e0b' : '#ef4444' }}>
+                                            <div className="dietary-dot" style={{ backgroundColor: item.dietary === 'Veg' ? '#10b981' : item.dietary === 'Egg' ? '#f59e0b' : '#ef4444', width: 6, height: 6 }} />
+                                          </div>
+                                        )}
+                                        <span className="inv-item-primary">{item.name}</span>
+                                        {item.shelfLife && (item.shelfLife.startsWith('1 ') || item.shelfLife.startsWith('2 ') || item.shelfLife.startsWith('3 ')) && (
+                                          <span className="expiry-tag">Expiring</span>
+                                        )}
+                                      </div>
                                       <span className="inv-item-secondary">{item.category}</span>
                                     </div>
                                   </div>
@@ -877,7 +980,7 @@ const Inventory: React.FC = () => {
                           </tbody>
                         </table>
                         <div className="table-footer">
-                          Showing <b>{filteredItems.length}</b> of <b>{items.length}</b> items
+                          Showing <b>{filteredItems.length}</b> of <b>{subtabItems.length}</b> {activeSubtab}
                         </div>
                       </div>
                     )}
@@ -885,13 +988,36 @@ const Inventory: React.FC = () => {
 
                   {/* Widgets */}
                   <div className="inv-widget-section">
+                    {/* Expiry Alerts */}
+                    {expiringItems.length > 0 && (
+                      <div className="inv-widget-card expiry-card">
+                        <div className="widget-header">
+                          <span className="widget-title text-red">
+                            <AlertTriangle size={16} /> Expiry Alerts
+                          </span>
+                          <span className="count-badge">{expiringItems.length} Items</span>
+                        </div>
+                        <div className="expiry-alert-list">
+                          {expiringItems.slice(0, 3).map(item => (
+                            <div key={item.id} className="expiry-alert-item">
+                              <div className="expiry-item-info">
+                                <span className="expiry-item-name">{item.name}</span>
+                                <span className="expiry-item-time">Expires: <b>{item.shelfLife}</b></span>
+                              </div>
+                              <div className="expiry-dot" />
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
                     <div className="inv-widget-card">
                       <div className="widget-header">
                         <span className="widget-title">Requires Action</span>
                         <button className="widget-link">View All</button>
                       </div>
                       <div className="requires-action-list">
-                        {items.filter(i => ['Low Stock', 'Critical', 'Out of Stock'].includes(i.status)).slice(0, 4).map(item => (
+                        {items.filter(i => (activeSubtab === 'Kitchen Items' ? i.type === 'kitchen' : i.type === 'food') && ['Low Stock', 'Critical', 'Out of Stock'].includes(i.status)).slice(0, 4).map(item => (
                           <div key={item.id} className="action-item">
                             <div className="action-item-left">
                               <span className="action-item-name">{item.name}</span>
@@ -902,7 +1028,7 @@ const Inventory: React.FC = () => {
                             <button className="action-order-btn" onClick={() => { setStockUpdateItem(item); setNewStockCount(String(item.minStock * 2)); }}>Order</button>
                           </div>
                         ))}
-                        {items.filter(i => ['Low Stock', 'Critical', 'Out of Stock'].includes(i.status)).length === 0 && (
+                        {items.filter(i => (activeSubtab === 'Kitchen Items' ? i.type === 'kitchen' : i.type === 'food') && ['Low Stock', 'Critical', 'Out of Stock'].includes(i.status)).length === 0 && (
                           <p className="widget-empty">All items are well-stocked ✓</p>
                         )}
                       </div>
@@ -928,20 +1054,23 @@ const Inventory: React.FC = () => {
                       <div className="widget-header"><span className="widget-title">Stock Health</span></div>
                       <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                         {[
-                          { label: 'In Stock', count: items.filter(i => i.status === 'In Stock' || i.status === 'Adequate').length, color: '#10b981' },
-                          { label: 'Low Stock', count: items.filter(i => i.status === 'Low Stock').length, color: '#f59e0b' },
-                          { label: 'Critical', count: items.filter(i => i.status === 'Critical').length, color: '#ef4444' },
-                          { label: 'Out of Stock', count: items.filter(i => i.status === 'Out of Stock').length, color: '#1e1e1e' },
-                        ].map(({ label, count, color }) => (
-                          <div key={label} className="health-row">
-                            <div className="health-dot" style={{ background: color }} />
-                            <span className="health-label">{label}</span>
-                            <div className="health-bar-wrap">
-                              <div className="health-bar" style={{ width: `${(count / items.length) * 100}%`, background: color }} />
+                          { label: 'In Stock', count: items.filter(i => (activeSubtab === 'Kitchen Items' ? i.type === 'kitchen' : i.type === 'food') && (i.status === 'In Stock' || i.status === 'Adequate')).length, color: '#10b981' },
+                          { label: 'Low Stock', count: items.filter(i => (activeSubtab === 'Kitchen Items' ? i.type === 'kitchen' : i.type === 'food') && i.status === 'Low Stock').length, color: '#f59e0b' },
+                          { label: 'Critical', count: items.filter(i => (activeSubtab === 'Kitchen Items' ? i.type === 'kitchen' : i.type === 'food') && i.status === 'Critical').length, color: '#ef4444' },
+                          { label: 'Out of Stock', count: items.filter(i => (activeSubtab === 'Kitchen Items' ? i.type === 'kitchen' : i.type === 'food') && i.status === 'Out of Stock').length, color: '#1e1e1e' },
+                        ].map(({ label, count, color }) => {
+                          const totalForSubtab = items.filter(i => (activeSubtab === 'Kitchen Items' ? i.type === 'kitchen' : i.type === 'food')).length;
+                          return (
+                            <div key={label} className="health-row">
+                              <div className="health-dot" style={{ background: color }} />
+                              <span className="health-label">{label}</span>
+                              <div className="health-bar-wrap">
+                                <div className="health-bar" style={{ width: `${totalForSubtab === 0 ? 0 : (count / totalForSubtab) * 100}%`, background: color }} />
+                              </div>
+                              <span className="health-count">{count}</span>
                             </div>
-                            <span className="health-count">{count}</span>
-                          </div>
-                        ))}
+                          );
+                        })}
                       </div>
                     </div>
                   </div>
