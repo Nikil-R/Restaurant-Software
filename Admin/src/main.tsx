@@ -12,6 +12,8 @@ import './styles/reports.css'
 import './styles/daily-sales.css'
 import './styles/monthly-sales.css'
 import './styles/items-categories.css'
+import './styles/profit-loss.css'
+import './styles/taxes-payments.css'
 
 const root = createRoot(document.getElementById('root') as HTMLElement)
 root.render(
