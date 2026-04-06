@@ -4,6 +4,8 @@ import { useTheme } from '../layouts/DashboardLayout'
 import DailySales from './DailySales'
 import MonthlySales from './MonthlySales'
 import ItemsCategories from './ItemsCategories'
+import ProfitLoss from './ProfitLoss'
+import TaxesPayments from './TaxesPayments'
 
 interface ReportMetric {
   title: string
@@ -158,6 +160,12 @@ const Reports: React.FC = () => {
 
       {/* Items & Categories Sub-Module */}
       {activeTab === 'items' && <ItemsCategories />}
+
+      {/* Profit & Loss Sub-Module */}
+      {activeTab === 'profit' && <ProfitLoss />}
+
+      {/* Taxes & Payments Sub-Module */}
+      {activeTab === 'taxes' && <TaxesPayments />}
 
       {/* Overview Tab Content */}
       {activeTab === 'overview' && (
