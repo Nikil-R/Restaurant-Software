@@ -17,7 +17,8 @@ import {
   ChefHat,
   PackageCheck,
   Check,
-  X
+  X,
+  Printer
 } from 'lucide-react'
 import '../styles/orders.css'
 import '../styles/dashboard-new.css' // Import dashboard styles for the header
@@ -443,43 +444,45 @@ const Orders: React.FC = () => {
         <div className={`order-detail-pane ${isMobileView && !showDetailOnMobile ? 'hidden' : ''}`} style={{ height: '100%', overflowY: 'auto' }}>
           {selectedOrder ? (
             <>
-              <div className="detail-header" style={{ flexShrink: 0 }}>
-                <div className="detail-title-row">
-                  <div className="detail-info">
-                    <h2 className="responsive-id">Order {selectedOrder.id}</h2>
-                    <span className={`status-badge ${getStatusClass(selectedOrder.status)}`}>
-                      {selectedOrder.status}
-                    </span>
-                  </div>
-                  <div className="detail-actions">
-                    <button className="action-btn" onClick={() => setIsDetailsModalOpen(true)}><Info size={18} /><span className="action-text"> Details</span></button>
-                    <button className="action-btn" onClick={openEditModal}><Edit3 size={18} /><span className="action-text"> Edit</span></button>
-                  </div>
+              <div className="detail-header" style={{ flexShrink: 0, display: 'flex', justifyContent: 'space-between', padding: '24px 32px', alignItems: 'flex-start' }}>
+                <div className="detail-info" style={{ display: 'flex', flexDirection: 'column', gap: '8px', alignItems: 'flex-start' }}>
+                  <h2 className="responsive-id" style={{ margin: 0, fontSize: '20px', fontWeight: '700', color: '#1e293b' }}>Order {selectedOrder.id}</h2>
+                  <span className={`status-badge ${getStatusClass(selectedOrder.status)}`} style={{ margin: 0 }}>
+                    {selectedOrder.status}
+                  </span>
                 </div>
 
-                <div className="status-action-row" style={{ padding: '0 32px 24px', display: 'flex', gap: '12px', alignItems: 'center' }}>
-                  {selectedOrder.status !== 'Served' && selectedOrder.status !== 'Cancelled' && (
-                    <button
-                      className="mark-ready-btn"
-                      onClick={() => {
-                        const nextStatus = selectedOrder.status === 'Accepted' ? 'Preparing' : selectedOrder.status === 'Preparing' ? 'Ready' : 'Served';
-                        handleUpdateStatus(selectedOrder.id, nextStatus);
-                      }}
-                      style={{ background: selectedOrder.status === 'Ready' ? '#10b981' : '#2563eb', flex: 1 }}
-                    >
-                      {selectedOrder.status === 'Accepted' ? 'Start Preparing' : selectedOrder.status === 'Preparing' ? 'Mark as Ready' : 'Mark as Served'}
-                      <ArrowRight size={20} strokeWidth={2.5} />
-                    </button>
-                  )}
+                <div className="detail-actions-container" style={{ display: 'flex', flexDirection: 'column', gap: '12px', alignItems: 'flex-end' }}>
+                  <div className="detail-top-actions" style={{ display: 'flex', gap: '8px' }}>
+                    <button className="action-btn" onClick={() => setIsDetailsModalOpen(true)}><Info size={14} /><span className="action-text">Details</span></button>
+                    <button className="action-btn" onClick={() => window.print()}><Printer size={14} /><span className="action-text">Print KOT</span></button>
+                    <button className="action-btn" onClick={openEditModal}><Edit3 size={14} /><span className="action-text">Modify Order</span></button>
+                  </div>
 
-                  {selectedOrder.status !== 'Cancelled' && selectedOrder.status !== 'Served' && (
-                    <button
-                      className="cancel-order-btn"
-                      onClick={() => handleUpdateStatus(selectedOrder.id, 'Cancelled')}
-                    >
-                      <XCircle size={18} /> <span className="action-text">Cancel Order</span>
-                    </button>
-                  )}
+                  <div className="status-action-row" style={{ display: 'flex', gap: '16px', alignItems: 'center' }}>
+                    {selectedOrder.status !== 'Served' && selectedOrder.status !== 'Cancelled' && (
+                      <button
+                        className="mark-ready-btn"
+                        onClick={() => {
+                          const nextStatus = selectedOrder.status === 'Accepted' ? 'Preparing' : selectedOrder.status === 'Preparing' ? 'Ready' : 'Served';
+                          handleUpdateStatus(selectedOrder.id, nextStatus);
+                        }}
+                        style={{ background: selectedOrder.status === 'Ready' ? '#10b981' : '#2563eb' }}
+                      >
+                        {selectedOrder.status === 'Accepted' ? 'Start Preparing' : selectedOrder.status === 'Preparing' ? 'Mark as Ready' : 'Mark as Served'}
+                        <ArrowRight size={16} strokeWidth={2.5} />
+                      </button>
+                    )}
+
+                    {selectedOrder.status !== 'Cancelled' && selectedOrder.status !== 'Served' && (
+                      <button
+                        className="cancel-order-flat-btn"
+                        onClick={() => handleUpdateStatus(selectedOrder.id, 'Cancelled')}
+                      >
+                        <XCircle size={15} strokeWidth={2} /> <span className="action-text" style={{ flex: 'none' }}>Cancel Order</span>
+                      </button>
+                    )}
+                  </div>
                 </div>
               </div>
 
@@ -604,6 +607,95 @@ const Orders: React.FC = () => {
                   </table>
                 </div>
               </div>
+
+              {/* Printable KOT (Hidden by default, shown via CSS @media print) */}
+              <div className="print-kot">
+                <div className="kot-ticket">
+                  <div className="kot-header">
+                    <div className="kot-logo-container">
+                      <svg width="48" height="48" viewBox="0 0 28 28" fill="none">
+                        <path d="M14 4C14 4 8 8 8 14C8 14 8 18 12 20" stroke="#2563EB" strokeWidth="2.2" strokeLinecap="round" />
+                        <path d="M14 4C14 4 20 8 20 14C20 14 20 18 16 20" stroke="#2563EB" strokeWidth="2.2" strokeLinecap="round" />
+                        <path d="M10 24H18" stroke="#2563EB" strokeWidth="2.2" strokeLinecap="round" />
+                        <path d="M14 20V24" stroke="#2563EB" strokeWidth="2.2" strokeLinecap="round" />
+                        <circle cx="14" cy="4" r="2" fill="#2563EB" />
+                      </svg>
+                    </div>
+                    <h2>Restaurant Name</h2>
+                    <p className="kot-title">KITCHEN ORDER TICKET</p>
+                    <div className="kot-meta-grid">
+                      <div><strong>Order:</strong> {selectedOrder.id}</div>
+                      <div><strong>Type:</strong> {selectedOrder.type}</div>
+                      <div><strong>Date:</strong> {selectedOrder.date}</div>
+                      <div><strong>Time:</strong> {selectedOrder.time}</div>
+                      <div style={{ gridColumn: '1 / -1', borderTop: '1px dashed #000', paddingTop: '8px', marginTop: '4px', display: 'flex', justifyContent: 'space-between' }}>
+                        <strong>Customer:</strong>
+                        <span>{selectedOrder.customer}</span>
+                      </div>
+                      {selectedOrder.type === 'Delivery' && selectedOrder.customerPhone && (
+                        <div style={{ gridColumn: '1 / -1', display: 'flex', justifyContent: 'space-between' }}>
+                          <strong>Ph:</strong>
+                          <span>{selectedOrder.customerPhone}</span>
+                        </div>
+                      )}
+                      {selectedOrder.type === 'Dine-In' && selectedOrder.detail && (
+                        <div style={{ gridColumn: '1 / -1', display: 'flex', justifyContent: 'space-between' }}>
+                          <strong>Table:</strong>
+                          <span>{selectedOrder.detail}</span>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  <table className="kot-table">
+                    <thead>
+                      <tr>
+                        <th style={{ width: '15%' }}>Qty</th>
+                        <th style={{ width: '60%' }}>Item</th>
+                        <th style={{ width: '25%' }}>Price</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {selectedOrder.items.map((item, idx) => (
+                        <tr key={idx}>
+                          <td className="kot-qty"><strong>{item.quantity}</strong></td>
+                          <td>
+                            <div className="kot-item-name">{item.name}</div>
+                            {item.note && <div className="kot-item-note">Note: {item.note}</div>}
+                          </td>
+                          <td className="kot-price">₹{item.price}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+
+                  <div className="kot-footer" style={{ borderTop: '1px dashed #000', paddingTop: '10px', marginTop: '10px' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '4px' }}>
+                      <span>Total Items</span>
+                      <strong>{selectedOrder.items.reduce((sum, item) => sum + item.quantity, 0)}</strong>
+                    </div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '4px' }}>
+                      <span>Total MRP</span>
+                      <strong>₹{selectedOrder.amount.toFixed(2)}</strong>
+                    </div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '4px' }}>
+                      <span>GST (5%)</span>
+                      <strong>₹{(selectedOrder.amount * 0.05).toFixed(2)}</strong>
+                    </div>
+                    {selectedOrder.type === 'Delivery' && (
+                      <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '4px' }}>
+                        <span>Delivery Charges</span>
+                        <strong>₹{(selectedOrder.deliveryCharges || 0).toFixed(2)}</strong>
+                      </div>
+                    )}
+                    <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '8px', paddingTop: '8px', borderTop: '1px dashed #000', fontSize: '16px' }}>
+                      <strong>Total Bill</strong>
+                      <strong>₹{(selectedOrder.amount * 1.05 + (selectedOrder.type === 'Delivery' ? (selectedOrder.deliveryCharges || 0) : 0)).toFixed(2)}</strong>
+                    </div>
+                    <p className="kot-end" style={{ marginTop: '20px', textAlign: 'center' }}>--- END OF KOT ---</p>
+                  </div>
+                </div>
+              </div>
             </>
           ) : (
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100%', color: '#64748b' }}>
@@ -623,31 +715,17 @@ const Orders: React.FC = () => {
             </div>
             <form onSubmit={handleEditOrder} style={{ display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
               <div className="db-modal-body" style={{ overflowY: 'auto', padding: '24px', maxHeight: 'calc(90vh - 140px)' }}>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
-                  <div className="db-form-group" style={{ marginBottom: '16px' }}>
-                    <label className="db-form-label">Customer Name</label>
-                    <input
-                      autoFocus
-                      required
-                      className="db-form-input"
-                      type="text"
-                      value={formData.customer}
-                      onChange={e => setFormData({ ...formData, customer: e.target.value })}
-                      placeholder="e.g. John Doe"
-                    />
-                  </div>
-                  <div className="db-form-group" style={{ marginBottom: '16px' }}>
-                    <label className="db-form-label">Phone Number</label>
-                    <input
-                      required
-                      className="db-form-input"
-                      type="tel"
-                      value={formData.customerPhone}
-                      onChange={e => setFormData({ ...formData, customerPhone: e.target.value.replace(/[^\d+ ]/g, '') })}
-                      placeholder="e.g. 98765 43210"
-                      maxLength={15}
-                    />
-                  </div>
+                <div className="db-form-group" style={{ marginBottom: '16px' }}>
+                  <label className="db-form-label">Customer Name</label>
+                  <input
+                    autoFocus
+                    required
+                    className="db-form-input"
+                    type="text"
+                    value={formData.customer}
+                    onChange={e => setFormData({ ...formData, customer: e.target.value })}
+                    placeholder="e.g. John Doe"
+                  />
                 </div>
 
                 <div className="db-form-group" style={{ marginBottom: '16px' }}>
@@ -662,6 +740,21 @@ const Orders: React.FC = () => {
                     <option value="Delivery">Delivery</option>
                   </select>
                 </div>
+
+                {formData.type === 'Delivery' && (
+                  <div className="db-form-group" style={{ marginBottom: '16px' }}>
+                    <label className="db-form-label">Phone Number</label>
+                    <input
+                      required
+                      className="db-form-input"
+                      type="tel"
+                      value={formData.customerPhone || ''}
+                      onChange={e => setFormData({ ...formData, customerPhone: e.target.value.replace(/[^\d+ ]/g, '') })}
+                      placeholder="e.g. 98765 43210"
+                      maxLength={15}
+                    />
+                  </div>
+                )}
 
                 {formData.type === 'Delivery' ? (
                   <>
@@ -768,50 +861,115 @@ const Orders: React.FC = () => {
 
       {isDetailsModalOpen && selectedOrder && (
         <div className="db-modal-overlay" onClick={() => setIsDetailsModalOpen(false)}>
-          <div className="db-modal-content" style={{ maxWidth: '500px' }} onClick={e => e.stopPropagation()}>
-            <div className="db-modal-header">
-              <h3 className="db-modal-title">Order Details</h3>
+          <div className="db-modal-content" style={{ maxWidth: '600px' }} onClick={e => e.stopPropagation()}>
+            <div className="db-modal-header" style={{ padding: '20px 24px', borderBottom: '1px solid #e2e8f0' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                <h3 className="db-modal-title" style={{ fontSize: '18px', fontWeight: '800' }}>Order {selectedOrder.id}</h3>
+                <span className={`status-badge ${getStatusClass(selectedOrder.status)}`} style={{ margin: 0, fontSize: '11px', padding: '4px 10px' }}>
+                  {selectedOrder.status}
+                </span>
+              </div>
               <button className="db-modal-close" onClick={() => setIsDetailsModalOpen(false)}><X size={18} /></button>
             </div>
-            <div className="details-info-list" style={{ padding: '0 0 20px 0', overflowY: 'auto', maxHeight: '60vh' }}>
-              <div className="detail-row"><span>Order ID</span><strong>{selectedOrder.id}</strong></div>
-              <div className="detail-row"><span>Customer</span><strong>{selectedOrder.customer}</strong></div>
-              <div className="detail-row"><span>Phone</span><strong>{selectedOrder.customerPhone || 'N/A'}</strong></div>
-              <div className="detail-row"><span>Type</span><strong>{selectedOrder.type}</strong></div>
-              <div className="detail-row"><span>Detail</span><strong>{selectedOrder.detail || 'N/A'}</strong></div>
-              <div className="detail-row"><span>Date</span><strong>{selectedOrder.date}</strong></div>
-              <div className="detail-row"><span>Time</span><strong>{selectedOrder.time}</strong></div>
-              <div className="detail-row"><span>Status</span><strong style={{ color: '#2563eb' }}>{selectedOrder.status}</strong></div>
 
-              {/* Status Timings */}
-              {(selectedOrder.acceptedAt || selectedOrder.time) && <div className="detail-row"><span>Accepted At</span><strong>{selectedOrder.acceptedAt || selectedOrder.time}</strong></div>}
-              {selectedOrder.preparingAt && <div className="detail-row"><span>Preparing At</span><strong>{selectedOrder.preparingAt}</strong></div>}
-              {selectedOrder.readyAt && <div className="detail-row"><span>Ready At</span><strong>{selectedOrder.readyAt}</strong></div>}
-              {selectedOrder.servedAt && <div className="detail-row"><span>Served At</span><strong>{selectedOrder.servedAt}</strong></div>}
-
-              {selectedOrder.status === 'Cancelled' && (
-                <>
-                  <div className="detail-row" style={{ borderTop: '1px dashed #fee2e2', marginTop: '8px', paddingTop: '8px' }}>
-                    <span style={{ color: '#ef4444' }}>Cancelled At</span>
-                    <strong style={{ color: '#ef4444' }}>{selectedOrder.cancelledAt}</strong>
+            <div className="db-modal-body" style={{ padding: '24px', overflowY: 'auto', maxHeight: '65vh', display: 'flex', flexDirection: 'column', gap: '32px' }}>
+              <div className="details-section">
+                <h4 style={{ fontSize: '13px', fontWeight: '800', color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.8px', marginBottom: '12px' }}>Customer Information</h4>
+                <div style={{ display: 'grid', gridTemplateColumns: selectedOrder.type === 'Delivery' ? '1fr 1fr' : '1fr', gap: '16px', background: '#f8fafc', padding: '20px', borderRadius: '12px', border: '1px solid #e2e8f0' }}>
+                  <div>
+                    <span style={{ fontSize: '12px', color: '#64748b', fontWeight: '600', display: 'block', marginBottom: '4px' }}>Customer Name</span>
+                    <strong style={{ fontSize: '14.5px', color: '#0f172a' }}>{selectedOrder.customer}</strong>
                   </div>
-                  <div className="detail-row">
-                    <span style={{ color: '#ef4444' }}>Cancelled At Stage</span>
-                    <strong style={{ color: '#ef4444', textTransform: 'capitalize' }}>{selectedOrder.cancelledAtStage}</strong>
+                  {selectedOrder.type === 'Delivery' && (
+                    <div>
+                      <span style={{ fontSize: '12px', color: '#64748b', fontWeight: '600', display: 'block', marginBottom: '4px' }}>Phone Number</span>
+                      <strong style={{ fontSize: '14.5px', color: '#0f172a' }}>{selectedOrder.customerPhone || 'Not provided'}</strong>
+                    </div>
+                  )}
+                  <div style={{ gridColumn: '1 / -1', paddingTop: '12px', borderTop: '1px solid #e2e8f0' }}>
+                    <span style={{ fontSize: '12px', color: '#64748b', fontWeight: '600', display: 'block', marginBottom: '4px' }}>Order Type & Destination</span>
+                    <strong style={{ fontSize: '14.5px', color: '#0f172a' }}>
+                      {selectedOrder.type}
+                      {selectedOrder.detail ? <span style={{ color: '#64748b', fontWeight: '500' }}> • {selectedOrder.detail}</span> : ''}
+                    </strong>
                   </div>
-                </>
-              )}
-              {selectedOrder.type === 'Delivery' && (
-                <div className="detail-row" style={{ border: 'none', borderTop: '1px solid #f1f5f9', marginTop: '16px', paddingTop: '8px' }}>
-                  <span>Delivery Charges</span><strong>₹{selectedOrder.deliveryCharges || 0}</strong>
                 </div>
-              )}
-              <div className="detail-row" style={{ border: 'none', marginTop: '4px', paddingTop: '4px' }}>
-                <span>Total Amount</span><strong style={{ fontSize: '20px' }}>₹{selectedOrder.amount + (selectedOrder.type === 'Delivery' ? (selectedOrder.deliveryCharges || 0) : 0)}</strong>
               </div>
+
+              <div className="details-section">
+                <h4 style={{ fontSize: '13px', fontWeight: '800', color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.8px', marginBottom: '12px' }}>Timeline & Status</h4>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: '16px', padding: '0 4px' }}>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', borderBottom: '1px solid #f1f5f9', paddingBottom: '10px' }}>
+                    <span style={{ fontSize: '12.5px', color: '#64748b', fontWeight: '600' }}>Order Placed</span>
+                    <strong style={{ fontSize: '13.5px', color: '#0f172a' }}>{selectedOrder.date} at {selectedOrder.time}</strong>
+                  </div>
+                  {(selectedOrder.acceptedAt || selectedOrder.time) && (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', borderBottom: '1px solid #f1f5f9', paddingBottom: '10px' }}>
+                      <span style={{ fontSize: '12.5px', color: '#64748b', fontWeight: '600' }}>Accepted</span>
+                      <strong style={{ fontSize: '13.5px', color: '#0f172a' }}>{selectedOrder.acceptedAt || selectedOrder.time}</strong>
+                    </div>
+                  )}
+                  {selectedOrder.preparingAt && (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', borderBottom: '1px solid #f1f5f9', paddingBottom: '10px' }}>
+                      <span style={{ fontSize: '12.5px', color: '#64748b', fontWeight: '600' }}>Preparing Started</span>
+                      <strong style={{ fontSize: '13.5px', color: '#0f172a' }}>{selectedOrder.preparingAt}</strong>
+                    </div>
+                  )}
+                  {selectedOrder.readyAt && (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', borderBottom: '1px solid #f1f5f9', paddingBottom: '10px' }}>
+                      <span style={{ fontSize: '12.5px', color: '#64748b', fontWeight: '600' }}>Marked Ready</span>
+                      <strong style={{ fontSize: '13.5px', color: '#10b981' }}>{selectedOrder.readyAt}</strong>
+                    </div>
+                  )}
+                  {selectedOrder.servedAt && (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', borderBottom: '1px solid #f1f5f9', paddingBottom: '10px' }}>
+                      <span style={{ fontSize: '12.5px', color: '#64748b', fontWeight: '600' }}>Served / Delivered</span>
+                      <strong style={{ fontSize: '13.5px', color: '#10b981' }}>{selectedOrder.servedAt}</strong>
+                    </div>
+                  )}
+                  {selectedOrder.status === 'Cancelled' && (
+                    <div style={{ gridColumn: '1 / -1', background: '#fef2f2', padding: '16px', borderRadius: '10px', border: '1px solid #fecaca', display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '4px' }}>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                        <span style={{ fontSize: '12.5px', color: '#dc2626', fontWeight: '700', textTransform: 'uppercase' }}>Cancelled At</span>
+                        <strong style={{ fontSize: '14px', color: '#991b1b' }}>{selectedOrder.cancelledAt}</strong>
+                      </div>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', alignItems: 'flex-end' }}>
+                        <span style={{ fontSize: '12.5px', color: '#dc2626', fontWeight: '700', textTransform: 'uppercase' }}>Stage</span>
+                        <strong style={{ fontSize: '14px', color: '#991b1b', textTransform: 'capitalize' }}>{selectedOrder.cancelledAtStage}</strong>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              <div className="details-section">
+                <h4 style={{ fontSize: '13px', fontWeight: '800', color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.8px', marginBottom: '12px' }}>Payment Summary</h4>
+                <div style={{ background: '#f8fafc', padding: '20px', borderRadius: '12px', border: '1px solid #e2e8f0', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <span style={{ fontSize: '14px', color: '#64748b', fontWeight: '600' }}>Total MRP</span>
+                    <strong style={{ fontSize: '15px', color: '#0f172a' }}>₹{selectedOrder.amount.toFixed(2)}</strong>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <span style={{ fontSize: '14px', color: '#64748b', fontWeight: '600' }}>GST (5%)</span>
+                    <strong style={{ fontSize: '15px', color: '#0f172a' }}>₹{(selectedOrder.amount * 0.05).toFixed(2)}</strong>
+                  </div>
+                  {selectedOrder.type === 'Delivery' && (
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <span style={{ fontSize: '14px', color: '#64748b', fontWeight: '600' }}>Delivery Charges</span>
+                      <strong style={{ fontSize: '15px', color: '#0f172a' }}>₹{(selectedOrder.deliveryCharges || 0).toFixed(2)}</strong>
+                    </div>
+                  )}
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderTop: '1px solid #e2e8f0', paddingTop: '12px' }}>
+                    <span style={{ color: '#0f172a', fontWeight: '800', fontSize: '16px' }}>Total Bill</span>
+                    <strong style={{ color: '#2563eb', fontWeight: '800', fontSize: '20px' }}>₹{(selectedOrder.amount * 1.05 + (selectedOrder.type === 'Delivery' ? (selectedOrder.deliveryCharges || 0) : 0)).toFixed(2)}</strong>
+                  </div>
+                </div>
+              </div>
+
             </div>
-            <div className="db-modal-actions">
-              <button type="button" className="db-btn db-btn--primary" style={{ width: '100%' }} onClick={() => setIsDetailsModalOpen(false)}>Close</button>
+
+            <div className="db-modal-actions" style={{ padding: '20px 24px', borderTop: '1px solid #e2e8f0', background: '#fff', display: 'flex', justifyContent: 'flex-end' }}>
+              <button type="button" className="db-btn db-btn--primary" style={{ padding: '12px 36px', fontSize: '15px' }} onClick={() => setIsDetailsModalOpen(false)}>Done</button>
             </div>
           </div>
         </div>
