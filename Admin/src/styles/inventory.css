@@ -540,6 +540,7 @@
 .add-form-card-subtitle { font-size: 12px; color: #64748b; font-weight: 600; margin-top: 4px; display: block; }
 
 .add-form-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.add-form-grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; }
 
 .add-form-field { display: flex; flex-direction: column; gap: 6px; }
 .add-form-label { font-size: 13px; font-weight: 700; color: #1e293b; }
