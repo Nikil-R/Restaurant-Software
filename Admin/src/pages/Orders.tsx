@@ -31,6 +31,7 @@ interface OrderItem {
 }
 interface Order {
   id: string
+  date: string
   time: string
   type: 'Dine-In' | 'Takeaway' | 'Delivery'
   detail: string
@@ -50,16 +51,20 @@ interface Order {
   servedAt?: string
   cancelledAt?: string
   cancelledAtStage?: string
+  customerPhone?: string
+  deliveryCharges?: number
 }
 
 // Initial Mock Data with Indian Rupee Prices from BillingPOS.tsx
 const INITIAL_ORDERS: Order[] = [
   {
     id: '#ORD-1045',
+    date: '03 Apr 2026',
     time: '10:42 AM',
     type: 'Dine-In',
     detail: 'Table 04',
     customer: 'Steve',
+    customerPhone: '+91 98765 43210',
     amount: 826,
     status: 'Preparing',
     items: [
@@ -72,10 +77,12 @@ const INITIAL_ORDERS: Order[] = [
   },
   {
     id: '#ORD-1046',
+    date: '03 Apr 2026',
     time: '10:45 AM',
     type: 'Dine-In',
     detail: 'Table T12',
     customer: 'John D.',
+    customerPhone: '+91 91234 56789',
     amount: 558,
     status: 'Preparing',
     items: [
@@ -87,10 +94,13 @@ const INITIAL_ORDERS: Order[] = [
   },
   {
     id: '#ORD-1044',
+    date: '03 Apr 2026',
     time: '10:30 AM',
     type: 'Delivery',
     detail: 'UberEats',
     customer: 'Sarah W.',
+    customerPhone: '+91 99887 76655',
+    deliveryCharges: 40,
     amount: 627,
     status: 'Ready',
     items: [
@@ -110,6 +120,7 @@ const INITIAL_ORDERS: Order[] = [
   },
   {
     id: '#ORD-1043',
+    date: '03 Apr 2026',
     time: '10:25 AM',
     type: 'Takeaway',
     detail: 'Personal',
@@ -159,7 +170,9 @@ const Orders: React.FC = () => {
     deliveryLandmark: '',
     deliveryStreet: '',
     deliveryLocality: '',
-    deliveryCityPinCode: ''
+    deliveryCityPinCode: '',
+    customerPhone: '',
+    deliveryCharges: ''
   })
   React.useEffect(() => {
     const checkMobile = () => setIsMobileView(window.innerWidth < 1024)
@@ -169,19 +182,32 @@ const Orders: React.FC = () => {
   }, [])
 
   const filteredOrders = useMemo(() => {
-    return orders.filter(order => {
+    const filtered = orders.filter(order => {
       if (activeTab === 'Active' && (order.status === 'Served' || order.status === 'Cancelled')) return false
       if (activeTab === 'Completed' && order.status !== 'Served') return false
       if (activeTab === 'Cancelled' && order.status !== 'Cancelled') return false
       if (filterType !== 'All' && order.type !== filterType) return false
       if (searchQuery) {
-        const query = searchQuery.toLowerCase()
+        const query = searchQuery.toLowerCase().trim()
         const matchesId = order.id.toLowerCase().includes(query)
         const matchesCustomer = order.customer.toLowerCase().includes(query)
-        const matchesDetail = order.detail.toLowerCase().includes(query)
-        if (!matchesId && !matchesCustomer && !matchesDetail) return false
+        const matchesDetail = order.detail?.toLowerCase().includes(query)
+        const matchesPhone = order.customerPhone?.replace(/\s/g, '').includes(query.replace(/\s/g, ''))
+        if (!matchesId && !matchesCustomer && !matchesDetail && !matchesPhone) return false
       }
       return true
+    })
+
+    // Sort: Newest first
+    return filtered.sort((a, b) => {
+      const timeToDate = (timeStr: string, dateStr: string) => {
+        try {
+          return new Date(`${dateStr} ${timeStr}`).getTime()
+        } catch {
+          return 0
+        }
+      }
+      return timeToDate(b.time, b.date) - timeToDate(a.time, a.date)
     })
   }, [orders, activeTab, filterType, searchQuery])
 
@@ -211,6 +237,20 @@ const Orders: React.FC = () => {
 
   const handleEditOrder = (e: React.FormEvent) => {
     e.preventDefault()
+
+    // 3. Input Validation
+    const cleanPhone = formData.customerPhone.replace(/\D/g, '')
+    if (cleanPhone.length < 10) {
+      alert("Please enter a valid 10-digit phone number.")
+      return
+    }
+
+    const cleanCharges = parseFloat(formData.deliveryCharges) || 0
+    if (cleanCharges < 0) {
+      alert("Delivery charges cannot be negative.")
+      return
+    }
+
     setOrders(prev => prev.map(o => o.id === formData.id ? {
       ...o,
       customer: formData.customer,
@@ -221,7 +261,9 @@ const Orders: React.FC = () => {
       deliveryLandmark: formData.deliveryLandmark,
       deliveryStreet: formData.deliveryStreet,
       deliveryLocality: formData.deliveryLocality,
-      deliveryCityPinCode: formData.deliveryCityPinCode
+      deliveryCityPinCode: formData.deliveryCityPinCode,
+      customerPhone: formData.customerPhone,
+      deliveryCharges: formData.deliveryCharges ? parseFloat(formData.deliveryCharges) : 0
     } : o))
     setIsEditModalOpen(false)
   }
@@ -239,7 +281,9 @@ const Orders: React.FC = () => {
       deliveryLandmark: selectedOrder.deliveryLandmark || '',
       deliveryStreet: selectedOrder.deliveryStreet || '',
       deliveryLocality: selectedOrder.deliveryLocality || '',
-      deliveryCityPinCode: selectedOrder.deliveryCityPinCode || ''
+      deliveryCityPinCode: selectedOrder.deliveryCityPinCode || '',
+      customerPhone: selectedOrder.customerPhone || '',
+      deliveryCharges: (selectedOrder.deliveryCharges || 0).toString()
     })
     setIsEditModalOpen(true)
   }
@@ -368,7 +412,10 @@ const Orders: React.FC = () => {
                 >
                   <div className="order-card-header">
                     <span className="order-card-id">#{order.id.replace('#', '')}</span>
-                    <span className="order-card-time">{order.time}</span>
+                    <div className="order-card-time-group">
+                      <span className="order-card-date">{order.date}</span>
+                      <span className="order-card-time">{order.time}</span>
+                    </div>
                   </div>
                   <div className="order-card-detail">
                     {getTypeIcon(order.type)}
@@ -393,15 +440,14 @@ const Orders: React.FC = () => {
           </div>
         </div>
 
-        <div className={`order-detail-pane ${isMobileView && !showDetailOnMobile ? 'hidden' : ''}`} style={{ height: '100%' }}>
+        <div className={`order-detail-pane ${isMobileView && !showDetailOnMobile ? 'hidden' : ''}`} style={{ height: '100%', overflowY: 'auto' }}>
           {selectedOrder ? (
             <>
               <div className="detail-header" style={{ flexShrink: 0 }}>
                 <div className="detail-title-row">
                   <div className="detail-info">
                     <h2 className="responsive-id">Order {selectedOrder.id}</h2>
-                    <span className={`status-badge ${getStatusClass(selectedOrder.status)}`}
-                      style={{ padding: '6px 16px', fontSize: '12px', borderRadius: '100px', display: 'inline-block' }}>
+                    <span className={`status-badge ${getStatusClass(selectedOrder.status)}`}>
                       {selectedOrder.status}
                     </span>
                   </div>
@@ -411,72 +457,112 @@ const Orders: React.FC = () => {
                   </div>
                 </div>
 
-                {selectedOrder.status !== 'Served' && selectedOrder.status !== 'Cancelled' && (
-                  <button
-                    className="mark-ready-btn"
-                    onClick={() => {
-                      const nextStatus = selectedOrder.status === 'Accepted' ? 'Preparing' : selectedOrder.status === 'Preparing' ? 'Ready' : 'Served';
-                      handleUpdateStatus(selectedOrder.id, nextStatus);
-                    }}
-                    style={{ background: selectedOrder.status === 'Ready' ? '#10b981' : '#2563eb' }}
-                  >
-                    {selectedOrder.status === 'Accepted' ? 'Start Preparing' : selectedOrder.status === 'Preparing' ? 'Mark as Ready' : 'Mark as Served'}
-                    <ArrowRight size={20} strokeWidth={2.5} />
-                  </button>
-                )}
+                <div className="status-action-row" style={{ padding: '0 32px 24px', display: 'flex', gap: '12px', alignItems: 'center' }}>
+                  {selectedOrder.status !== 'Served' && selectedOrder.status !== 'Cancelled' && (
+                    <button
+                      className="mark-ready-btn"
+                      onClick={() => {
+                        const nextStatus = selectedOrder.status === 'Accepted' ? 'Preparing' : selectedOrder.status === 'Preparing' ? 'Ready' : 'Served';
+                        handleUpdateStatus(selectedOrder.id, nextStatus);
+                      }}
+                      style={{ background: selectedOrder.status === 'Ready' ? '#10b981' : '#2563eb', flex: 1 }}
+                    >
+                      {selectedOrder.status === 'Accepted' ? 'Start Preparing' : selectedOrder.status === 'Preparing' ? 'Mark as Ready' : 'Mark as Served'}
+                      <ArrowRight size={20} strokeWidth={2.5} />
+                    </button>
+                  )}
 
-                {selectedOrder.status !== 'Cancelled' && selectedOrder.status !== 'Served' && (
-                  <button
-                    className="cancel-order-btn"
-                    onClick={() => handleUpdateStatus(selectedOrder.id, 'Cancelled')}
-                  >
-                    <XCircle size={18} /> Cancel Order
-                  </button>
-                )}
+                  {selectedOrder.status !== 'Cancelled' && selectedOrder.status !== 'Served' && (
+                    <button
+                      className="cancel-order-btn"
+                      onClick={() => handleUpdateStatus(selectedOrder.id, 'Cancelled')}
+                    >
+                      <XCircle size={18} /> <span className="action-text">Cancel Order</span>
+                    </button>
+                  )}
+                </div>
               </div>
 
               <hr style={{ border: 'none', borderBottom: '1px solid #f1f5f9', margin: '0 24px', flexShrink: 0 }} />
 
               <div className="order-stepper-container" style={{ flexShrink: 0 }}>
                 <div className="order-stepper">
-                  <div className="stepper-line"></div>
-                  <div className="stepper-progress" style={{ width: selectedOrder.status === 'Accepted' ? '0%' : selectedOrder.status === 'Preparing' ? '33.3%' : selectedOrder.status === 'Ready' ? '66.6%' : '100%' }}></div>
+                  {(() => {
+                    const baseStages = ['Accepted', 'Preparing', 'Ready', 'Served'];
+                    const isCancelled = selectedOrder.status === 'Cancelled';
 
-                  <div className={`step ${selectedOrder.status !== 'Accepted' ? 'completed' : 'active'}`}>
-                    <div className="step-circle">
-                      {selectedOrder.status !== 'Accepted' ? <Check size={20} /> : <div className="active-dot" />}
-                    </div>
-                    <span className="step-label">Accepted</span>
-                    <span className="step-time">{selectedOrder.acceptedAt || selectedOrder.time}</span>
-                  </div>
+                    let displayStages: string[] = [...baseStages];
+                    if (isCancelled) {
+                      const cancelledAtIdx = baseStages.indexOf(selectedOrder.cancelledAtStage || 'Accepted');
+                      displayStages = [...baseStages.slice(0, cancelledAtIdx + 1), 'Cancelled'];
+                    }
 
-                  <div className={`step ${selectedOrder.status === 'Preparing' ? 'active' : (selectedOrder.status === 'Ready' || selectedOrder.status === 'Served') ? 'completed' : ''}`}>
-                    <div className="step-circle">
-                      {(selectedOrder.status === 'Ready' || selectedOrder.status === 'Served') ? <Check size={20} /> : <ChefHat size={20} />}
-                    </div>
-                    <span className="step-label">Preparing</span>
-                    {selectedOrder.preparingAt && <span className="step-time">{selectedOrder.preparingAt}</span>}
-                  </div>
+                    // Progress width calculation
+                    const currentIdx = isCancelled
+                      ? displayStages.length - 1
+                      : baseStages.indexOf(selectedOrder.status as string);
 
-                  <div className={`step ${selectedOrder.status === 'Ready' ? 'active' : selectedOrder.status === 'Served' ? 'completed' : ''}`}>
-                    <div className="step-circle">
-                      {selectedOrder.status === 'Served' ? <Check size={20} /> : <Bell size={20} />}
-                    </div>
-                    <span className="step-label">Ready</span>
-                    {selectedOrder.readyAt && <span className="step-time">{selectedOrder.readyAt}</span>}
-                  </div>
+                    const progressWidth = displayStages.length > 1
+                      ? (currentIdx / (displayStages.length - 1)) * 100
+                      : 0;
 
-                  <div className={`step ${selectedOrder.status === 'Served' ? 'active' : ''}`}>
-                    <div className="step-circle">
-                      <CheckCircle2 size={20} />
-                    </div>
-                    <span className="step-label">Served</span>
-                    {selectedOrder.servedAt && <span className="step-time">{selectedOrder.servedAt}</span>}
-                  </div>
+                    return (
+                      <>
+                        <div className="stepper-line"></div>
+                        <div
+                          className="stepper-progress"
+                          style={{
+                            transform: `scaleX(${progressWidth / 100})`,
+                            background: isCancelled ? '#ef4444' : '#22c55e'
+                          }}
+                        ></div>
+
+                        {displayStages.map((stage, index) => {
+                          const isLast = index === displayStages.length - 1;
+                          const isStageCancelled = stage === 'Cancelled';
+
+                          // Styling flags
+                          const isCompleted = isCancelled
+                            ? (index < displayStages.length - 1)
+                            : (index < currentIdx || selectedOrder.status === 'Served');
+
+                          const isActive = isCancelled
+                            ? (index === displayStages.length - 1)
+                            : (index === currentIdx && selectedOrder.status !== 'Served');
+
+                          let Icon = Check;
+                          if (stage === 'Accepted') Icon = Check;
+                          if (stage === 'Preparing') Icon = ChefHat;
+                          if (stage === 'Ready') Icon = Bell;
+                          if (stage === 'Served') Icon = CheckCircle2;
+                          if (stage === 'Cancelled') Icon = X;
+
+                          return (
+                            <div key={stage} className={`step ${isCompleted ? 'completed' : ''} ${isActive ? 'active' : ''} ${isStageCancelled ? 'cancelled' : ''}`}>
+                              <div className="step-circle">
+                                {isStageCancelled ? <X size={20} /> : ((isCompleted || isActive) ? <Check size={20} /> : <Icon size={20} />)}
+                              </div>
+                              <span className="step-label">{stage}</span>
+                              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+                                <span className="step-time" style={{ fontSize: '9px', marginBottom: '-2px' }}>{selectedOrder.date}</span>
+                                <span className="step-time">
+                                  {stage === 'Accepted' ? (selectedOrder.acceptedAt || selectedOrder.time) :
+                                    stage === 'Preparing' ? selectedOrder.preparingAt :
+                                      stage === 'Ready' ? selectedOrder.readyAt :
+                                        stage === 'Served' ? selectedOrder.servedAt :
+                                          selectedOrder.cancelledAt}
+                                </span>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </>
+                    );
+                  })()}
                 </div>
               </div>
 
-              <div className="order-items-section" style={{ overflowY: 'auto' }}>
+              <div className="order-items-section">
                 <h3 className="section-title">Order Items ({selectedOrder.items.length})</h3>
                 <div className="items-table-wrapper">
                   <table className="items-table">
@@ -535,106 +621,145 @@ const Orders: React.FC = () => {
               <h3 className="db-modal-title">Edit Order {formData.id}</h3>
               <button className="db-modal-close" onClick={() => setIsEditModalOpen(false)}><X size={18} /></button>
             </div>
-            <form onSubmit={handleEditOrder}>
-              <div className="db-form-group">
-                <label className="db-form-label">Customer Name</label>
-                <input
-                  autoFocus
-                  required
-                  className="db-form-input"
-                  type="text"
-                  value={formData.customer}
-                  onChange={e => setFormData({ ...formData, customer: e.target.value })}
-                  placeholder="e.g. John Doe"
-                />
-              </div>
-              <div className="db-form-group">
-                <label className="db-form-label">Order Type</label>
-                <select
-                  className="db-form-input"
-                  value={formData.type}
-                  onChange={e => setFormData({ ...formData, type: e.target.value as Order['type'] })}
-                >
-                  <option value="Dine-In">Dine-In</option>
-                  <option value="Takeaway">Takeaway</option>
-                  <option value="Delivery">Delivery</option>
-                </select>
-              </div>
-
-              {formData.type === 'Delivery' ? (
-                <>
-                  <div className="db-form-group">
-                    <label className="db-form-label">Address Label</label>
-                    <div className="filter-pills" style={{ marginBottom: '10px' }}>
-                      {(['Home', 'Work', 'Other'] as const).map(label => (
-                        <button
-                          key={label}
-                          type="button"
-                          className={`filter-pill ${formData.addressLabel === label ? 'active' : ''}`}
-                          onClick={() => setFormData({ ...formData, addressLabel: label })}
-                        >
-                          {label}
-                        </button>
-                      ))}
-                    </div>
+            <form onSubmit={handleEditOrder} style={{ display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+              <div className="db-modal-body" style={{ overflowY: 'auto', padding: '24px', maxHeight: 'calc(90vh - 140px)' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
+                  <div className="db-form-group" style={{ marginBottom: '16px' }}>
+                    <label className="db-form-label">Customer Name</label>
+                    <input
+                      autoFocus
+                      required
+                      className="db-form-input"
+                      type="text"
+                      value={formData.customer}
+                      onChange={e => setFormData({ ...formData, customer: e.target.value })}
+                      placeholder="e.g. John Doe"
+                    />
                   </div>
-                  <div className="db-form-group">
-                    <label className="db-form-label">Address Details</label>
-                    <div style={{ display: 'grid', gap: '10px' }}>
-                      <input
-                        type="text"
-                        className="db-form-input"
-                        placeholder="House no., floor, building/block"
-                        value={formData.deliveryHouseBlock}
-                        onChange={(e) => setFormData({ ...formData, deliveryHouseBlock: e.target.value })}
-                      />
-                      <input
-                        type="text"
-                        className="db-form-input"
-                        placeholder="Landmark / area name"
-                        value={formData.deliveryLandmark}
-                        onChange={(e) => setFormData({ ...formData, deliveryLandmark: e.target.value })}
-                      />
-                      <input
-                        type="text"
-                        className="db-form-input"
-                        placeholder="Street"
-                        value={formData.deliveryStreet}
-                        onChange={(e) => setFormData({ ...formData, deliveryStreet: e.target.value })}
-                      />
-                      <input
-                        type="text"
-                        className="db-form-input"
-                        placeholder="Locality"
-                        value={formData.deliveryLocality}
-                        onChange={(e) => setFormData({ ...formData, deliveryLocality: e.target.value })}
-                      />
-                      <input
-                        type="tel"
-                        className="db-form-input"
-                        inputMode="numeric"
-                        placeholder="City PIN code"
-                        value={formData.deliveryCityPinCode}
-                        onChange={(e) => setFormData({ ...formData, deliveryCityPinCode: e.target.value.replace(/\D/g, '').slice(0, 6) })}
-                      />
-                    </div>
+                  <div className="db-form-group" style={{ marginBottom: '16px' }}>
+                    <label className="db-form-label">Phone Number</label>
+                    <input
+                      required
+                      className="db-form-input"
+                      type="tel"
+                      value={formData.customerPhone}
+                      onChange={e => setFormData({ ...formData, customerPhone: e.target.value.replace(/[^\d+ ]/g, '') })}
+                      placeholder="e.g. 98765 43210"
+                      maxLength={15}
+                    />
                   </div>
-                </>
-              ) : formData.type === 'Dine-In' && (
-                <div className="db-form-group">
-                  <label className="db-form-label">Table Number</label>
-                  <input
-                    className="db-form-input"
-                    type="text"
-                    value={formData.detail}
-                    onChange={e => setFormData({ ...formData, detail: e.target.value })}
-                    placeholder="e.g. Table T04"
-                  />
                 </div>
-              )}
-              <div className="db-modal-actions">
+
+                <div className="db-form-group" style={{ marginBottom: '16px' }}>
+                  <label className="db-form-label">Order Type</label>
+                  <select
+                    className="db-form-input"
+                    value={formData.type}
+                    onChange={e => setFormData({ ...formData, type: e.target.value as Order['type'] })}
+                  >
+                    <option value="Dine-In">Dine-In</option>
+                    <option value="Takeaway">Takeaway</option>
+                    <option value="Delivery">Delivery</option>
+                  </select>
+                </div>
+
+                {formData.type === 'Delivery' ? (
+                  <>
+                    <div className="db-form-group" style={{ marginBottom: '16px' }}>
+                      <label className="db-form-label">Address Label</label>
+                      <div className="filter-pills" style={{ marginBottom: '10px' }}>
+                        {(['Home', 'Work', 'Other'] as const).map(label => (
+                          <button
+                            key={label}
+                            type="button"
+                            className={`filter-pill ${formData.addressLabel === label ? 'active' : ''}`}
+                            onClick={() => setFormData({ ...formData, addressLabel: label })}
+                          >
+                            {label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="db-form-group" style={{ marginBottom: '16px' }}>
+                      <label className="db-form-label">Address Details</label>
+                      <div style={{ display: 'grid', gap: '10px' }}>
+                        <input
+                          type="text"
+                          className="db-form-input"
+                          placeholder="House no., floor, building/block"
+                          value={formData.deliveryHouseBlock}
+                          onChange={(e) => setFormData({ ...formData, deliveryHouseBlock: e.target.value })}
+                        />
+                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+                          <input
+                            type="text"
+                            className="db-form-input"
+                            placeholder="Landmark"
+                            value={formData.deliveryLandmark}
+                            onChange={(e) => setFormData({ ...formData, deliveryLandmark: e.target.value })}
+                          />
+                          <input
+                            type="text"
+                            className="db-form-input"
+                            placeholder="Street"
+                            value={formData.deliveryStreet}
+                            onChange={(e) => setFormData({ ...formData, deliveryStreet: e.target.value })}
+                          />
+                        </div>
+                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+                          <input
+                            type="text"
+                            className="db-form-input"
+                            placeholder="Locality"
+                            value={formData.deliveryLocality}
+                            onChange={(e) => setFormData({ ...formData, deliveryLocality: e.target.value })}
+                          />
+                          <input
+                            type="tel"
+                            className="db-form-input"
+                            inputMode="numeric"
+                            placeholder="PIN code"
+                            value={formData.deliveryCityPinCode}
+                            onChange={(e) => setFormData({ ...formData, deliveryCityPinCode: e.target.value.replace(/\D/g, '').slice(0, 6) })}
+                          />
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="db-form-group" style={{ marginBottom: '16px' }}>
+                      <label className="db-form-label">Delivery Charges (₹)</label>
+                      <input
+                        className="db-form-input"
+                        type="number"
+                        min="0"
+                        placeholder="0.00"
+                        value={formData.deliveryCharges}
+                        onChange={(e) => setFormData({ ...formData, deliveryCharges: e.target.value === '' ? '' : Math.max(0, parseFloat(e.target.value)).toString() })}
+                      />
+                    </div>
+                  </>
+                ) : formData.type === 'Dine-In' && (
+                  <div className="db-form-group" style={{ marginBottom: '16px' }}>
+                    <label className="db-form-label">Select Table Number</label>
+                    <select
+                      className="db-form-input"
+                      value={formData.detail}
+                      onChange={e => setFormData({ ...formData, detail: e.target.value })}
+                    >
+                      <option value="Table 01">Table 01</option>
+                      <option value="Table 02">Table 02</option>
+                      <option value="Table 03">Table 03</option>
+                      <option value="Table 04">Table 04</option>
+                      <option value="Table 05">Table 05</option>
+                      <option value="Table 06">Table 06</option>
+                    </select>
+                  </div>
+                )}
+              </div>
+              <div className="db-modal-actions" style={{ borderTop: '1px solid #f1f5f9', padding: '16px 24px', background: '#f8fafc' }}>
                 <button type="button" className="db-btn db-btn--secondary" onClick={() => setIsEditModalOpen(false)}>Cancel</button>
-                <button type="submit" className="db-btn db-btn--primary">Save Changes</button>
+                <button type="submit" className="db-btn db-btn--primary">Update Order</button>
               </div>
             </form>
           </div>
@@ -648,11 +773,13 @@ const Orders: React.FC = () => {
               <h3 className="db-modal-title">Order Details</h3>
               <button className="db-modal-close" onClick={() => setIsDetailsModalOpen(false)}><X size={18} /></button>
             </div>
-            <div className="details-info-list" style={{ padding: '0 0 20px 0', overflowY: 'auto', maxHeight: '400px' }}>
+            <div className="details-info-list" style={{ padding: '0 0 20px 0', overflowY: 'auto', maxHeight: '60vh' }}>
               <div className="detail-row"><span>Order ID</span><strong>{selectedOrder.id}</strong></div>
               <div className="detail-row"><span>Customer</span><strong>{selectedOrder.customer}</strong></div>
+              <div className="detail-row"><span>Phone</span><strong>{selectedOrder.customerPhone || 'N/A'}</strong></div>
               <div className="detail-row"><span>Type</span><strong>{selectedOrder.type}</strong></div>
               <div className="detail-row"><span>Detail</span><strong>{selectedOrder.detail || 'N/A'}</strong></div>
+              <div className="detail-row"><span>Date</span><strong>{selectedOrder.date}</strong></div>
               <div className="detail-row"><span>Time</span><strong>{selectedOrder.time}</strong></div>
               <div className="detail-row"><span>Status</span><strong style={{ color: '#2563eb' }}>{selectedOrder.status}</strong></div>
 
@@ -674,8 +801,13 @@ const Orders: React.FC = () => {
                   </div>
                 </>
               )}
-              <div className="detail-row" style={{ border: 'none', marginTop: '16px', paddingTop: '16px', borderTop: '1px solid #f1f5f9' }}>
-                <span>Total Amount</span><strong style={{ fontSize: '20px' }}>₹{selectedOrder.amount}</strong>
+              {selectedOrder.type === 'Delivery' && (
+                <div className="detail-row" style={{ border: 'none', borderTop: '1px solid #f1f5f9', marginTop: '16px', paddingTop: '8px' }}>
+                  <span>Delivery Charges</span><strong>₹{selectedOrder.deliveryCharges || 0}</strong>
+                </div>
+              )}
+              <div className="detail-row" style={{ border: 'none', marginTop: '4px', paddingTop: '4px' }}>
+                <span>Total Amount</span><strong style={{ fontSize: '20px' }}>₹{selectedOrder.amount + (selectedOrder.type === 'Delivery' ? (selectedOrder.deliveryCharges || 0) : 0)}</strong>
               </div>
             </div>
             <div className="db-modal-actions">
