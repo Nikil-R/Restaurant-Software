@@ -7,6 +7,7 @@ import Categories from './pages/Categories'
 import FoodProducts from './pages/FoodProducts'
 import Inventory from './pages/Inventory'
 import BillingPOS from './pages/BillingPOS'
+import Integrations from './pages/Integrations'
 
 import Orders from './pages/Orders'
 import Staff from './pages/Staff'
@@ -26,6 +27,7 @@ const App: React.FC = () => {
           <Route path="inventory" element={<Inventory />} />
           <Route path="staff" element={<Staff />} />
           <Route path="reports" element={<Reports />} />
+          <Route path="integrations" element={<Integrations />} />
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
