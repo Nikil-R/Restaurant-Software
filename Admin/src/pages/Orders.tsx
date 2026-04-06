@@ -54,6 +54,11 @@ interface Order {
   cancelledAtStage?: string
   customerPhone?: string
   deliveryCharges?: number
+  paymentMethod: 'Cash' | 'UPI' | 'Card' | 'Split'
+  paymentSplit?: {
+    method: 'Cash' | 'UPI' | 'Card'
+    amount: number
+  }[]
 }
 
 // Initial Mock Data with Indian Rupee Prices from BillingPOS.tsx
@@ -68,6 +73,11 @@ const INITIAL_ORDERS: Order[] = [
     customerPhone: '+91 98765 43210',
     amount: 826,
     status: 'Preparing',
+    paymentMethod: 'Split',
+    paymentSplit: [
+      { method: 'Cash', amount: 100 },
+      { method: 'Card', amount: 767.30 }
+    ],
     items: [
       { name: 'Classic Cheeseburger', quantity: 2, price: 249, note: 'No onions, extra pickles' },
       { name: 'Crispy French Fries', quantity: 1, price: 129 },
@@ -84,11 +94,12 @@ const INITIAL_ORDERS: Order[] = [
     detail: 'Table T12',
     customer: 'John D.',
     customerPhone: '+91 91234 56789',
-    amount: 558,
+    amount: 528,
     status: 'Preparing',
+    paymentMethod: 'UPI',
     items: [
-      { name: 'Pepperoni Pizza (8")', quantity: 1, price: 399 },
-      { name: 'Iced Caramel Latte', quantity: 1, price: 159 }
+      { name: 'Pepperoni Pizza (8")', quantity: 1, price: 399, note: 'Extra cheese' },
+      { name: 'Crispy French Fries', quantity: 1, price: 129 }
     ],
     acceptedAt: '10:45 AM',
     preparingAt: '10:48 AM'
@@ -104,6 +115,7 @@ const INITIAL_ORDERS: Order[] = [
     deliveryCharges: 40,
     amount: 627,
     status: 'Ready',
+    paymentMethod: 'Card',
     items: [
       { name: 'Spicy Chicken Wrap', quantity: 2, price: 199 },
       { name: 'Crispy French Fries', quantity: 1, price: 129 },
@@ -128,6 +140,7 @@ const INITIAL_ORDERS: Order[] = [
     customer: 'Mike R.',
     amount: 249,
     status: 'Ready',
+    paymentMethod: 'Cash',
     items: [
       { name: 'Classic Cheeseburger', quantity: 1, price: 249 }
     ],
@@ -173,7 +186,8 @@ const Orders: React.FC = () => {
     deliveryLocality: '',
     deliveryCityPinCode: '',
     customerPhone: '',
-    deliveryCharges: ''
+    deliveryCharges: '',
+    paymentMethod: 'Cash' as Order['paymentMethod']
   })
   React.useEffect(() => {
     const checkMobile = () => setIsMobileView(window.innerWidth < 1024)
@@ -264,7 +278,8 @@ const Orders: React.FC = () => {
       deliveryLocality: formData.deliveryLocality,
       deliveryCityPinCode: formData.deliveryCityPinCode,
       customerPhone: formData.customerPhone,
-      deliveryCharges: formData.deliveryCharges ? parseFloat(formData.deliveryCharges) : 0
+      deliveryCharges: formData.deliveryCharges ? parseFloat(formData.deliveryCharges) : 0,
+      paymentMethod: formData.paymentMethod
     } : o))
     setIsEditModalOpen(false)
   }
@@ -284,7 +299,8 @@ const Orders: React.FC = () => {
       deliveryLocality: selectedOrder.deliveryLocality || '',
       deliveryCityPinCode: selectedOrder.deliveryCityPinCode || '',
       customerPhone: selectedOrder.customerPhone || '',
-      deliveryCharges: (selectedOrder.deliveryCharges || 0).toString()
+      deliveryCharges: (selectedOrder.deliveryCharges || 0).toString(),
+      paymentMethod: selectedOrder.paymentMethod
     })
     setIsEditModalOpen(true)
   }
@@ -692,6 +708,20 @@ const Orders: React.FC = () => {
                       <strong>Total Bill</strong>
                       <strong>₹{(selectedOrder.amount * 1.05 + (selectedOrder.type === 'Delivery' ? (selectedOrder.deliveryCharges || 0) : 0)).toFixed(2)}</strong>
                     </div>
+
+                    <div style={{ marginTop: '12px', borderTop: '1px solid #eee', paddingTop: '8px', fontSize: '14px' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '2px' }}>
+                        <span>Payment Method:</span>
+                        <strong>{selectedOrder.paymentMethod}</strong>
+                      </div>
+                      {selectedOrder.paymentMethod === 'Split' && selectedOrder.paymentSplit && selectedOrder.paymentSplit.map((split, i) => (
+                        <div key={i} style={{ display: 'flex', justifyContent: 'space-between', marginLeft: '12px', opacity: 0.8 }}>
+                          <span>- {split.method}:</span>
+                          <span>₹{split.amount.toFixed(2)}</span>
+                        </div>
+                      ))}
+                    </div>
+
                     <p className="kot-end" style={{ marginTop: '20px', textAlign: 'center' }}>--- END OF KOT ---</p>
                   </div>
                 </div>
@@ -741,9 +771,23 @@ const Orders: React.FC = () => {
                   </select>
                 </div>
 
-                {formData.type === 'Delivery' && (
+                <div className="db-form-group" style={{ marginBottom: '16px' }}>
+                  <label className="db-form-label">Payment Method</label>
+                  <select
+                    className="db-form-input"
+                    value={formData.paymentMethod}
+                    onChange={e => setFormData({ ...formData, paymentMethod: e.target.value as Order['paymentMethod'] })}
+                  >
+                    <option value="Cash">Cash</option>
+                    <option value="UPI">UPI</option>
+                    <option value="Card">Card</option>
+                    <option value="Split">Split</option>
+                  </select>
+                </div>
+
+                {(formData.type === 'Delivery' || formData.paymentMethod === 'UPI' || formData.paymentMethod === 'Split') && (
                   <div className="db-form-group" style={{ marginBottom: '16px' }}>
-                    <label className="db-form-label">Phone Number</label>
+                    <label className="db-form-label">Phone Number {formData.paymentMethod === 'UPI' ? '(Required for UPI)' : ''}</label>
                     <input
                       required
                       className="db-form-input"
@@ -880,7 +924,7 @@ const Orders: React.FC = () => {
                     <span style={{ fontSize: '12px', color: '#64748b', fontWeight: '600', display: 'block', marginBottom: '4px' }}>Customer Name</span>
                     <strong style={{ fontSize: '14.5px', color: '#0f172a' }}>{selectedOrder.customer}</strong>
                   </div>
-                  {selectedOrder.type === 'Delivery' && (
+                  {(selectedOrder.type === 'Delivery' || selectedOrder.paymentMethod === 'UPI' || selectedOrder.paymentMethod === 'Split') && (
                     <div>
                       <span style={{ fontSize: '12px', color: '#64748b', fontWeight: '600', display: 'block', marginBottom: '4px' }}>Phone Number</span>
                       <strong style={{ fontSize: '14.5px', color: '#0f172a' }}>{selectedOrder.customerPhone || 'Not provided'}</strong>
@@ -962,6 +1006,34 @@ const Orders: React.FC = () => {
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderTop: '1px solid #e2e8f0', paddingTop: '12px' }}>
                     <span style={{ color: '#0f172a', fontWeight: '800', fontSize: '16px' }}>Total Bill</span>
                     <strong style={{ color: '#2563eb', fontWeight: '800', fontSize: '20px' }}>₹{(selectedOrder.amount * 1.05 + (selectedOrder.type === 'Delivery' ? (selectedOrder.deliveryCharges || 0) : 0)).toFixed(2)}</strong>
+                  </div>
+
+                  <div style={{ marginTop: '8px', padding: '12px', background: '#fff', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: selectedOrder.paymentMethod === 'Split' ? '8px' : 0 }}>
+                      <span style={{ fontSize: '13px', color: '#64748b', fontWeight: '600' }}>Payment Mode</span>
+                      <span style={{
+                        fontSize: '12px',
+                        fontWeight: '700',
+                        color: selectedOrder.paymentMethod === 'Cash' ? '#10b981' : selectedOrder.paymentMethod === 'UPI' ? '#8b5cf6' : '#2563eb',
+                        background: selectedOrder.paymentMethod === 'Cash' ? '#ecfdf5' : selectedOrder.paymentMethod === 'UPI' ? '#f5f3ff' : '#eff6ff',
+                        padding: '4px 10px',
+                        borderRadius: '6px',
+                        textTransform: 'uppercase'
+                      }}>
+                        {selectedOrder.paymentMethod}
+                      </span>
+                    </div>
+
+                    {selectedOrder.paymentMethod === 'Split' && selectedOrder.paymentSplit && (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                        {selectedOrder.paymentSplit.map((split, i) => (
+                          <div key={i} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '4px 0', borderTop: '1px dashed #f1f5f9' }}>
+                            <span style={{ fontSize: '12px', color: '#64748b' }}>{split.method}</span>
+                            <strong style={{ fontSize: '13px', color: '#0f172a' }}>₹{split.amount.toFixed(2)}</strong>
+                          </div>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 </div>
               </div>
