@@ -254,10 +254,12 @@ const Orders: React.FC = () => {
     e.preventDefault()
 
     // 3. Input Validation
-    const cleanPhone = formData.customerPhone.replace(/\D/g, '')
-    if (cleanPhone.length < 10) {
-      alert("Please enter a valid 10-digit phone number.")
-      return
+    if (formData.type === 'Delivery') {
+      const cleanPhone = formData.customerPhone.replace(/\D/g, '')
+      if (cleanPhone.length < 10) {
+        alert("Please enter a valid 10-digit phone number.")
+        return
+      }
     }
 
     const cleanCharges = parseFloat(formData.deliveryCharges) || 0
@@ -785,9 +787,9 @@ const Orders: React.FC = () => {
                   </select>
                 </div>
 
-                {(formData.type === 'Delivery' || formData.paymentMethod === 'UPI' || formData.paymentMethod === 'Split') && (
+                {formData.type === 'Delivery' && (
                   <div className="db-form-group" style={{ marginBottom: '16px' }}>
-                    <label className="db-form-label">Phone Number {formData.paymentMethod === 'UPI' ? '(Required for UPI)' : ''}</label>
+                    <label className="db-form-label">Phone Number</label>
                     <input
                       required
                       className="db-form-input"
@@ -924,7 +926,7 @@ const Orders: React.FC = () => {
                     <span style={{ fontSize: '12px', color: '#64748b', fontWeight: '600', display: 'block', marginBottom: '4px' }}>Customer Name</span>
                     <strong style={{ fontSize: '14.5px', color: '#0f172a' }}>{selectedOrder.customer}</strong>
                   </div>
-                  {(selectedOrder.type === 'Delivery' || selectedOrder.paymentMethod === 'UPI' || selectedOrder.paymentMethod === 'Split') && (
+                  {selectedOrder.type === 'Delivery' && (
                     <div>
                       <span style={{ fontSize: '12px', color: '#64748b', fontWeight: '600', display: 'block', marginBottom: '4px' }}>Phone Number</span>
                       <strong style={{ fontSize: '14.5px', color: '#0f172a' }}>{selectedOrder.customerPhone || 'Not provided'}</strong>
