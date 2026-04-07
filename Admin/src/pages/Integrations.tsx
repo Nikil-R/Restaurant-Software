@@ -5,7 +5,6 @@ import {
   Bell,
   RefreshCcw,
   Plus,
-  Cog,
   ShoppingBag,
   MessageCircle,
   CreditCard,
@@ -87,6 +86,7 @@ const Integrations: React.FC = () => {
   const [isBellMenuOpen, setIsBellMenuOpen] = useState(false)
   const [isAdminMenuOpen, setIsAdminMenuOpen] = useState(false)
   const [activeModal, setActiveModal] = useState<'none' | 'profile' | 'add-custom'>('none')
+  const [disconnectTarget, setDisconnectTarget] = useState<IntegrationItem | null>(null)
   const [addCustomStep, setAddCustomStep] = useState<'select-type' | 'add-details'>('select-type')
   const [customServiceType, setCustomServiceType] = useState<'ordering' | 'payments' | null>(null)
   const [customServiceName, setCustomServiceName] = useState('')
@@ -112,6 +112,25 @@ const Integrations: React.FC = () => {
         status: enabled ? 'Connected' : 'Not Connected'
       }
     }))
+  }
+
+  const handleToggleClick = (item: IntegrationItem) => {
+    if (item.enabled) {
+      setDisconnectTarget(item)
+      return
+    }
+
+    toggleIntegration(item.id)
+  }
+
+  const confirmDisconnect = () => {
+    if (!disconnectTarget) return
+    toggleIntegration(disconnectTarget.id)
+    setDisconnectTarget(null)
+  }
+
+  const cancelDisconnect = () => {
+    setDisconnectTarget(null)
   }
 
   const handleLogout = () => {
@@ -263,6 +282,35 @@ const Integrations: React.FC = () => {
         </div>
       )}
 
+      {disconnectTarget && (
+        <div className="modal-overlay" onClick={cancelDisconnect}>
+          <div className="modal-box" onClick={e => e.stopPropagation()}>
+            <div className="modal-header">
+              <h3 className="modal-title">Confirm Disconnect</h3>
+              <button className="modal-close" type="button" onClick={cancelDisconnect}>
+                ×
+              </button>
+            </div>
+            <div className="modal-body">
+              <p style={{ color: '#475569' }}>
+                Are you sure you want to disconnect <strong>{disconnectTarget.name}</strong>?
+              </p>
+              <p style={{ color: '#64748b', marginTop: 8 }}>
+                This will disable the integration and set its status to Not Connected.
+              </p>
+            </div>
+            <div style={{ padding: '16px 24px', borderTop: '1px solid #e5e7eb', display: 'flex', gap: 12, justifyContent: 'flex-end' }}>
+              <button className="btn-outline" type="button" onClick={cancelDisconnect}>
+                Cancel
+              </button>
+              <button className="btn-primary" type="button" onClick={confirmDisconnect}>
+                Disconnect
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {activeModal === 'add-custom' && (
         <div className="modal-overlay" onClick={handleCloseAddCustom}>
           <div className="modal-box" onClick={e => e.stopPropagation()}>
@@ -379,13 +427,10 @@ const Integrations: React.FC = () => {
                       <button
                         type="button"
                         className={`toggle-button ${item.enabled ? 'toggle-on' : ''}`}
-                        onClick={() => toggleIntegration(item.id)}
+                        onClick={() => handleToggleClick(item)}
                         aria-label={`Toggle ${item.name}`}
                       >
                         <span className="toggle-knob" />
-                      </button>
-                      <button type="button" className="settings-button" aria-label="Settings">
-                        <Cog size={16} />
                       </button>
                     </div>
                   </div>

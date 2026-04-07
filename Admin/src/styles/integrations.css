@@ -11,7 +11,10 @@
   margin-bottom: 24px;
   padding: 18px 24px;
   background: #ffffff;
-  border: 1px solid #e5e7eb;
+  border-bottom: 1px solid #e5e7eb;
+  border-left: none;
+  border-right: none;
+  border-top: none;
   border-radius: 0;
   box-shadow: none;
 }
@@ -211,7 +214,6 @@
 
 .btn-primary,
 .btn-outline,
-.settings-button,
 .dashboard-header-icon {
   border: none;
   border-radius: 0;
@@ -376,23 +378,7 @@
   transform: translateX(24px);
 }
 
-.settings-button {
-  width: 42px;
-  height: 42px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 14px;
-  background: white;
-  border: 1px solid #e2e8f0;
-  color: #475569;
-  transition: background 0.2s ease, border-color 0.2s ease;
-}
 
-.settings-button:hover {
-  background: #f8fafc;
-  border-color: #cbd5e1;
-}
 
 .form-field {
   display: flex;
