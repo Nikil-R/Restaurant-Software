@@ -132,10 +132,10 @@ const Sidebar: React.FC = () => {
       {/* SYSTEM */}
       <div className="sb-section-label">System</div>
       <nav className="sb-nav sb-nav--bottom">
-        <button className="sb-item sb-item--btn" type="button">
+        <NavLink to="/dashboard/integrations" className={({ isActive }) => `sb-item${isActive ? ' sb-item--active' : ''}`}>
           <IntegrationsIcon />
           <span>Integrations</span>
-        </button>
+        </NavLink>
         <button className="sb-item sb-item--btn" type="button">
           <SettingsIcon />
           <span>Settings</span>
