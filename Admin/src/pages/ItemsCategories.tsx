@@ -36,7 +36,7 @@ const ItemsCategories: React.FC = () => {
   const [selectedCategory, setSelectedCategory] = useState('all')
 
   // Category Metrics
-  const metrics: CategoryMetric[] = [
+  const categoryMetrics: CategoryMetric[] = [
     {
       title: 'Total Categories',
       value: '12',
@@ -70,6 +70,44 @@ const ItemsCategories: React.FC = () => {
       color: 'red'
     }
   ]
+
+  // Items Metrics
+  const itemMetrics: CategoryMetric[] = [
+    {
+      title: 'Total Items',
+      value: '156',
+      trend: 8.5,
+      trendLabel: 'vs last month',
+      icon: <Package size={20} />,
+      color: 'blue'
+    },
+    {
+      title: 'Total Categories',
+      value: '12',
+      trend: 2,
+      trendLabel: 'vs last month',
+      icon: <Grid size={20} />,
+      color: 'green'
+    },
+    {
+      title: 'Avg Item Price',
+      value: '₹287',
+      trend: 3.2,
+      trendLabel: 'vs last month',
+      icon: <DollarSign size={20} />,
+      color: 'orange'
+    },
+    {
+      title: 'Best Seller',
+      value: '₹3,240',
+      trend: 15.2,
+      trendLabel: 'Month-over-month',
+      icon: <TrendingUp size={20} />,
+      color: 'red'
+    }
+  ]
+
+  const metrics = viewMode === 'category' ? categoryMetrics : itemMetrics
 
   // Category Data
   const categories: CategoryItem[] = [

@@ -3,6 +3,7 @@ import { CreditCard, Banknote, Wallet, Smartphone, BarChart3, Calendar, Clock, F
 import { useTheme } from '../layouts/DashboardLayout'
 import DailySales from './DailySales'
 import MonthlySales from './MonthlySales'
+import YearlySales from './YearlySales'
 import ItemsCategories from './ItemsCategories'
 import ProfitLoss from './ProfitLoss'
 import TaxesPayments from './TaxesPayments'
@@ -36,6 +37,7 @@ interface SalesTableItem {
 const Reports: React.FC = () => {
   const { isDark } = useTheme()
   const [activeTab, setActiveTab] = useState('overview')
+  const [activeSalesSubTab, setActiveSalesSubTab] = useState('daily')
 
   // Metrics Data
   const metrics: ReportMetric[] = [
@@ -93,11 +95,16 @@ const Reports: React.FC = () => {
   // Tab Navigation
   const tabs = [
     { id: 'overview', label: 'Overview' },
-    { id: 'daily', label: 'Daily Sales' },
-    { id: 'monthly', label: 'Monthly Sales' },
+    { id: 'sales', label: 'Sales' },
     { id: 'items', label: 'Items & Categories' },
     { id: 'profit', label: 'Profit & Loss' },
     { id: 'taxes', label: 'Taxes & Payments' }
+  ]
+
+  const salesSubTabs = [
+    { id: 'daily', label: 'Daily Sales' },
+    { id: 'monthly', label: 'Monthly Sales' },
+    { id: 'yearly', label: 'Yearly Sales' }
   ]
 
   // Peak Hour Data for Chart
@@ -153,10 +160,34 @@ const Reports: React.FC = () => {
       </nav>
 
       {/* Daily Sales Sub-Module */}
-      {activeTab === 'daily' && <DailySales />}
+      {activeTab === 'sales' && (
+        <>
+          {/* Sales Sub-tabs */}
+          <div className="rep-sales-subtabs">
+            {salesSubTabs.map(tab => (
+              <button
+                key={tab.id}
+                className={`rep-sales-subtab ${activeSalesSubTab === tab.id ? 'rep-sales-subtab--active' : ''}`}
+                onClick={() => setActiveSalesSubTab(tab.id)}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
 
-      {/* Monthly Sales Sub-Module */}
-      {activeTab === 'monthly' && <MonthlySales />}
+          {/* Daily Sales */}
+          {activeSalesSubTab === 'daily' && <DailySales />}
+
+          {/* Monthly Sales */}
+          {activeSalesSubTab === 'monthly' && <MonthlySales />}
+
+          {/* Yearly Sales */}
+          {activeSalesSubTab === 'yearly' && <YearlySales />}
+        </>
+      )}
+
+      {/* Monthly Sales Sub-Module - REMOVED (Consolidated into Sales) */}
+      {/* {activeTab === 'monthly' && <MonthlySales />} */}
 
       {/* Items & Categories Sub-Module */}
       {activeTab === 'items' && <ItemsCategories />}
@@ -199,9 +230,6 @@ const Reports: React.FC = () => {
                 <h3 className="rep-card-title">Peak Hour Analysis</h3>
                 <p className="rep-card-subtitle">Average sales volume by hour of day</p>
               </div>
-              <button className="rep-download-btn" aria-label="Download">
-                ⬇
-              </button>
             </div>
             <div className="rep-chart-container">
               <div className="rep-chart-bar-container">
