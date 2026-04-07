@@ -3,7 +3,9 @@ import '../styles/staff.css';
 import { 
   Users, Clock, IndianRupee, AlertCircle, 
   Search, Filter, Plus, ChevronRight, UserPlus, 
-  Shield, FileText, Bell, ChevronDown, X, User, LogOut, Camera
+  Shield, FileText, Bell, ChevronDown, X, User, LogOut, Camera,
+  ArrowLeft, Calendar, Phone, Paperclip, ArrowDown, Send, CheckCircle2, UserCheck, Stethoscope, Briefcase, Circle,
+  Trash2, Settings, Activity, Key, Database, ClipboardList, ShieldCheck, AlertTriangle, Check, Info, Layers
 } from 'lucide-react';
 
 const Staff: React.FC = () => {
@@ -20,7 +22,200 @@ const Staff: React.FC = () => {
 
   const userMenuRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const attachInputRef = useRef<HTMLInputElement>(null);
   const [selectedDays, setSelectedDays] = useState<string[]>([]);
+
+  // Leave Request State
+  const [leaveType, setLeaveType] = useState('Casual leave');
+  const [startDate, setStartDate] = useState('2025-03-18');
+  const [endDate, setEndDate] = useState('2025-03-20');
+  const [leaveReason, setLeaveReason] = useState('Family event out of town. Shift handover shared with Rohan Patel for 18-19 Mar, and inventory closeout tasks have been reassigned to Anjali.');
+  const [coverageOwner, setCoverageOwner] = useState('Rohan Patel - Senior Cashier');
+  const [emergencyContact, setEmergencyContact] = useState('98765 44321');
+
+  // Attachment State
+  interface AttachmentFile {
+    id: string;
+    name: string;
+    size: string;
+    type: string;
+  }
+  const [attachments, setAttachments] = useState<AttachmentFile[]>([]);
+
+  // Toast / Feedback State
+  const [toast, setToast] = useState<{ message: string; type: 'success' | 'warning' | 'info' | 'error' } | null>(null);
+
+  // Policy Check State
+  const [policyChecked, setPolicyChecked] = useState(false);
+  const [showPolicyModal, setShowPolicyModal] = useState(false);
+
+  // Modal States
+  const [isAssignShiftModalOpen, setIsAssignShiftModalOpen] = useState(false);
+  const [isReportsModalOpen, setIsReportsModalOpen] = useState(false);
+
+  // Submit State  
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [showConfirmCancel, setShowConfirmCancel] = useState(false);
+  const [leaveSubmitted, setLeaveSubmitted] = useState(false);
+
+  // Admin Tab State
+  const [adminSection, setAdminSection] = useState('general');
+  const [auditLogs] = useState([
+    { id: 1, action: 'Role updated', user: 'Sarah Jenkins', target: 'Michael Chang → Senior Cashier', time: '2 hours ago', icon: 'role' },
+    { id: 2, action: 'New staff added', user: 'Emily Davis', target: 'Arjun Mehta - Floor Staff', time: '5 hours ago', icon: 'add' },
+    { id: 3, action: 'Leave approved', user: 'Sarah Jenkins', target: 'Jessica Wong - Sick Leave (3 days)', time: 'Yesterday', icon: 'leave' },
+    { id: 4, action: 'Permission changed', user: 'Admin', target: 'Cashier role - POS access added', time: '2 days ago', icon: 'perm' },
+    { id: 5, action: 'Shift reassigned', user: 'Emily Davis', target: 'David Smith → Evening shift', time: '3 days ago', icon: 'shift' },
+  ]);
+
+  // Dynamic Timeline State
+  const [timelineSteps, setTimelineSteps] = useState([
+    { id: 'draft', title: 'Draft created by Priya', sub: 'Today · 10:12 AM', status: 'active', icon: 'blue' },
+    { id: 'coverage', title: 'Coverage assigned', sub: 'Pending acknowledgement', status: 'pending', icon: 'gray' },
+    { id: 'policy', title: 'Policy pre-check', sub: 'Not yet verified', status: 'pending', icon: 'gray' },
+    { id: 'submission', title: 'Submitted for approval', sub: 'Awaiting submission', status: 'pending', icon: 'gray' }
+  ]);
+
+  const updateTimeline = (stepId: string, status: 'active' | 'pass' | 'pending', subtext?: string) => {
+    setTimelineSteps(prev => prev.map(step => 
+      step.id === stepId 
+        ? { ...step, status, sub: subtext || step.sub, icon: status === 'active' ? 'blue' : status === 'pass' ? 'green' : 'gray' } 
+        : step
+    ));
+  };
+
+  const resetTimeline = () => {
+    setTimelineSteps([
+      { id: 'draft', title: 'Draft created by Priya', sub: 'Today · 10:12 AM', status: 'active', icon: 'blue' },
+      { id: 'coverage', title: 'Coverage assigned', sub: 'Pending acknowledgement', status: 'pending', icon: 'gray' },
+      { id: 'policy', title: 'Policy pre-check', sub: 'Not yet verified', status: 'pending', icon: 'gray' },
+      { id: 'submission', title: 'Submitted for approval', sub: 'Awaiting submission', status: 'pending', icon: 'gray' }
+    ]);
+  };
+
+  const calculateDuration = (start: string, end: string) => {
+    if (!start || !end) return "0 days";
+    const s = new Date(start);
+    const e = new Date(end);
+    if (e < s) return "0 days";
+    const diffTime = e.getTime() - s.getTime();
+    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24)) + 1;
+    return `${diffDays} day${diffDays !== 1 ? 's' : ''}`;
+  };
+
+  const handleAdminTab = () => {
+    setActiveTab('Admin');
+    setIsUserMenuOpen(false);
+  };
+
+  const handleSelectRole = (role: string) => {
+    setRoleSearchQuery(role);
+    setSelectedRole(role);
+  };
+
+  const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      const reader = new FileReader();
+      reader.onloadend = () => setImagePreview(reader.result as string);
+      reader.readAsDataURL(file);
+    }
+  };
+
+  const toggleDay = (day: string) => {
+    setSelectedDays(prev => prev.includes(day) ? prev.filter(d => d !== day) : [...prev, day]);
+  };
+
+  // Attachment Handlers
+  const handleAttachFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files;
+    if (!files) return;
+    const newFiles: AttachmentFile[] = Array.from(files).map(file => ({
+      id: `${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
+      name: file.name,
+      size: file.size < 1024 * 1024 
+        ? `${(file.size / 1024).toFixed(1)} KB` 
+        : `${(file.size / (1024 * 1024)).toFixed(1)} MB`,
+      type: file.type || 'application/octet-stream',
+    }));
+    setAttachments(prev => [...prev, ...newFiles]);
+    if (attachInputRef.current) attachInputRef.current.value = '';
+  };
+
+  const removeAttachment = (id: string) => {
+    setAttachments(prev => prev.filter(f => f.id !== id));
+  };
+
+  const getFileIcon = (type: string) => {
+    if (type.startsWith('image/')) return '🖼️';
+    if (type.includes('pdf')) return '📄';
+    if (type.includes('word') || type.includes('document')) return '📝';
+    if (type.includes('sheet') || type.includes('excel')) return '📊';
+    return '📎';
+  };
+
+  // Toast helper
+  const showToast = (message: string, type: 'success' | 'warning' | 'info' | 'error' = 'success') => {
+    setToast({ message, type });
+    setTimeout(() => setToast(null), 4000);
+  };
+
+  // Cancel Handler
+  const handleCancel = () => {
+    if (leaveReason || attachments.length > 0) {
+      setShowConfirmCancel(true);
+    } else {
+      setActiveTab('Directory');
+    }
+  };
+
+  const confirmCancel = () => {
+    setLeaveType('Casual leave');
+    setStartDate('2025-03-18');
+    setEndDate('2025-03-20');
+    setLeaveReason('');
+    setCoverageOwner('Rohan Patel - Senior Cashier');
+    setEmergencyContact('98765 44321');
+    setAttachments([]);
+    setPolicyChecked(false);
+    setShowConfirmCancel(false);
+    setLeaveSubmitted(false);
+    resetTimeline();
+    setActiveTab('Directory');
+    showToast('Leave request cancelled', 'info');
+  };
+
+  // Preview Policy Check Handler
+  const handlePolicyCheck = () => {
+    setShowPolicyModal(true);
+    setPolicyChecked(false);
+    updateTimeline('policy', 'active', 'Verification in progress...');
+    setTimeout(() => {
+      setPolicyChecked(true);
+      updateTimeline('policy', 'pass', 'All rules verified ✓');
+      updateTimeline('coverage', 'pass', 'Rohan Patel acknowledged ✓');
+    }, 1500);
+  };
+
+  // Submit Handler
+  const handleSubmit = () => {
+    if (!leaveReason.trim()) {
+      showToast('Please provide a reason for leave', 'warning');
+      return;
+    }
+    if (!startDate || !endDate) {
+      showToast('Please select start and end dates', 'warning');
+      return;
+    }
+    
+    setIsSubmitting(true);
+    setTimeout(() => {
+      setIsSubmitting(false);
+      setLeaveSubmitted(true);
+      updateTimeline('submission', 'pass', 'Submitted Successfully ✓');
+      showToast('Leave request submitted for approval! 🎉', 'success');
+    }, 2000);
+  };
 
   // Fixed Data Definitions
   const availableRoles = ['Senior Cashier', 'Store Manager', 'Cashier', 'Floor Staff'];
@@ -44,62 +239,84 @@ const Staff: React.FC = () => {
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  const handleSelectRole = (role: string) => {
-    setRoleSearchQuery(role);
-    setSelectedRole(role);
-  };
-
-  const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      const reader = new FileReader();
-      reader.onloadend = () => setImagePreview(reader.result as string);
-      reader.readAsDataURL(file);
-    }
-  };
-
-  const toggleDay = (day: string) => {
-    setSelectedDays(prev => prev.includes(day) ? prev.filter(d => d !== day) : [...prev, day]);
-  };
-
   return (
     <div className="staff-page-container">
       <div className="staff-content-wrapper">
-        <header className="staff-header-top">
-          <div className="header-title-area">
-            <h1>Staff Management</h1>
-            <span className="staff-active-count"><span className="dot">●</span> 12 Staff Active</span>
-          </div>
-          <div className="header-controls-area">
-            <div className="notif-bell-container"><Bell size={20} /></div>
-            <div className="user-profile-relative-wrapper" ref={userMenuRef}>
-              <div className={`user-profile-widget ${isUserMenuOpen ? 'active' : ''}`} onClick={() => setIsUserMenuOpen(!isUserMenuOpen)}>
-                <img src="https://i.pravatar.cc/150?u=sarah" alt="Sarah" className="user-avatar-img" />
-                <div className="user-meta-info">
-                  <span className="u-display-name">Sarah Jenkins</span>
-                  <span className="u-branch-name">Manager · Main Branch</span>
-                </div>
-                <ChevronDown size={14} className={`arrow-icon ${isUserMenuOpen ? 'rotate' : ''}`} />
-              </div>
-              {isUserMenuOpen && (
-                <div className="user-dropdown-menu">
-                  <button className="dropdown-item"><User size={16} /><span>Profile</span></button>
-                  <div className="dropdown-divider"></div>
-                  <button className="dropdown-item logout"><LogOut size={16} /><span>Logout</span></button>
-                </div>
-              )}
+        {activeTab === 'Leave Request' ? (
+          <header className="leave-top-bar">
+            <div className="header-logo-area">
+              <Layers size={20} color="#2563eb" /> <span className="logo-text">Logo</span>
             </div>
-          </div>
-        </header>
-
-        <nav className="staff-nav-tabs">
-          {['Directory', 'Roles & Access'].map((tab) => (
-            <button key={tab} className={`nav-tab ${activeTab === tab ? 'active' : ''}`} onClick={() => setActiveTab(tab)}>{tab}</button>
-          ))}
-        </nav>
+            <div className="header-center-title">
+              Leave Request
+            </div>
+            <div className="header-controls-area">
+              <button className="notif-bell-container-btn"><Bell size={18} /></button>
+              <div className="user-profile-relative-wrapper" ref={userMenuRef}>
+                <div className={`user-profile-widget ${isUserMenuOpen ? 'active' : ''}`} onClick={() => setIsUserMenuOpen(!isUserMenuOpen)}>
+                  <img src="https://i.pravatar.cc/150?u=sarah" alt="Sarah" className="user-avatar-img" />
+                  <div className="user-meta-info">
+                    <span className="u-display-name">Sarah Jenkins</span>
+                    <span className="u-branch-name">Manager - Main Branch</span>
+                  </div>
+                  <ChevronDown size={14} className={`arrow-icon ${isUserMenuOpen ? 'rotate' : ''}`} />
+                </div>
+                {isUserMenuOpen && (
+                  <div className="user-dropdown-menu">
+                    <button className="dropdown-item"><User size={16} /><span>Profile</span></button>
+                    <button className="dropdown-item" onClick={handleAdminTab}><Shield size={16} /><span>Admin</span></button>
+                    <div className="dropdown-divider"></div>
+                    <button className="dropdown-item logout"><LogOut size={16} /><span>Logout</span></button>
+                  </div>
+                )}
+              </div>
+            </div>
+          </header>
+        ) : (
+          <>
+            <header className="staff-header-top">
+              <div className="header-title-area">
+                <h1>Staff Management</h1>
+                <span className="staff-active-count"><span className="dot">●</span> 12 Staff Active</span>
+              </div>
+              <div className="header-controls-area">
+                <div className="notif-bell-container"><Bell size={20} /></div>
+                <div className="user-profile-relative-wrapper" ref={userMenuRef}>
+                  <div className={`user-profile-widget ${isUserMenuOpen ? 'active' : ''}`} onClick={() => setIsUserMenuOpen(!isUserMenuOpen)}>
+                    <img src="https://i.pravatar.cc/150?u=sarah" alt="Sarah" className="user-avatar-img" />
+                    <div className="user-meta-info">
+                      <span className="u-display-name">Sarah Jenkins</span>
+                      <span className="u-branch-name">Manager · Main Branch</span>
+                    </div>
+                    <ChevronDown size={14} className={`arrow-icon ${isUserMenuOpen ? 'rotate' : ''}`} />
+                  </div>
+                  {isUserMenuOpen && (
+                    <div className="user-dropdown-menu">
+                      <button className="dropdown-item"><User size={16} /><span>Profile</span></button>
+                      <button className="dropdown-item" onClick={() => setActiveTab('Admin')}><Shield size={16} /><span>Admin</span></button>
+                      <div className="dropdown-divider"></div>
+                      <button className="dropdown-item logout"><LogOut size={16} /><span>Logout</span></button>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </header>
+            <nav className="staff-nav-tabs">
+              {['Directory', 'Roles & Access', 'Leave Request'].map((tab) => (
+                <button key={tab} className={`nav-tab ${activeTab === tab ? 'active' : ''}`} onClick={() => {
+                  setActiveTab(tab);
+                  if (tab === 'Leave Request') {
+                    setLeaveSubmitted(false);
+                    resetTimeline();
+                    setPolicyChecked(false);
+                  }
+                }}>{tab}</button>
+              ))}
+            </nav>
+          </>
+        )}
 
         {activeTab === 'Directory' ? (
-          /* --- DIRECTORY TAB: REMAINS EXACTLY AS BEFORE --- */
           <>
             <div className="stats-cards-grid">
               <div className="stat-item-card">
@@ -188,18 +405,18 @@ const Staff: React.FC = () => {
                 <div className="sidebar-card quick-actions-box">
                   <h3><strong>Quick Actions</strong></h3>
                   <div className="actions-vertical-list">
-                    <div className="action-button-item">
+                    <div className="action-button-item" onClick={() => setIsAssignShiftModalOpen(true)}>
                       <div className="action-icon blue"><Clock size={16}/></div>
                       <span className="action-label"><strong>Assign Shifts</strong></span>
                       <ChevronRight size={14} />
                     </div>
-                    <div className="action-button-item">
+                    <div className="action-button-item" onClick={() => setActiveTab('Roles & Access')}>
                       <div className="action-icon orange"><UserPlus size={16}/></div>
                       <span className="action-label"><strong>Manage Roles</strong></span>
                       <ChevronRight size={14} />
                     </div>
-                    <div className="action-button-item">
-                      <div className="action-icon green"><FileText size={16}/></div>
+                    <div className="action-button-item" onClick={() => setIsReportsModalOpen(true)}>
+                      <div className="action-icon purple" style={{backgroundColor: '#f3e8ff', color: '#a855f7'}}><FileText size={16}/></div>
                       <span className="action-label"><strong>Generate Reports</strong></span>
                       <ChevronRight size={14} />
                     </div>
@@ -208,8 +425,7 @@ const Staff: React.FC = () => {
               </aside>
             </div>
           </>
-        ) : (
-          /* --- ROLES & ACCESS TAB: FULL WIDTH, SEARCH-DRIVEN, 3 COLUMNS ONLY --- */
+        ) : activeTab === 'Roles & Access' ? (
           <div className="roles-full-container">
             <div className="roles-access-container">
               <div className="roles-table-header">
@@ -280,8 +496,325 @@ const Staff: React.FC = () => {
               )}
             </div>
           </div>
-        )}
+        ) : activeTab === 'Leave Request' ? (
+          <div className="leave-request-container">
+            {leaveSubmitted ? (
+              <>
+                <div className="leave-header-back">
+                  <button className="btn-back" onClick={() => { setLeaveSubmitted(false); resetTimeline(); setPolicyChecked(false); }}><ArrowLeft size={16} /></button>
+                  <h2>New leave Request</h2>
+                </div>
+                <div className="leave-content-grid">
+                  <div className="leave-main-form">
+                    <div className="approval-status-card" style={{margin: 0}}>
+                      <div className="status-header">
+                        <div className="status-badge pending"><Clock size={16} /> <span>Approval Pending</span></div>
+                        <span className="request-id">REF# LR-2025-0042</span>
+                      </div>
+                      <div className="status-main">
+                        <div className="status-art"><div className="animated-ring"></div><ClipboardList size={48} className="art-icon" /></div>
+                        <h2>Leave application submitted!</h2>
+                        <p>Your request has been forwarded to <strong>Sarah Jenkins (Branch Manager)</strong> for initial review. You'll be notified once it's processed.</p>
+                      </div>
+                      <div className="request-summary-sm">
+                        <div className="sm-item"><Calendar size={14} /> <span>{new Date(startDate).toLocaleDateString('en-US', {month:'short', day:'numeric'})} – {new Date(endDate).toLocaleDateString('en-US', {month:'short', day:'numeric'})} ({calculateDuration(startDate, endDate)})</span></div>
+                        <div className="sm-item"><UserCheck size={14} /> <span>{coverageOwner.split(' - ')[0]} (Coverage)</span></div>
+                      </div>
+                      <div className="status-footer" style={{flexDirection:'row', gap:'12px'}}>
+                        <button className="btn-secondary-action" onClick={() => { setLeaveSubmitted(false); resetTimeline(); setPolicyChecked(false); }}>New Request</button>
+                        <button className="btn-primary-action" onClick={() => { setLeaveSubmitted(false); resetTimeline(); setPolicyChecked(false); setActiveTab('Directory'); }}>Go to Directory</button>
+                      </div>
+                    </div>
+                  </div>
+                  <div className="leave-sidebar">
+                    <div className="leave-sidebar-card">
+                      <h3>Request Timeline</h3>
+                      <div className="timeline-container">
+                        {timelineSteps.map(step => (
+                          <div key={step.id} className={`timeline-item ${step.status}`}>
+                            <div className="tl-icon">{step.status === 'pass' ? <CheckCircle2 size={10} /> : step.status === 'active' ? <Circle size={10} fill="#2563eb" color="#2563eb" /> : <Circle size={10} />}</div>
+                            <div className="tl-content"><h4>{step.title}</h4><p>{step.sub}</p></div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="leave-header-back">
+                  <button className="btn-back" onClick={() => setActiveTab('Directory')}><ArrowLeft size={16} /></button>
+                  <h2>New leave Request</h2>
+                </div>
+                <div className="leave-content-grid">
+                  <div className="leave-main-form">
+                    <div className="leave-form-box">
+                      <h3>Leave Details</h3>
+                      <div className="leave-section">
+                        <label className="section-label">Leave type</label>
+                        <div className="leave-types-grid">
+                          {['Casual leave', 'Sick leave', 'Parental leave', 'Comp-off'].map(type => (
+                            <div key={type} className={`leave-type-card ${leaveType === type ? 'active' : ''}`} onClick={() => setLeaveType(type)}>
+                              <div className={`lt-icon ${type === 'Sick leave' ? 'alt-sick' : type === 'Parental leave' ? 'alt-parent' : type === 'Comp-off' ? 'alt-comp' : ''}`}>
+                                {type === 'Casual leave' && <UserCheck size={16} />}
+                                {type === 'Sick leave' && <Stethoscope size={16} />}
+                                {type === 'Parental leave' && <Clock size={16} />}
+                                {type === 'Comp-off' && <Briefcase size={16} />}
+                              </div>
+                              <h4>{type}</h4>
+                              <p>{type === 'Casual leave' ? 'Planned time off' : 'Emergency & policy'}</p>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                      <div className="leave-dates-row">
+                        <div className="date-input-group">
+                          <label className="section-label">Start date</label>
+                          <div className="date-input-wrapper">
+                            <input type="date" value={startDate} onChange={e => setStartDate(e.target.value)} />
+                            <Calendar size={14} className="cal-icon" />
+                          </div>
+                        </div>
+                        <div className="date-input-group">
+                          <label className="section-label">End date</label>
+                          <div className="date-input-wrapper">
+                            <input type="date" value={endDate} onChange={e => setEndDate(e.target.value)} />
+                            <Calendar size={14} className="cal-icon" />
+                          </div>
+                        </div>
+                        <div className="date-input-group">
+                          <label className="section-label">Duration</label>
+                          <div className="date-input-wrapper">
+                            <input type="text" value={calculateDuration(startDate, endDate)} readOnly />
+                            <Clock size={14} className="cal-icon" />
+                          </div>
+                        </div>
+                      </div>
+                      <div className="leave-section">
+                        <label className="section-label">Reason for leave</label>
+                        <textarea className="leave-textarea" value={leaveReason} onChange={e => setLeaveReason(e.target.value)} placeholder="Provide a brief reason..."></textarea>
+                      </div>
+                    </div>
+                    <div className="leave-form-box">
+                      <h3>Coverage & Documents</h3>
+                      <div className="coverage-row">
+                        <div className="coverage-input-group">
+                          <label className="section-label">Coverage owner</label>
+                          <div className="select-wrapper">
+                            <select value={coverageOwner} onChange={e => { setCoverageOwner(e.target.value); updateTimeline('coverage', 'pass', 'Assigned ✓'); }}>
+                              <option>Rohan Patel - Senior Cashier</option>
+                              <option>Anjali Sharma - Cashier</option>
+                            </select>
+                            <ChevronDown size={14} className="sel-icon" />
+                          </div>
+                        </div>
+                        <div className="coverage-input-group">
+                          <label className="section-label">Emergency contact</label>
+                          <div className="input-with-icon"><span className="left-p">+91</span><input type="text" value={emergencyContact} onChange={e => setEmergencyContact(e.target.value)} /><Phone size={14} className="input-icon-right" /></div>
+                        </div>
+                      </div>
+                      <div className="leave-section">
+                        <label className="section-label" style={{marginTop: '20px'}}>Attachments</label>
+                        <div className="attachment-dropzone" style={{cursor:'pointer'}} onClick={() => attachInputRef.current?.click()}>
+                          <Paperclip size={18} className="attach-icon" />
+                          <p>Add medical note, travel ticket, or supporting file</p>
+                          <span className="dropzone-hint" style={{fontSize:'12px', color:'#94a3b8'}}>Click to browse files</span>
+                        </div>
+                        <input type="file" ref={attachInputRef} onChange={handleAttachFile} multiple accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,.xlsx,.txt" style={{display:'none'}} />
+                        {attachments.length > 0 && (
+                          <div className="attachments-list">
+                            {attachments.map(file => (
+                              <div key={file.id} className="attachment-item">
+                                <div className="attachment-info">
+                                  <span className="attachment-icon">{getFileIcon(file.type)}</span>
+                                  <div className="attachment-meta">
+                                    <span className="attachment-name">{file.name}</span>
+                                    <span className="attachment-size">{file.size}</span>
+                                  </div>
+                                </div>
+                                <button className="btn-remove-attachment" onClick={() => removeAttachment(file.id)} title="Remove"><X size={13} /></button>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                  <div className="leave-sidebar">
+                    <div className="leave-sidebar-card">
+                      <h3>Employee Context</h3>
+                      <div className="context-user-info">
+                        <span className="ctx-label">Staff Member</span>
+                        <span className="ctx-value">Priya Sharma - Cashier</span>
+                      </div>
+                      <div className="context-user-info border-b-none">
+                        <span className="ctx-label">Branch</span>
+                        <span className="ctx-value">Main Branch · Bengaluru</span>
+                      </div>
+                      <div className="context-balances">
+                        <div className="balance-row"><span className="bal-name">Casual leave</span><span className="bal-val"><strong>7 days</strong></span></div>
+                        <div className="balance-row"><span className="bal-name">Sick leave</span><span className="bal-val"><strong>4 days</strong></span></div>
+                        <div className="balance-row"><span className="bal-name">Comp-off</span><span className="bal-val"><strong>1.5 days</strong></span></div>
+                      </div>
+                    </div>
+                    
+                    <div className="leave-sidebar-card">
+                      <h3>Approval Flow</h3>
+                      <div className="flow-steps">
+                        <div className="flow-step-box">
+                          <img src="https://i.pravatar.cc/150?u=sarah" alt="Approver" />
+                          <div>
+                            <span className="apr-name">Sarah Jenkins</span>
+                            <span className="apr-role">Level 1 Approver</span>
+                          </div>
+                        </div>
+                        <div className="flow-connector"><ArrowDown size={14} /></div>
+                        <div className="flow-step-box inactive">
+                          <img src="https://i.pravatar.cc/150?u=amit" alt="Approver" />
+                          <div>
+                            <span className="apr-name">Amit Mehra</span>
+                            <span className="apr-role">HR Operations (Optional)</span>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="leave-sidebar-card">
+                      <h3>Request Timeline</h3>
+                      <div className="timeline-container">
+                        {timelineSteps.map(step => (
+                          <div key={step.id} className={`timeline-item ${step.status}`}>
+                            <div className="tl-icon">{step.status === 'pass' ? <CheckCircle2 size={10} /> : step.status === 'active' ? <Circle size={10} fill="#2563eb" color="#2563eb" /> : <Circle size={10} />}</div>
+                            <div className="tl-content"><h4>{step.title}</h4><p>{step.sub}</p></div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                <div className="leave-footer-actions">
+                  <div className="auto-save-status"><CheckCircle2 size={14} className="icon-green" /> <span style={{color: '#64748b', fontSize: '13px'}}>Last auto-saved 2 minutes ago by Priya Sharma</span></div>
+                  <div className="action-buttons">
+                    <button className="btn-cancel" style={{background: 'none', border: 'none', color: '#64748b', fontWeight: 500, marginRight: '16px', cursor: 'pointer'}} onClick={() => setActiveTab('Directory')}>Cancel</button>
+                    <button className="btn-preview" onClick={handlePolicyCheck}>Preview policy check</button>
+                    <button className="btn-submit" onClick={handleSubmit} disabled={isSubmitting}>{isSubmitting ? <span className="spinner"></span> : <Send size={14} />} Submit for approval</button>
+                  </div>
+                </div>
+              </>
+            )}
+          </div>
+        ) : activeTab === 'Admin' ? (
+          /* ---- ADMIN TAB ---- */
+          <div className="admin-tab-container">
+            <div className="admin-tab-header">
+              <div>
+                <h2>Staff Administration</h2>
+                <p className="admin-subtitle">Manage global settings, policies, and review audit logs</p>
+              </div>
+            </div>
+
+            <div className="admin-section-tabs">
+              <button className={`admin-sec-btn ${adminSection === 'general' ? 'active' : ''}`} onClick={() => setAdminSection('general')}><Settings size={14} /> General Settings</button>
+              <button className={`admin-sec-btn ${adminSection === 'policies' ? 'active' : ''}`} onClick={() => setAdminSection('policies')}><Shield size={14} /> Leave Policies</button>
+              <button className={`admin-sec-btn ${adminSection === 'audit' ? 'active' : ''}`} onClick={() => setAdminSection('audit')}><Activity size={14} /> Audit Log</button>
+            </div>
+
+            {adminSection === 'general' && (
+              <div className="admin-content-grid">
+                <div className="admin-card">
+                  <div className="admin-card-header"><div className="admin-card-icon blue"><Key size={18} /></div><h3>Access Control</h3></div>
+                  <p className="admin-card-desc">Configure default role permissions and access levels for new staff members.</p>
+                  <div className="admin-setting-row"><span>Auto-assign default role on registration</span><label className="switch"><input type="checkbox" defaultChecked /><span className="slider round"></span></label></div>
+                  <div className="admin-setting-row"><span>Require 2FA for admin actions</span><label className="switch"><input type="checkbox" /><span className="slider round"></span></label></div>
+                  <div className="admin-setting-row"><span>Allow self-service password reset</span><label className="switch"><input type="checkbox" defaultChecked /><span className="slider round"></span></label></div>
+                </div>
+                <div className="admin-card">
+                  <div className="admin-card-header"><div className="admin-card-icon orange"><Clock size={18} /></div><h3>Shift Management</h3></div>
+                  <p className="admin-card-desc">Configure shift scheduling rules and overtime policies.</p>
+                  <div className="admin-setting-row"><span>Enable auto-scheduling</span><label className="switch"><input type="checkbox" /><span className="slider round"></span></label></div>
+                  <div className="admin-setting-row"><span>Overtime alerts after 8 hours</span><label className="switch"><input type="checkbox" defaultChecked /><span className="slider round"></span></label></div>
+                </div>
+                <div className="admin-card">
+                  <div className="admin-card-header"><div className="admin-card-icon green"><Database size={18} /></div><h3>Data & Export</h3></div>
+                  <p className="admin-card-desc">Manage staff data exports, backups, and data retention policies.</p>
+                  <button className="btn-export-data" onClick={() => showToast('Staff data exported successfully!', 'success')}><FileText size={14} /> Export All Staff Data</button>
+                </div>
+                <div className="admin-card">
+                  <div className="admin-card-header"><div className="admin-card-icon purple"><Bell size={18} /></div><h3>Notifications</h3></div>
+                  <p className="admin-card-desc">Configure how and when staff management notifications are sent.</p>
+                  <div className="admin-setting-row"><span>Email on new leave requests</span><label className="switch"><input type="checkbox" defaultChecked /><span className="slider round"></span></label></div>
+                </div>
+              </div>
+            )}
+
+            {adminSection === 'policies' && (
+              <div className="admin-policies-container">
+                <div className="policy-card">
+                  <div className="policy-header"><h3>Leave Allocation Policy</h3><span className="policy-status active">Active</span></div>
+                  <div className="policy-details">
+                    <div className="policy-row"><span>Casual Leave</span><strong>12 days / year</strong></div>
+                    <div className="policy-row"><span>Sick Leave</span><strong>8 days / year</strong></div>
+                  </div>
+                </div>
+                <div className="policy-card">
+                  <div className="policy-header"><h3>Approval Workflow</h3><span className="policy-status active">Active</span></div>
+                  <div className="policy-details">
+                    <div className="policy-row"><span>Leave ≤ 2 days</span><strong>Manager approval only</strong></div>
+                    <div className="policy-row"><span>Leave &gt; 2 days</span><strong>Manager + HR approval</strong></div>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {adminSection === 'audit' && (
+              <div className="audit-log-container">
+                <div className="audit-log-header"><h3>Recent Activity</h3><span className="audit-count">{auditLogs.length} events</span></div>
+                <div className="audit-log-list">
+                  {auditLogs.map((log) => (
+                    <div key={log.id} className="audit-log-item">
+                      <div className={`audit-icon ${log.icon}`}>
+                        {log.icon === 'role' && <Shield size={14} />}
+                        {log.icon === 'add' && <UserPlus size={14} />}
+                        {log.icon === 'leave' && <Calendar size={14} />}
+                        {log.icon === 'perm' && <Key size={14} />}
+                        {log.icon === 'shift' && <Clock size={14} />}
+                      </div>
+                      <div className="audit-content">
+                        <div className="audit-action"><strong>{log.action}</strong><span className="audit-by">by {log.user}</span></div>
+                        <p className="audit-target">{log.target}</p>
+                      </div>
+                      <span className="audit-time">{log.time}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        ) : null}
       </div>
+
+      {/* Assign Shifts Modal */}
+      {isAssignShiftModalOpen && (
+        <div className="add-staff-overlay">
+          <div className="small-modal-popover">
+            <div className="popover-header"><h2>Assign Shifts</h2><button className="btn-close-popover" onClick={() => setIsAssignShiftModalOpen(false)}><X size={18} /></button></div>
+            <div className="popover-content-padding"><p>Shift assignment module will allow you to drag and drop staff into available slots.</p><div className="placeholder-ui-box">Schedule View Placeholder</div></div>
+            <div className="popover-footer"><button className="btn-cancel-popover" onClick={() => setIsAssignShiftModalOpen(false)}>Close</button></div>
+          </div>
+        </div>
+      )}
+
+      {/* Reports Modal */}
+      {isReportsModalOpen && (
+        <div className="add-staff-overlay">
+          <div className="small-modal-popover">
+            <div className="popover-header"><h2>Generate Reports</h2><button className="btn-close-popover" onClick={() => setIsReportsModalOpen(false)}><X size={18} /></button></div>
+            <div className="popover-content-padding"><p>Select report type:</p><div className="report-options-grid"><div className="report-opt">Performance</div><div className="report-opt">Attendance</div><div className="report-opt">Payroll</div></div></div>
+            <div className="popover-footer"><button className="btn-save-popover" onClick={() => {setIsReportsModalOpen(false); showToast('Report generated!', 'success');}}>Download PDF</button></div>
+          </div>
+        </div>
+      )}
 
       {/* Add Staff Modal */}
       {showAddStaff && (
@@ -323,8 +856,8 @@ const Staff: React.FC = () => {
                     {['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'].map(day => (
                       <div key={day} className="day-availability-row">
                         <label className="day-checkbox">
-                          <input type="checkbox" checked={selectedDays.includes(day)} onChange={() => toggleDay(day)} />
-                          <span><strong>{day}</strong></span>
+                           <input type="checkbox" checked={selectedDays.includes(day)} onChange={() => toggleDay(day)} />
+                           <span><strong>{day}</strong></span>
                         </label>
                         {selectedDays.includes(day) && (
                           <div className="time-dropdown-railway">
@@ -341,9 +874,64 @@ const Staff: React.FC = () => {
             </form>
             <div className="popover-footer">
               <button className="btn-cancel-popover" onClick={() => setShowAddStaff(false)}>Cancel</button>
-              <button className="btn-save-popover" onClick={() => setShowAddStaff(false)}>Add Staff</button>
+              <button className="btn-save-popover" onClick={() => { setShowAddStaff(false); showToast('New staff member added successfully!', 'success'); }}>Add Staff</button>
             </div>
           </div>
+        </div>
+      )}
+
+      {/* Cancel Confirmation Modal */}
+      {showConfirmCancel && (
+        <div className="add-staff-overlay">
+          <div className="confirm-cancel-modal">
+            <div className="confirm-icon-wrapper">
+              <AlertTriangle size={28} />
+            </div>
+            <h3>Discard leave request?</h3>
+            <p>You have unsaved changes. This action cannot be undone.</p>
+            <div className="confirm-actions">
+              <button className="btn-cancel-popover" onClick={() => setShowConfirmCancel(false)}>Keep editing</button>
+              <button className="btn-confirm-discard" onClick={confirmCancel}>Discard</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Policy Check Modal */}
+      {showPolicyModal && (
+        <div className="add-staff-overlay">
+          <div className="policy-modal">
+            <div className="policy-modal-header">
+              <h3><ShieldCheck size={20} /> Policy Pre-Check</h3>
+              <button className="btn-close-popover" onClick={() => setShowPolicyModal(false)}><X size={16} /></button>
+            </div>
+            <div className="policy-check-body">
+              {['Leave balance sufficient', 'No scheduling conflicts', 'Coverage owner available', 'No blackout date overlap'].map((check, idx) => (
+                <div key={idx} className={`policy-check-item ${policyChecked ? 'pass' : 'checking'}`}>
+                  <div className="check-status">{policyChecked ? <Check size={14} /> : <span className="spinner-sm"></span>}</div>
+                  <span>{check}</span>
+                </div>
+              ))}
+            </div>
+            {policyChecked && <div className="policy-result"><CheckCircle2 size={18} /><span>All checks passed! Ready to submit.</span></div>}
+            <div className="policy-modal-footer">
+              <button className="btn-submit" onClick={() => setShowPolicyModal(false)} style={{ width: '100%', justifyContent: 'center' }}>{policyChecked ? 'Continue' : 'Close'}</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Toast Notification */}
+      {toast && (
+        <div className={`toast-notification toast-${toast.type}`}>
+          <div className="toast-icon">
+            {toast.type === 'success' && <CheckCircle2 size={18} />}
+            {toast.type === 'warning' && <AlertTriangle size={18} />}
+            {toast.type === 'info' && <Info size={18} />}
+            {toast.type === 'error' && <AlertCircle size={18} />}
+          </div>
+          <span>{toast.message}</span>
+          <button className="toast-close" onClick={() => setToast(null)}><X size={14} /></button>
         </div>
       )}
     </div>
