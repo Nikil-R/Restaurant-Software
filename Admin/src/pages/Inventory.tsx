@@ -164,6 +164,13 @@ const Inventory: React.FC = () => {
   const [newStockCount, setNewStockCount]     = useState('');
 
   const [items, setItems] = useState<InventoryItem[]>(SEED_ITEMS);
+  const [kitchenCats, setKitchenCats] = useState(KITCHEN_CATEGORIES);
+  const [foodCats, setFoodCats]       = useState(FOOD_CATEGORIES);
+  const [isCatDropdownOpen, setIsCatDropdownOpen] = useState(false);
+  const [editingCat, setEditingCat] = useState<{idx: number, name: string} | null>(null);
+  const [isAddingCat, setIsAddingCat] = useState(false);
+  const [newCatName, setNewCatName] = useState('');
+
   const [form, setForm]   = useState<AddFormData>(defaultForm);
   const [errors, setErrors] = useState<Partial<Record<keyof AddFormData, string>>>({});
   const [imagePreview, setImagePreview] = useState<string>('');
@@ -173,6 +180,7 @@ const Inventory: React.FC = () => {
   /* ── Refs ── */
   const actionMenuRef = useRef<HTMLDivElement>(null);
   const catRef        = useRef<HTMLDivElement>(null);
+  const formCatRef    = useRef<HTMLDivElement>(null);
   const statRef       = useRef<HTMLDivElement>(null);
   const userMenuRef   = useRef<HTMLDivElement>(null);
   const fileInputRef  = useRef<HTMLInputElement>(null);
@@ -182,6 +190,7 @@ const Inventory: React.FC = () => {
     const h = (e: MouseEvent) => {
       if (actionMenuRef.current && !actionMenuRef.current.contains(e.target as Node)) setOpenActionId(null);
       if (catRef.current && !catRef.current.contains(e.target as Node)) setIsCatOpen(false);
+      if (formCatRef.current && !formCatRef.current.contains(e.target as Node)) setIsCatDropdownOpen(false);
       if (statRef.current && !statRef.current.contains(e.target as Node)) setIsStatOpen(false);
       if (userMenuRef.current && !userMenuRef.current.contains(e.target as Node)) setShowUserMenu(false);
     };
@@ -402,6 +411,39 @@ const Inventory: React.FC = () => {
   const addIngredient = () =>
     setForm(f => ({ ...f, ingredients: [...f.ingredients, { name: '', qty: '' }] }));
 
+  /* ── Category Handlers ── */
+  const handleAddCategory = () => {
+    if (!newCatName.trim()) return;
+    if (form.itemType === 'kitchen') {
+      setKitchenCats(prev => [...prev, newCatName.trim()]);
+    } else {
+      setFoodCats(prev => [...prev, newCatName.trim()]);
+    }
+    setF('category', newCatName.trim());
+    setNewCatName('');
+    setIsAddingCat(false);
+    setIsCatDropdownOpen(false);
+    addToast('success', `Category "${newCatName.trim()}" added.`);
+  };
+
+  const handleUpdateCategory = () => {
+    if (!editingCat || !editingCat.name.trim()) return;
+    const { idx, name } = editingCat;
+    if (form.itemType === 'kitchen') {
+      const old = kitchenCats[idx];
+      setKitchenCats(prev => prev.map((c, i) => i === idx ? name.trim() : c));
+      setItems(prev => prev.map(item => item.type === 'kitchen' && item.category === old ? { ...item, category: name.trim() } : item));
+      if (form.category === old) setF('category', name.trim());
+    } else {
+      const old = foodCats[idx];
+      setFoodCats(prev => prev.map((c, i) => i === idx ? name.trim() : c));
+      setItems(prev => prev.map(item => item.type === 'food' && item.category === old ? { ...item, category: name.trim() } : item));
+      if (form.category === old) setF('category', name.trim());
+    }
+    setEditingCat(null);
+    addToast('success', 'Category updated.');
+  };
+
   /* ── setF helper ── */
   const setF = <K extends keyof AddFormData>(key: K, value: AddFormData[K]) => {
     setForm(f => ({ ...f, [key]: value }));
@@ -496,16 +538,84 @@ const Inventory: React.FC = () => {
               </div>
               <div className="add-form-field">
                 <label className="add-form-label">Category <span className="req">*</span></label>
-                <select
-                  className={`add-form-input add-form-select${errors.category ? ' input-error' : ''}`}
-                  value={form.category}
-                  onChange={e => setF('category', e.target.value)}
-                >
-                  <option value="">Select Category</option>
-                  {(form.itemType === 'kitchen' ? KITCHEN_CATEGORIES : FOOD_CATEGORIES).map(c => (
-                    <option key={c} value={c}>{c}</option>
-                  ))}
-                </select>
+                <div className="custom-dropdown-wrap" ref={formCatRef}>
+                  <div 
+                    className={`add-form-input custom-dropdown-trigger${errors.category ? ' input-error' : ''}${isCatDropdownOpen ? ' active' : ''}`}
+                    onClick={() => setIsCatDropdownOpen(!isCatDropdownOpen)}
+                  >
+                    <span className={form.category ? 'val-selected' : 'val-placeholder'}>
+                      {form.category || 'Select Category'}
+                    </span>
+                    <ChevronDown size={16} className={`chevron-icon ${isCatDropdownOpen ? 'up' : ''}`} />
+                  </div>
+
+                  {isCatDropdownOpen && (
+                    <div className="custom-dropdown-menu">
+                      <div className="dropdown-search-wrap">
+                        <Search size={14} />
+                        <input 
+                          type="text" 
+                          placeholder="Search categories..." 
+                          autoFocus
+                          value={search}
+                          onChange={e => setSearch(e.target.value)}
+                          onClick={e => e.stopPropagation()}
+                        />
+                      </div>
+                      
+                      <div className="dropdown-options-list">
+                        {(form.itemType === 'kitchen' ? kitchenCats : foodCats)
+                          .filter(c => c.toLowerCase().includes(search.toLowerCase()))
+                          .map((cat, idx) => (
+                          <div key={idx} className="dropdown-option-item" onClick={() => { setF('category', cat); setIsCatDropdownOpen(false); }}>
+                            {editingCat?.idx === idx ? (
+                              <div className="edit-cat-wrap" onClick={e => e.stopPropagation()}>
+                                <input 
+                                  value={editingCat.name} 
+                                  onChange={e => setEditingCat({ ...editingCat, name: e.target.value })}
+                                  onKeyDown={e => e.key === 'Enter' && handleUpdateCategory()}
+                                  autoFocus 
+                                />
+                                <button className="cat-save-btn" onClick={handleUpdateCategory}><Check size={14} /></button>
+                                <button className="cat-cancel-btn" onClick={() => setEditingCat(null)}><X size={14} /></button>
+                              </div>
+                            ) : (
+                              <>
+                                <span className="cat-name-text">{cat}</span>
+                                <button 
+                                  className="cat-edit-btn" 
+                                  onClick={e => { e.stopPropagation(); setEditingCat({ idx, name: cat }); }}
+                                >
+                                  <Edit2 size={12} />
+                                </button>
+                              </>
+                            )}
+                          </div>
+                        ))}
+
+                        {isAddingCat ? (
+                          <div className="dropdown-add-new-wrap" onClick={e => e.stopPropagation()}>
+                            <input 
+                              placeholder="New category name..." 
+                              value={newCatName} 
+                              onChange={e => setNewCatName(e.target.value)}
+                              onKeyDown={e => e.key === 'Enter' && handleAddCategory()}
+                              autoFocus
+                            />
+                            <div className="add-cat-actions">
+                              <button onClick={handleAddCategory} className="add-confirm"><Check size={14} /></button>
+                              <button onClick={() => setIsAddingCat(false)} className="add-cancel"><X size={14} /></button>
+                            </div>
+                          </div>
+                        ) : (
+                          <button className="dropdown-add-btn" onClick={e => { e.stopPropagation(); setIsAddingCat(true); }}>
+                            <Plus size={14} /> <span>Custom Category</span>
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </div>
                 {errors.category && <span className="field-error">{errors.category}</span>}
               </div>
             </div>

@@ -1,5 +1,6 @@
 import React from 'react'
 import { NavLink } from 'react-router-dom'
+import { useSettings } from '../pages/Settings'
 
 // ---- Icons ----
 const LogoIcon = () => (
@@ -81,12 +82,18 @@ const SettingsIcon = () => (
 
 // ---- Sidebar Component ----
 const Sidebar: React.FC = () => {
+  const { settings } = useSettings();
+
   return (
     <aside className="sb-root">
       {/* Brand */}
       <div className="sb-brand">
-        <LogoIcon />
-        <span className="sb-brand-text">Logo</span>
+        {settings.logoUrl ? (
+          <img src={settings.logoUrl} alt="Logo" style={{ width: '28px', height: '28px', borderRadius: '6px' }} />
+        ) : (
+          <LogoIcon />
+        )}
+        <span className="sb-brand-text">{settings.storeName.split(' ')[0]}</span>
       </div>
 
       {/* MENU */}
@@ -136,10 +143,10 @@ const Sidebar: React.FC = () => {
           <IntegrationsIcon />
           <span>Integrations</span>
         </NavLink>
-        <button className="sb-item sb-item--btn" type="button">
+        <NavLink to="/dashboard/settings" className={({ isActive }) => `sb-item${isActive ? ' sb-item--active' : ''}`}>
           <SettingsIcon />
           <span>Settings</span>
-        </button>
+        </NavLink>
       </nav>
     </aside>
   )
