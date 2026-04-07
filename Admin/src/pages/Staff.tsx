@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import '../styles/staff.css';
 import { 
   Users, Clock, IndianRupee, AlertCircle, 
@@ -9,6 +10,7 @@ import {
 } from 'lucide-react';
 
 const Staff: React.FC = () => {
+  const navigate = useNavigate();
   // State Management
   const [activeTab, setActiveTab] = useState('Directory'); 
   const [isFilterOpen, setIsFilterOpen] = useState(false);
@@ -48,10 +50,13 @@ const Staff: React.FC = () => {
   // Policy Check State
   const [policyChecked, setPolicyChecked] = useState(false);
   const [showPolicyModal, setShowPolicyModal] = useState(false);
+  const [policyStep, setPolicyStep] = useState(0);
 
   // Modal States
   const [isAssignShiftModalOpen, setIsAssignShiftModalOpen] = useState(false);
   const [isReportsModalOpen, setIsReportsModalOpen] = useState(false);
+  const [selectedShift, setSelectedShift] = useState('Morning');
+  const [selectedReportType, setSelectedReportType] = useState('Attendance');
 
   // Submit State  
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -189,12 +194,31 @@ const Staff: React.FC = () => {
   const handlePolicyCheck = () => {
     setShowPolicyModal(true);
     setPolicyChecked(false);
+    setPolicyStep(0);
     updateTimeline('policy', 'active', 'Verification in progress...');
-    setTimeout(() => {
-      setPolicyChecked(true);
-      updateTimeline('policy', 'pass', 'All rules verified ✓');
-      updateTimeline('coverage', 'pass', 'Rohan Patel acknowledged ✓');
-    }, 1500);
+    
+    // Sequential verification simulation
+    const steps = [
+      { id: 'balance', label: 'Checking leave balance...' },
+      { id: 'conflict', label: 'Analyzing scheduling conflicts...' },
+      { id: 'coverage', label: 'Verifying coverage availability...' },
+      { id: 'blackout', label: 'Scanning for blackout dates...' }
+    ];
+
+    let currentStep = 0;
+    const interval = setInterval(() => {
+      currentStep++;
+      setPolicyStep(currentStep);
+      
+      if (currentStep === 4) {
+        clearInterval(interval);
+        setTimeout(() => {
+          setPolicyChecked(true);
+          updateTimeline('policy', 'pass', 'All rules verified ✓');
+          updateTimeline('coverage', 'pass', 'Rohan Patel acknowledged ✓');
+        }, 400);
+      }
+    }, 800);
   };
 
   // Submit Handler
@@ -215,6 +239,19 @@ const Staff: React.FC = () => {
       updateTimeline('submission', 'pass', 'Submitted Successfully ✓');
       showToast('Leave request submitted for approval! 🎉', 'success');
     }, 2000);
+  };
+
+  const handleLogout = () => {
+    showToast('Logging out...', 'info');
+    setTimeout(() => {
+      localStorage.removeItem('isAdminLoggedIn');
+      navigate('/');
+    }, 800);
+  };
+
+  const handleProfile = () => {
+    showToast('Profile management coming soon!', 'info');
+    setIsUserMenuOpen(false);
   };
 
   // Fixed Data Definitions
@@ -242,79 +279,44 @@ const Staff: React.FC = () => {
   return (
     <div className="staff-page-container">
       <div className="staff-content-wrapper">
-        {activeTab === 'Leave Request' ? (
-          <header className="leave-top-bar">
-            <div className="header-logo-area">
-              <Layers size={20} color="#2563eb" /> <span className="logo-text">Logo</span>
-            </div>
-            <div className="header-center-title">
-              Leave Request
-            </div>
-            <div className="header-controls-area">
-              <button className="notif-bell-container-btn"><Bell size={18} /></button>
-              <div className="user-profile-relative-wrapper" ref={userMenuRef}>
-                <div className={`user-profile-widget ${isUserMenuOpen ? 'active' : ''}`} onClick={() => setIsUserMenuOpen(!isUserMenuOpen)}>
-                  <img src="https://i.pravatar.cc/150?u=sarah" alt="Sarah" className="user-avatar-img" />
-                  <div className="user-meta-info">
-                    <span className="u-display-name">Sarah Jenkins</span>
-                    <span className="u-branch-name">Manager - Main Branch</span>
-                  </div>
-                  <ChevronDown size={14} className={`arrow-icon ${isUserMenuOpen ? 'rotate' : ''}`} />
+        <header className="staff-header-top">
+          <div className="header-title-area">
+            <h1>Staff Management</h1>
+            <span className="staff-active-count"><span className="dot">●</span> 12 Staff Active</span>
+          </div>
+          <div className="header-controls-area">
+            <div className="notif-bell-container-btn"><Bell size={18} /></div>
+            <div className="user-profile-relative-wrapper" ref={userMenuRef}>
+              <div className={`user-profile-widget ${isUserMenuOpen ? 'active' : ''}`} onClick={() => setIsUserMenuOpen(!isUserMenuOpen)}>
+                <img src="https://i.pravatar.cc/150?u=sarah" alt="Sarah" className="user-avatar-img" />
+                <div className="user-meta-info">
+                  <span className="u-display-name">Sarah Jenkins</span>
+                  <span className="u-branch-name">Manager · Main Branch</span>
                 </div>
-                {isUserMenuOpen && (
-                  <div className="user-dropdown-menu">
-                    <button className="dropdown-item"><User size={16} /><span>Profile</span></button>
-                    <button className="dropdown-item" onClick={handleAdminTab}><Shield size={16} /><span>Admin</span></button>
-                    <div className="dropdown-divider"></div>
-                    <button className="dropdown-item logout"><LogOut size={16} /><span>Logout</span></button>
-                  </div>
-                )}
+                <ChevronDown size={14} className={`arrow-icon ${isUserMenuOpen ? 'rotate' : ''}`} />
               </div>
-            </div>
-          </header>
-        ) : (
-          <>
-            <header className="staff-header-top">
-              <div className="header-title-area">
-                <h1>Staff Management</h1>
-                <span className="staff-active-count"><span className="dot">●</span> 12 Staff Active</span>
-              </div>
-              <div className="header-controls-area">
-                <div className="notif-bell-container"><Bell size={20} /></div>
-                <div className="user-profile-relative-wrapper" ref={userMenuRef}>
-                  <div className={`user-profile-widget ${isUserMenuOpen ? 'active' : ''}`} onClick={() => setIsUserMenuOpen(!isUserMenuOpen)}>
-                    <img src="https://i.pravatar.cc/150?u=sarah" alt="Sarah" className="user-avatar-img" />
-                    <div className="user-meta-info">
-                      <span className="u-display-name">Sarah Jenkins</span>
-                      <span className="u-branch-name">Manager · Main Branch</span>
-                    </div>
-                    <ChevronDown size={14} className={`arrow-icon ${isUserMenuOpen ? 'rotate' : ''}`} />
-                  </div>
-                  {isUserMenuOpen && (
-                    <div className="user-dropdown-menu">
-                      <button className="dropdown-item"><User size={16} /><span>Profile</span></button>
-                      <button className="dropdown-item" onClick={() => setActiveTab('Admin')}><Shield size={16} /><span>Admin</span></button>
-                      <div className="dropdown-divider"></div>
-                      <button className="dropdown-item logout"><LogOut size={16} /><span>Logout</span></button>
-                    </div>
-                  )}
+              {isUserMenuOpen && (
+                <div className="user-dropdown-menu">
+                  <button className="dropdown-item" onClick={handleProfile}><User size={16} /><span>Profile</span></button>
+                  <div className="dropdown-divider"></div>
+                  <button className="dropdown-item logout" onClick={handleLogout}><LogOut size={16} /><span>Logout</span></button>
                 </div>
-              </div>
-            </header>
-            <nav className="staff-nav-tabs">
-              {['Directory', 'Roles & Access', 'Leave Request'].map((tab) => (
-                <button key={tab} className={`nav-tab ${activeTab === tab ? 'active' : ''}`} onClick={() => {
-                  setActiveTab(tab);
-                  if (tab === 'Leave Request') {
-                    setLeaveSubmitted(false);
-                    resetTimeline();
-                    setPolicyChecked(false);
-                  }
-                }}>{tab}</button>
-              ))}
-            </nav>
-          </>
-        )}
+              )}
+            </div>
+          </div>
+        </header>
+        <nav className="staff-nav-tabs">
+          {['Directory', 'Roles & Access', 'Leave Request'].map((tab) => (
+            <button key={tab} className={`nav-tab ${activeTab === tab ? 'active' : ''}`} onClick={() => {
+              setActiveTab(tab);
+              if (tab === 'Leave Request') {
+                setLeaveSubmitted(false);
+                resetTimeline();
+                setPolicyChecked(false);
+              }
+            }}>{tab}</button>
+          ))}
+        </nav>
 
         {activeTab === 'Directory' ? (
           <>
@@ -506,7 +508,7 @@ const Staff: React.FC = () => {
                 </div>
                 <div className="leave-content-grid">
                   <div className="leave-main-form">
-                    <div className="approval-status-card" style={{margin: 0}}>
+                    <div className="approval-status-card">
                       <div className="status-header">
                         <div className="status-badge pending"><Clock size={16} /> <span>Approval Pending</span></div>
                         <span className="request-id">REF# LR-2025-0042</span>
@@ -797,10 +799,50 @@ const Staff: React.FC = () => {
       {/* Assign Shifts Modal */}
       {isAssignShiftModalOpen && (
         <div className="add-staff-overlay">
-          <div className="small-modal-popover">
-            <div className="popover-header"><h2>Assign Shifts</h2><button className="btn-close-popover" onClick={() => setIsAssignShiftModalOpen(false)}><X size={18} /></button></div>
-            <div className="popover-content-padding"><p>Shift assignment module will allow you to drag and drop staff into available slots.</p><div className="placeholder-ui-box">Schedule View Placeholder</div></div>
-            <div className="popover-footer"><button className="btn-cancel-popover" onClick={() => setIsAssignShiftModalOpen(false)}>Close</button></div>
+          <div className="premium-modal-sm assignment-modal">
+            <div className="modal-header-v">
+              <div>
+                <h2>Assign Shifts</h2>
+                <p>Quick schedule management</p>
+              </div>
+              <button className="btn-close-popover" onClick={() => setIsAssignShiftModalOpen(false)}><X size={18} /></button>
+            </div>
+            <div className="modal-body-v">
+              <div className="shift-type-grid">
+                {[
+                  { id: 'Morning', time: '09:00 - 15:00', icon: <Clock size={14} /> },
+                  { id: 'Afternoon', time: '15:00 - 21:00', icon: <Clock size={14} /> },
+                  { id: 'Evening', time: '21:00 - 03:00', icon: <Clock size={14} /> }
+                ].map(shift => (
+                  <div 
+                    key={shift.id} 
+                    className={`shift-card ${selectedShift === shift.id ? 'active' : ''}`}
+                    onClick={() => setSelectedShift(shift.id)}
+                  >
+                    <div className="shift-card-header">{shift.icon} <span>{shift.id}</span></div>
+                    <span className="shift-time">{shift.time}</span>
+                  </div>
+                ))}
+              </div>
+              <div className="staff-assign-section">
+                <h4>Select Staff to Assign</h4>
+                <div className="staff-assign-list">
+                  {staffData.slice(0, 5).map((person, i) => (
+                    <div key={i} className="staff-assign-item">
+                      <div className="staff-mini-info">
+                        <img src={person.img} alt="" />
+                        <div><strong>{person.name}</strong><span>{person.role}</span></div>
+                      </div>
+                      <input type="checkbox" defaultChecked={i < 2} />
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+            <div className="modal-footer-v">
+              <button className="btn-secondary-v" onClick={() => setIsAssignShiftModalOpen(false)}>Cancel</button>
+              <button className="btn-primary-v" onClick={() => { setIsAssignShiftModalOpen(false); showToast('Shifts assigned successfully!', 'success'); }}>Assign 2 Staff</button>
+            </div>
           </div>
         </div>
       )}
@@ -808,10 +850,51 @@ const Staff: React.FC = () => {
       {/* Reports Modal */}
       {isReportsModalOpen && (
         <div className="add-staff-overlay">
-          <div className="small-modal-popover">
-            <div className="popover-header"><h2>Generate Reports</h2><button className="btn-close-popover" onClick={() => setIsReportsModalOpen(false)}><X size={18} /></button></div>
-            <div className="popover-content-padding"><p>Select report type:</p><div className="report-options-grid"><div className="report-opt">Performance</div><div className="report-opt">Attendance</div><div className="report-opt">Payroll</div></div></div>
-            <div className="popover-footer"><button className="btn-save-popover" onClick={() => {setIsReportsModalOpen(false); showToast('Report generated!', 'success');}}>Download PDF</button></div>
+          <div className="premium-modal-sm reports-modal">
+            <div className="modal-header-v">
+              <div>
+                <h2>Generate Reports</h2>
+                <p>Advanced staff analytics</p>
+              </div>
+              <button className="btn-close-popover" onClick={() => setIsReportsModalOpen(false)}><X size={18} /></button>
+            </div>
+            <div className="modal-body-v">
+              <div className="report-card-grid">
+                {[
+                  { id: 'Attendance', desc: 'Clock-in/out patterns', icon: <ClipboardList size={22} />, color: '#3b82f6' },
+                  { id: 'Performance', desc: 'Ratings & Efficiency', icon: <Activity size={22} />, color: '#f59e0b' },
+                  { id: 'Payroll', desc: 'Estimated earnings', icon: <IndianRupee size={22} />, color: '#10b981' }
+                ].map(report => (
+                  <div 
+                    key={report.id} 
+                    className={`report-type-card ${selectedReportType === report.id ? 'active' : ''}`}
+                    onClick={() => setSelectedReportType(report.id)}
+                  >
+                    <div className="report-icon-v" style={{ color: report.color, background: `${report.color}15` }}>{report.icon}</div>
+                    <div className="report-info-v">
+                      <strong>{report.id}</strong>
+                      <span>{report.desc}</span>
+                    </div>
+                    <div className="check-indicator"><Check size={12} /></div>
+                  </div>
+                ))}
+              </div>
+              <div className="report-date-section">
+                <h4>Date Range</h4>
+                <div className="date-pill-selector">
+                  {['Today', 'This Week', 'This Month'].map(range => (
+                    <button key={range} className={range === 'This Week' ? 'active' : ''}>{range}</button>
+                  ))}
+                </div>
+              </div>
+            </div>
+            <div className="modal-footer-v">
+              <div className="format-selector">
+                 <span>Format:</span>
+                 <select><option>PDF Document</option><option>Excel Sheet</option></select>
+              </div>
+              <button className="btn-primary-v" onClick={() => { setIsReportsModalOpen(false); showToast('Report generation started...', 'info'); setTimeout(() => showToast('Report downloaded!', 'success'), 1500); }}>Download {selectedReportType}</button>
+            </div>
           </div>
         </div>
       )}
@@ -902,20 +985,66 @@ const Staff: React.FC = () => {
         <div className="add-staff-overlay">
           <div className="policy-modal">
             <div className="policy-modal-header">
-              <h3><ShieldCheck size={20} /> Policy Pre-Check</h3>
+              <div className="policy-title">
+                <ShieldCheck size={22} color="#2563eb" />
+                <div>
+                   <h3>Policy Pre-Check</h3>
+                   <p>Automated verification system</p>
+                </div>
+              </div>
               <button className="btn-close-popover" onClick={() => setShowPolicyModal(false)}><X size={16} /></button>
             </div>
+            
+            <div className="policy-progress-container">
+              <div className="policy-progress-bar">
+                <div className="policy-progress-fill" style={{ width: `${(policyStep / 4) * 100}%` }}></div>
+              </div>
+              <span className="policy-progress-text">{policyChecked ? '100% Verified' : `Checking... ${policyStep}/4`}</span>
+            </div>
+
             <div className="policy-check-body">
-              {['Leave balance sufficient', 'No scheduling conflicts', 'Coverage owner available', 'No blackout date overlap'].map((check, idx) => (
-                <div key={idx} className={`policy-check-item ${policyChecked ? 'pass' : 'checking'}`}>
-                  <div className="check-status">{policyChecked ? <Check size={14} /> : <span className="spinner-sm"></span>}</div>
-                  <span>{check}</span>
+              {[
+                { label: 'Leave balance sufficient', id: 1 },
+                { label: 'No scheduling conflicts', id: 2 },
+                { label: 'Coverage owner available', id: 3 },
+                { label: 'No blackout date overlap', id: 4 }
+              ].map((item) => (
+                <div key={item.id} className={`policy-check-item ${policyStep >= item.id ? 'pass' : policyStep === item.id - 1 ? 'checking' : 'pending'}`}>
+                  <div className="check-status">
+                    {policyStep >= item.id ? (
+                      <Check size={14} />
+                    ) : policyStep === item.id - 1 ? (
+                      <span className="spinner-sm"></span>
+                    ) : (
+                      <div className="status-dot"></div>
+                    )}
+                  </div>
+                  <div className="check-info">
+                    <span className="check-label">{item.label}</span>
+                    <span className="check-sub">{policyStep >= item.id ? 'Verified' : policyStep === item.id - 1 ? 'Running scan...' : 'Awaiting check'}</span>
+                  </div>
                 </div>
               ))}
             </div>
-            {policyChecked && <div className="policy-result"><CheckCircle2 size={18} /><span>All checks passed! Ready to submit.</span></div>}
+            
+            {policyChecked && (
+              <div className="policy-result-box animation-slide-up">
+                <div className="result-icon-v"><Check size={24} /></div>
+                <div className="result-text-v">
+                  <strong>Verification Successful</strong>
+                  <p>All organizational policies and shift rules met. This request is now eligible for approval submission.</p>
+                </div>
+              </div>
+            )}
+            
             <div className="policy-modal-footer">
-              <button className="btn-submit" onClick={() => setShowPolicyModal(false)} style={{ width: '100%', justifyContent: 'center' }}>{policyChecked ? 'Continue' : 'Close'}</button>
+              <button 
+                className={`btn-policy-continue ${policyChecked ? 'active' : ''}`}
+                onClick={() => policyChecked && setShowPolicyModal(false)}
+                disabled={!policyChecked}
+              >
+                {policyChecked ? 'Continue to Submission' : 'Verification in Progress...'}
+              </button>
             </div>
           </div>
         </div>
