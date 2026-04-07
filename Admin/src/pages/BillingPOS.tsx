@@ -12,6 +12,7 @@ interface MenuItem {
   category: Exclude<CategoryKey, 'All Items'>
   descriptor: string
   price: number
+  mrp: number
   taxPercent: number
   image: string
 }
@@ -47,18 +48,18 @@ interface HeldBill {
 
 const START_ORDER_NUMBER = 1042
 const DEFAULT_TABLE = 'Table T04'
-const TABLE_OPTIONS = ['Table T01', 'Table T02', 'Table T03', 'Table T04', 'Table T05', 'Table T06']
+const INITIAL_TABLE_OPTIONS = ['Table T01', 'Table T02', 'Table T03', 'Table T04', 'Table T05', 'Table T06']
 
 const MENU_ITEMS: MenuItem[] = [
-  { id: 1, name: 'Classic Cheeseburger', category: 'Burgers', descriptor: 'Fast moving', price: 249, taxPercent: 5, image: 'https://images.unsplash.com/photo-1568901346375-23c9450c58cd?auto=format&fit=crop&w=800&q=80' },
-  { id: 2, name: 'Pepperoni Pizza (8")', category: 'Pizzas', descriptor: 'Popular', price: 399, taxPercent: 5, image: 'https://images.unsplash.com/photo-1513104890138-7c749659a591?auto=format&fit=crop&w=800&q=80' },
-  { id: 3, name: 'Crispy French Fries', category: 'Combos', descriptor: 'Side', price: 129, taxPercent: 5, image: 'https://images.unsplash.com/photo-1576107232684-1279f390859f?auto=format&fit=crop&w=800&q=80' },
-  { id: 4, name: 'Spicy Chicken Wrap', category: 'Combos', descriptor: 'Combo', price: 199, taxPercent: 5, image: 'https://images.unsplash.com/photo-1551782450-a2132b4ba21d?auto=format&fit=crop&w=800&q=80' },
-  { id: 5, name: 'Iced Caramel Latte', category: 'Beverages', descriptor: 'Beverage', price: 159, taxPercent: 12, image: 'https://images.unsplash.com/photo-1461023058943-07fcbe16d735?auto=format&fit=crop&w=800&q=80' },
-  { id: 6, name: 'Chocolate Lava Cake', category: 'Desserts', descriptor: 'Dessert', price: 179, taxPercent: 5, image: 'https://images.unsplash.com/photo-1617305855058-336d24456869?auto=format&fit=crop&w=800&q=80' },
-  { id: 7, name: 'Fresh Greek Salad', category: 'Combos', descriptor: 'Healthy', price: 189, taxPercent: 5, image: 'https://images.unsplash.com/photo-1540420773420-3366772f4999?auto=format&fit=crop&w=800&q=80' },
-  { id: 8, name: 'Classic Mojito', category: 'Beverages', descriptor: 'Bar', price: 219, taxPercent: 18, image: 'https://images.unsplash.com/photo-1470337458703-46ad1756a187?auto=format&fit=crop&w=800&q=80' },
-  { id: 9, name: 'Butter Croissant', category: 'Desserts', descriptor: 'Bakery', price: 99, taxPercent: 5, image: 'https://images.unsplash.com/photo-1509440159596-0249088772ff?auto=format&fit=crop&w=800&q=80' },
+  { id: 1, name: 'Classic Cheeseburger', category: 'Burgers', descriptor: 'Fast moving', price: 249, mrp: 379, taxPercent: 5, image: 'https://images.unsplash.com/photo-1568901346375-23c9450c58cd?auto=format&fit=crop&w=800&q=80' },
+  { id: 2, name: 'Pepperoni Pizza (8")', category: 'Pizzas', descriptor: 'Popular', price: 399, mrp: 549, taxPercent: 5, image: 'https://images.unsplash.com/photo-1513104890138-7c749659a591?auto=format&fit=crop&w=800&q=80' },
+  { id: 3, name: 'Crispy French Fries', category: 'Combos', descriptor: 'Side', price: 129, mrp: 189, taxPercent: 5, image: 'https://images.unsplash.com/photo-1576107232684-1279f390859f?auto=format&fit=crop&w=800&q=80' },
+  { id: 4, name: 'Spicy Chicken Wrap', category: 'Combos', descriptor: 'Combo', price: 199, mrp: 289, taxPercent: 5, image: 'https://images.unsplash.com/photo-1551782450-a2132b4ba21d?auto=format&fit=crop&w=800&q=80' },
+  { id: 5, name: 'Iced Caramel Latte', category: 'Beverages', descriptor: 'Beverage', price: 159, mrp: 229, taxPercent: 12, image: 'https://images.unsplash.com/photo-1461023058943-07fcbe16d735?auto=format&fit=crop&w=800&q=80' },
+  { id: 6, name: 'Chocolate Lava Cake', category: 'Desserts', descriptor: 'Dessert', price: 179, mrp: 259, taxPercent: 5, image: 'https://images.unsplash.com/photo-1617305855058-336d24456869?auto=format&fit=crop&w=800&q=80' },
+  { id: 7, name: 'Fresh Greek Salad', category: 'Combos', descriptor: 'Healthy', price: 189, mrp: 269, taxPercent: 5, image: 'https://images.unsplash.com/photo-1540420773420-3366772f4999?auto=format&fit=crop&w=800&q=80' },
+  { id: 8, name: 'Classic Mojito', category: 'Beverages', descriptor: 'Bar', price: 219, mrp: 319, taxPercent: 18, image: 'https://images.unsplash.com/photo-1470337458703-46ad1756a187?auto=format&fit=crop&w=800&q=80' },
+  { id: 9, name: 'Butter Croissant', category: 'Desserts', descriptor: 'Bakery', price: 99, mrp: 149, taxPercent: 5, image: 'https://images.unsplash.com/photo-1509440159596-0249088772ff?auto=format&fit=crop&w=800&q=80' },
 ]
 
 const CATEGORIES: CategoryKey[] = ['All Items', 'Combos', 'Burgers', 'Pizzas', 'Beverages', 'Desserts']
@@ -161,6 +162,7 @@ const BillingPOS: React.FC = () => {
   const [orderNumber, setOrderNumber] = useState(START_ORDER_NUMBER)
   const [serviceMode, setServiceMode] = useState<ServiceMode>('Dine-in')
   const [selectedTable, setSelectedTable] = useState<string>(DEFAULT_TABLE)
+  const [tableOptions, setTableOptions] = useState<string[]>(INITIAL_TABLE_OPTIONS)
   const [takeawayName, setTakeawayName] = useState('')
   const [deliveryCustomerName, setDeliveryCustomerName] = useState('')
   const [deliveryCustomerNumber, setDeliveryCustomerNumber] = useState('')
@@ -220,6 +222,11 @@ const BillingPOS: React.FC = () => {
 
   const subtotal = useMemo(
     () => cart.reduce((sum, cartItem) => sum + cartItem.item.price * cartItem.qty, 0),
+    [cart],
+  )
+
+  const mrpTotal = useMemo(
+    () => cart.reduce((sum, cartItem) => sum + cartItem.item.mrp * cartItem.qty, 0),
     [cart],
   )
 
@@ -294,111 +301,36 @@ const BillingPOS: React.FC = () => {
       document.removeEventListener('mousedown', onOutsideClick)
     }
   }, [showUserMenu])
+  const handleAddTable = () => {
+    setTableOptions((prev) => {
+      const maxTableNumber = prev.reduce((max, table) => {
+        const match = table.match(/T(\d+)$/)
+        const tableNumber = match ? Number.parseInt(match[1], 10) : 0
+        return Number.isNaN(tableNumber) ? max : Math.max(max, tableNumber)
+      }, 0)
 
+      const nextTable = `Table T${String(maxTableNumber + 1).padStart(2, '0')}`
+      setSelectedTable(nextTable)
+      showToast(`${nextTable} added`)
+      return [...prev, nextTable]
+    })
+  }
 
+  const handleRemoveTable = () => {
+    setTableOptions((prev) => {
+      if (prev.length <= 1) {
+        showToast('At least one table is required')
+        return prev
+      }
 
-  const printReceiptDocument = (markAsPaid: boolean) => {
-    if (cart.length === 0) {
-      showToast('Cart is empty')
-      return false
-    }
-
-    const itemRows = cart
-      .map(
-        (cartItem) =>
-          `<tr>
-             <td>${cartItem.item.name}</td>
-             <td class="center">${cartItem.qty}</td>
-             <td class="right">${currency(cartItem.item.price)}</td>
-             <td class="right">${currency(cartItem.item.price * cartItem.qty)}</td>
-           </tr>`,
-      )
-      .join('')
-
-    const paymentRows = paymentBreakdown
-      .map((row) => `<div class="line"><span>${row.method}</span><strong>${currency(row.amount)}</strong></div>`)
-      .join('')
-
-    const serviceMeta =
-      serviceMode === 'Dine-in'
-        ? selectedTable
-        : serviceMode === 'Takeaway'
-          ? takeawayName || 'Walk-in Pickup'
-          : `${deliveryCustomerName || 'Customer pending'} (${deliveryCustomerNumber || 'No number'}) • ${deliveryLabel} • ${deliveryAddress || 'Address pending'} • PIN ${deliveryCityPinCode || 'N/A'}`
-
-    const receiptWindow = window.open('', '_blank', 'width=520,height=760')
-    if (!receiptWindow) {
-      showToast('Popup blocked. Allow popups to print receipt.')
-      return false
-    }
-
-    const status = markAsPaid ? 'PAID' : 'UNPAID PREVIEW'
-    const content = `
-      <html>
-        <head>
-          <title>Receipt ${currentOrderId}</title>
-          <style>
-            @import url('https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap');
-            @page { size: auto; margin: 10mm; }
-            body { font-family: 'Manrope', 'Segoe UI', Tahoma, sans-serif; padding: 8px; color: #111; }
-            .receipt { width: 100%; }
-            h2 { margin: 0 0 8px; font-size: 28px; line-height: 1.1; }
-            .meta { font-size: 16px; color: #555; margin-bottom: 14px; }
-            .badge { display: inline-block; margin-bottom: 14px; padding: 7px 12px; border-radius: 999px; background: #eef2f7; font-size: 14px; font-weight: 700; }
-            table { width: 100%; border-collapse: collapse; margin-bottom: 16px; }
-            th, td { border-bottom: 1px solid #ddd; padding: 10px 6px; font-size: 16px; }
-            th { text-align: left; font-size: 14px; color: #555; }
-            .center { text-align: center; }
-            .right { text-align: right; }
-            .summary { border-top: 1px dashed #bbb; padding-top: 12px; }
-            .line { display: flex; justify-content: space-between; font-size: 16px; margin: 7px 0; }
-            .line.total { font-size: 30px; font-weight: 800; margin-top: 12px; }
-            .section { margin-top: 14px; }
-            .section-title { font-size: 14px; color: #555; margin-bottom: 6px; }
-          </style>
-        </head>
-        <body>
-          <div class="receipt">
-            <h2>Restaurant POS Receipt</h2>
-            <div class="meta">Order: ${currentOrderId} | ${serviceMode} | ${serviceMeta}</div>
-            <div class="badge">${status}</div>
-
-            <table>
-              <thead>
-                <tr>
-                  <th>Item</th>
-                  <th class="center">Qty</th>
-                  <th class="right">Price</th>
-                  <th class="right">Amount</th>
-                </tr>
-              </thead>
-              <tbody>${itemRows}</tbody>
-            </table>
-
-            <div class="summary">
-              <div class="line"><span>Subtotal</span><strong>${currency(subtotal)}</strong></div>
-              <div class="line"><span>Discount (${discountPercent}%)</span><strong>- ${currency(discountAmount)}</strong></div>
-              <div class="line"><span>GST</span><strong>${currency(gstAmount)}</strong></div>
-              <div class="line total"><span>Total</span><strong>${currency(grandTotal)}</strong></div>
-            </div>
-
-            <div class="section">
-              <div class="section-title">Payment Breakdown</div>
-              ${paymentRows}
-            </div>
-          </div>
-        </body>
-      </html>
-    `
-
-    receiptWindow.document.write(content)
-    receiptWindow.document.close()
-    receiptWindow.focus()
-    receiptWindow.print()
-    receiptWindow.close()
-
-    showToast(markAsPaid ? 'Payment completed and receipt printed' : 'Receipt printed')
-    return true
+      const selectedIndex = prev.indexOf(selectedTable)
+      const nextOptions = prev.filter((table) => table !== selectedTable)
+      const nextSelectedIndex = Math.max(selectedIndex - 1, 0)
+      const fallbackTable = nextOptions[nextSelectedIndex] ?? nextOptions[0]
+      setSelectedTable(fallbackTable)
+      showToast(`${selectedTable} removed`)
+      return nextOptions
+    })
   }
 
   const addToCart = (item: MenuItem) => {
@@ -479,10 +411,6 @@ const BillingPOS: React.FC = () => {
     showToast(`Bill ${currentOrderId} moved to hold`)
   }
 
-  const handlePrint = () => {
-    printReceiptDocument(false)
-  }
-
   const restoreHeldBill = (held: HeldBill) => {
     setCart(held.cart)
     setDiscountPercent(held.discountPercent)
@@ -521,7 +449,7 @@ const BillingPOS: React.FC = () => {
     navigate('/', { replace: true })
   }
 
-  const handlePayAndPrint = () => {
+  const handlePay = () => {
     if (cart.length === 0) {
       showToast('Cart is empty')
       return
@@ -560,10 +488,7 @@ const BillingPOS: React.FC = () => {
       return
     }
 
-    const printed = printReceiptDocument(true)
-    if (!printed) {
-      return
-    }
+    showToast('Payment completed')
 
     setCart([])
     setDiscountPercent(0)
@@ -685,12 +610,11 @@ const BillingPOS: React.FC = () => {
                 </button>
                 <div className="pos-item-body">
                   <h3>{menuItem.name}</h3>
-                  <div className="pos-item-meta">
-                    <span>{menuItem.descriptor}</span>
-                    <span>GST {menuItem.taxPercent}%</span>
-                  </div>
                   <div className="pos-item-footer">
-                    <strong>{currency(menuItem.price)}</strong>
+                    <div className="pos-item-price-line">
+                      <span className="pos-item-mrp">MRP {currency(menuItem.mrp)}</span>
+                      <strong className="pos-item-price">{currency(menuItem.price)}</strong>
+                    </div>
                     <button onClick={() => addToCart(menuItem)} aria-label={`Add ${menuItem.name}`}>
                       +
                     </button>
@@ -722,7 +646,7 @@ const BillingPOS: React.FC = () => {
               <>
                 <p>Select Table</p>
                 <div className="pos-service-options">
-                  {TABLE_OPTIONS.map((table) => (
+                  {tableOptions.map((table) => (
                     <button
                       key={table}
                       className={selectedTable === table ? 'active' : ''}
@@ -731,6 +655,12 @@ const BillingPOS: React.FC = () => {
                       {table.replace('Table ', '')}
                     </button>
                   ))}
+                  <button type="button" className="pos-add-table-btn" onClick={handleAddTable}>
+                    + Add Table
+                  </button>
+                  <button type="button" className="pos-remove-table-btn" onClick={handleRemoveTable}>
+                    - Remove Table
+                  </button>
                 </div>
               </>
             )}
@@ -895,6 +825,10 @@ const BillingPOS: React.FC = () => {
 
           <div className="pos-bill-summary">
             <div>
+              <span>Total MRP</span>
+              <strong>{currency(mrpTotal)}</strong>
+            </div>
+            <div>
               <span>Subtotal</span>
               <strong>{currency(subtotal)}</strong>
             </div>
@@ -974,11 +908,29 @@ const BillingPOS: React.FC = () => {
               </div>
             </div>
           </div>}
+          <div className="pos-payment-pay-row">
+            <div className="pos-payment-mode-row">
+              <label htmlFor="payment-mode">Payment Mode</label>
+              <div className="pos-payment-select-wrap">
+                <select
+                  id="payment-mode"
+                  value={paymentMethod}
+                  onChange={(e) => setPaymentMethod(e.target.value as PaymentMethod)}
+                  disabled={showSplitPanel}
+                >
+                  {PAYMENT_METHODS.map((method) => (
+                    <option key={method} value={method}>
+                      {method}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDownIcon />
+              </div>
+            </div>
 
-
-          <div className="pos-action-row">
-            <button className="pos-secondary" onClick={handlePrint}>Print Receipt</button>
-            <button className="pos-primary" onClick={handlePayAndPrint}>Pay & Print Bill</button>
+            <div className="pos-action-row">
+              <button className="pos-primary" onClick={handlePay}>Pay</button>
+            </div>
           </div>
 
           {heldBills.length > 0 && (
