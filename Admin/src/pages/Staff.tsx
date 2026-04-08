@@ -6,12 +6,14 @@ import {
   Search, Filter, Plus, ChevronRight, UserPlus, 
   Shield, FileText, Bell, ChevronDown, X, User, LogOut, Camera,
   ArrowLeft, Calendar, Phone, Paperclip, ArrowDown, Send, CheckCircle2, UserCheck, Stethoscope, Briefcase, Circle,
-  Trash2, Settings, Activity, Key, Database, ClipboardList, ShieldCheck, AlertTriangle, Check, Info, Layers
+  Trash2, Settings, Activity, Key, Database, ClipboardList, ShieldCheck, AlertTriangle, Check, Info, Layers,
+  MessageCircle, Quote
 } from 'lucide-react';
 
 const Staff: React.FC = () => {
   const navigate = useNavigate();
   // State Management
+  const [userRole, setUserRole] = useState<'Admin' | 'Cashier'>('Admin');
   const [activeTab, setActiveTab] = useState('Directory'); 
   const [isFilterOpen, setIsFilterOpen] = useState(false);
   const [showAddStaff, setShowAddStaff] = useState(false);
@@ -62,9 +64,52 @@ const Staff: React.FC = () => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showConfirmCancel, setShowConfirmCancel] = useState(false);
   const [leaveSubmitted, setLeaveSubmitted] = useState(false);
-
+  const [isHistoryModalOpen, setIsHistoryModalOpen] = useState(false);
+  // History Modal State
+  const [historyFilter, setHistoryFilter] = useState('All Status');
+  const [expandedHistoryId, setExpandedHistoryId] = useState<string | null>(null);
+  const [isExporting, setIsExporting] = useState(false);
+  
   // Admin Tab State
-  const [adminSection, setAdminSection] = useState('general');
+  const [adminSection, setAdminSection] = useState<'general' | 'policies' | 'audit' | 'requests'>('general');
+  const [pendingRequests, setPendingRequests] = useState([
+    { 
+        id: 'LR-2025-0045', 
+        staff: 'David Smith', 
+        role: 'Cashier', 
+        type: 'Casual Leave', 
+        dates: 'Apr 12 - Apr 15', 
+        duration: '4 days', 
+        reason: 'Family wedding out of state. Coverage arranged with Anjali.', 
+        avatar: 'https://i.pravatar.cc/150?u=3',
+        balance: '8 days',
+        recentLeave: '2 months ago'
+    },
+    { 
+        id: 'LR-2025-0046', 
+        staff: 'Arjun Mehta', 
+        role: 'Floor Staff', 
+        type: 'Sick Leave', 
+        dates: 'Apr 10 - Apr 11', 
+        duration: '2 days', 
+        reason: 'High fever and viral infection.', 
+        avatar: 'https://i.pravatar.cc/150?u=10',
+        balance: '12 days',
+        recentLeave: '3 weeks ago'
+    },
+    { 
+        id: 'LR-2025-0047', 
+        staff: 'Michael Chang', 
+        role: 'Senior Cashier', 
+        type: 'Comp-off', 
+        dates: 'Apr 18 - Apr 18', 
+        duration: '1 day', 
+        reason: 'Comp-off for extra shift on Holi festival.', 
+        avatar: 'https://i.pravatar.cc/150?u=1',
+        balance: '2 days',
+        recentLeave: '1 month ago'
+    },
+  ]);
   const [auditLogs] = useState([
     { id: 1, action: 'Role updated', user: 'Sarah Jenkins', target: 'Michael Chang → Senior Cashier', time: '2 hours ago', icon: 'role' },
     { id: 2, action: 'New staff added', user: 'Emily Davis', target: 'Arjun Mehta - Floor Staff', time: '5 hours ago', icon: 'add' },
@@ -79,6 +124,13 @@ const Staff: React.FC = () => {
     { id: 'coverage', title: 'Coverage assigned', sub: 'Pending acknowledgement', status: 'pending', icon: 'gray' },
     { id: 'policy', title: 'Policy pre-check', sub: 'Not yet verified', status: 'pending', icon: 'gray' },
     { id: 'submission', title: 'Submitted for approval', sub: 'Awaiting submission', status: 'pending', icon: 'gray' }
+  ]);
+
+  // Submitted Leaves History (For Cashier View)
+  const [submittedLeaves, setSubmittedLeaves] = useState([
+    { id: 'LR-2025-0038', type: 'Casual Leave', dates: 'Mar 12 - Mar 14', status: 'Approved', location: 'Completed', color: 'green' },
+    { id: 'LR-2025-0040', type: 'Sick Leave', dates: 'Feb 05 - Feb 06', status: 'Approved', location: 'Completed', color: 'green' },
+    { id: 'LR-2025-0041', type: 'Casual Leave', dates: 'Jan 15 - Jan 15', status: 'Rejected', location: 'HR Operations', color: 'red' }
   ]);
 
   const updateTimeline = (stepId: string, status: 'active' | 'pass' | 'pending', subtext?: string) => {
@@ -234,6 +286,36 @@ const Staff: React.FC = () => {
     
     setIsSubmitting(true);
     setTimeout(() => {
+      const uniqueId = `LR-2025-${Math.floor(Math.random() * 900) + 100}`;
+      const formattedDates = `${new Date(startDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} - ${new Date(endDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`;
+      const formattedType = leaveType.charAt(0).toUpperCase() + leaveType.slice(1).toLowerCase();
+      
+      // 1. Add to User History (Cashier View)
+      const newLeave = {
+        id: uniqueId,
+        type: formattedType,
+        dates: formattedDates,
+        status: 'Pending',
+        location: 'Branch Manager Review',
+        color: 'orange'
+      };
+      setSubmittedLeaves(prev => [newLeave, ...prev]);
+
+      // 2. Add to Admin Queue (Admin View)
+      const adminRequest = {
+        id: uniqueId,
+        staff: 'Priya Sharma', // Simulating current user from context
+        role: 'Cashier',
+        type: formattedType,
+        dates: formattedDates,
+        duration: calculateDuration(startDate, endDate),
+        reason: leaveReason,
+        avatar: 'https://i.pravatar.cc/150?u=priya',
+        balance: '14 days',
+        recentLeave: 'None'
+      };
+      setPendingRequests(prev => [adminRequest, ...prev]);
+      
       setIsSubmitting(false);
       setLeaveSubmitted(true);
       updateTimeline('submission', 'pass', 'Submitted Successfully ✓');
@@ -306,16 +388,18 @@ const Staff: React.FC = () => {
           </div>
         </header>
         <nav className="staff-nav-tabs">
-          {['Directory', 'Roles & Access', 'Leave Request'].map((tab) => (
-            <button key={tab} className={`nav-tab ${activeTab === tab ? 'active' : ''}`} onClick={() => {
-              setActiveTab(tab);
-              if (tab === 'Leave Request') {
-                setLeaveSubmitted(false);
-                resetTimeline();
-                setPolicyChecked(false);
-              }
-            }}>{tab}</button>
-          ))}
+          {['Directory', 'Roles & Access', 'Leave Request']
+            .filter(tab => userRole === 'Admin' || tab === 'Leave Request')
+            .map((tab) => (
+              <button key={tab} className={`nav-tab ${activeTab === tab ? 'active' : ''}`} onClick={() => {
+                setActiveTab(tab);
+                if (tab === 'Leave Request') {
+                  setLeaveSubmitted(false);
+                  resetTimeline();
+                  setPolicyChecked(false);
+                }
+              }}>{tab}</button>
+            ))}
         </nav>
 
         {activeTab === 'Directory' ? (
@@ -336,10 +420,18 @@ const Staff: React.FC = () => {
                 <div className="stat-item-value">₹8,450</div>
                 <div className="stat-item-trend" style={{color: '#22c55e'}}>+12% vs yesterday</div>
               </div>
-              <div className="stat-item-card approvals-box">
+              <div 
+                className={`stat-item-card approvals-box ${userRole === 'Admin' ? 'clickable' : ''}`}
+                onClick={() => {
+                  if (userRole === 'Admin') {
+                    setActiveTab('Admin');
+                    setAdminSection('requests');
+                  }
+                }}
+              >
                 <div className="stat-item-label"><span>PENDING APPROVALS</span> <Shield size={16} className="icon-red" /></div>
-                <div className="stat-item-value" style={{color: '#ef4444'}}>3</div>
-                <div className="stat-item-trend"><AlertCircle size={12} /> Leave requests</div>
+                <div className="stat-item-value" style={{color: '#ef4444'}}>{pendingRequests.length}</div>
+                <div className="stat-item-trend"><AlertCircle size={12} /> {pendingRequests.length} leave requests</div>
               </div>
             </div>
 
@@ -645,53 +737,36 @@ const Staff: React.FC = () => {
                   </div>
                   <div className="leave-sidebar">
                     <div className="leave-sidebar-card">
-                      <h3>Employee Context</h3>
-                      <div className="context-user-info">
-                        <span className="ctx-label">Staff Member</span>
-                        <span className="ctx-value">Priya Sharma - Cashier</span>
+                      <div className="sidebar-card-header-v">
+                        <h3>My Submitted Requests</h3>
+                        <span className="count-badge">{submittedLeaves.length}</span>
                       </div>
-                      <div className="context-user-info border-b-none">
-                        <span className="ctx-label">Branch</span>
-                        <span className="ctx-value">Main Branch · Bengaluru</span>
-                      </div>
-                      <div className="context-balances">
-                        <div className="balance-row"><span className="bal-name">Casual leave</span><span className="bal-val"><strong>7 days</strong></span></div>
-                        <div className="balance-row"><span className="bal-name">Sick leave</span><span className="bal-val"><strong>4 days</strong></span></div>
-                        <div className="balance-row"><span className="bal-name">Comp-off</span><span className="bal-val"><strong>1.5 days</strong></span></div>
-                      </div>
-                    </div>
-                    
-                    <div className="leave-sidebar-card">
-                      <h3>Approval Flow</h3>
-                      <div className="flow-steps">
-                        <div className="flow-step-box">
-                          <img src="https://i.pravatar.cc/150?u=sarah" alt="Approver" />
-                          <div>
-                            <span className="apr-name">Sarah Jenkins</span>
-                            <span className="apr-role">Level 1 Approver</span>
-                          </div>
-                        </div>
-                        <div className="flow-connector"><ArrowDown size={14} /></div>
-                        <div className="flow-step-box inactive">
-                          <img src="https://i.pravatar.cc/150?u=amit" alt="Approver" />
-                          <div>
-                            <span className="apr-name">Amit Mehra</span>
-                            <span className="apr-role">HR Operations (Optional)</span>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="leave-sidebar-card">
-                      <h3>Request Timeline</h3>
-                      <div className="timeline-container">
-                        {timelineSteps.map(step => (
-                          <div key={step.id} className={`timeline-item ${step.status}`}>
-                            <div className="tl-icon">{step.status === 'pass' ? <CheckCircle2 size={10} /> : step.status === 'active' ? <Circle size={10} fill="#2563eb" color="#2563eb" /> : <Circle size={10} />}</div>
-                            <div className="tl-content"><h4>{step.title}</h4><p>{step.sub}</p></div>
+                      <div className="submitted-leaves-list">
+                        {submittedLeaves.map(leave => (
+                          <div key={leave.id} className="submitted-leave-item">
+                            <div className="leave-item-top">
+                              <span className="leave-id">{leave.id}</span>
+                              <span className={`status-pill ${leave.color}`}>{leave.status}</span>
+                            </div>
+                            <div className="leave-item-meta">
+                              <strong>{leave.type}</strong>
+                              <span>{leave.dates}</span>
+                            </div>
+                            <div className="leave-item-location">
+                              <div className="location-dot"></div>
+                              <span>Current: <strong>{leave.location}</strong></span>
+                            </div>
                           </div>
                         ))}
                       </div>
+                      <button className="btn-view-all-history" onClick={() => setIsHistoryModalOpen(true)}>View Full History <ChevronRight size={14}/></button>
+                    </div>
+
+                    <div className="leave-sidebar-card help-card">
+                      <div className="help-icon"><Info size={20} /></div>
+                      <h4>Need help with leave?</h4>
+                      <p>Check the company leave policy or contact HR for emergency leave extensions.</p>
+                      <button className="btn-link">Read Policy</button>
                     </div>
                   </div>
                 </div>
@@ -707,91 +782,92 @@ const Staff: React.FC = () => {
             )}
           </div>
         ) : activeTab === 'Admin' ? (
-          /* ---- ADMIN TAB ---- */
-          <div className="admin-tab-container">
-            <div className="admin-tab-header">
-              <div>
-                <h2>Staff Administration</h2>
-                <p className="admin-subtitle">Manage global settings, policies, and review audit logs</p>
+          /* ---- ADMIN TAB - MINIMALIST VIEW ---- */
+          <div className="admin-tab-container-minimal">
+            <div className="admin-requests-container-minimal">
+              <div className="requests-header-minimal">
+                 <button className="btn-back-to-dir-minimal" onClick={() => setActiveTab('Directory')} title="Back to Directory">
+                    <ArrowLeft size={18} />
+                 </button>
+                 <h2>Pending Approval</h2>
               </div>
-            </div>
-
-            <div className="admin-section-tabs">
-              <button className={`admin-sec-btn ${adminSection === 'general' ? 'active' : ''}`} onClick={() => setAdminSection('general')}><Settings size={14} /> General Settings</button>
-              <button className={`admin-sec-btn ${adminSection === 'policies' ? 'active' : ''}`} onClick={() => setAdminSection('policies')}><Shield size={14} /> Leave Policies</button>
-              <button className={`admin-sec-btn ${adminSection === 'audit' ? 'active' : ''}`} onClick={() => setAdminSection('audit')}><Activity size={14} /> Audit Log</button>
-            </div>
-
-            {adminSection === 'general' && (
-              <div className="admin-content-grid">
-                <div className="admin-card">
-                  <div className="admin-card-header"><div className="admin-card-icon blue"><Key size={18} /></div><h3>Access Control</h3></div>
-                  <p className="admin-card-desc">Configure default role permissions and access levels for new staff members.</p>
-                  <div className="admin-setting-row"><span>Auto-assign default role on registration</span><label className="switch"><input type="checkbox" defaultChecked /><span className="slider round"></span></label></div>
-                  <div className="admin-setting-row"><span>Require 2FA for admin actions</span><label className="switch"><input type="checkbox" /><span className="slider round"></span></label></div>
-                  <div className="admin-setting-row"><span>Allow self-service password reset</span><label className="switch"><input type="checkbox" defaultChecked /><span className="slider round"></span></label></div>
-                </div>
-                <div className="admin-card">
-                  <div className="admin-card-header"><div className="admin-card-icon orange"><Clock size={18} /></div><h3>Shift Management</h3></div>
-                  <p className="admin-card-desc">Configure shift scheduling rules and overtime policies.</p>
-                  <div className="admin-setting-row"><span>Enable auto-scheduling</span><label className="switch"><input type="checkbox" /><span className="slider round"></span></label></div>
-                  <div className="admin-setting-row"><span>Overtime alerts after 8 hours</span><label className="switch"><input type="checkbox" defaultChecked /><span className="slider round"></span></label></div>
-                </div>
-                <div className="admin-card">
-                  <div className="admin-card-header"><div className="admin-card-icon green"><Database size={18} /></div><h3>Data & Export</h3></div>
-                  <p className="admin-card-desc">Manage staff data exports, backups, and data retention policies.</p>
-                  <button className="btn-export-data" onClick={() => showToast('Staff data exported successfully!', 'success')}><FileText size={14} /> Export All Staff Data</button>
-                </div>
-                <div className="admin-card">
-                  <div className="admin-card-header"><div className="admin-card-icon purple"><Bell size={18} /></div><h3>Notifications</h3></div>
-                  <p className="admin-card-desc">Configure how and when staff management notifications are sent.</p>
-                  <div className="admin-setting-row"><span>Email on new leave requests</span><label className="switch"><input type="checkbox" defaultChecked /><span className="slider round"></span></label></div>
-                </div>
-              </div>
-            )}
-
-            {adminSection === 'policies' && (
-              <div className="admin-policies-container">
-                <div className="policy-card">
-                  <div className="policy-header"><h3>Leave Allocation Policy</h3><span className="policy-status active">Active</span></div>
-                  <div className="policy-details">
-                    <div className="policy-row"><span>Casual Leave</span><strong>12 days / year</strong></div>
-                    <div className="policy-row"><span>Sick Leave</span><strong>8 days / year</strong></div>
-                  </div>
-                </div>
-                <div className="policy-card">
-                  <div className="policy-header"><h3>Approval Workflow</h3><span className="policy-status active">Active</span></div>
-                  <div className="policy-details">
-                    <div className="policy-row"><span>Leave ≤ 2 days</span><strong>Manager approval only</strong></div>
-                    <div className="policy-row"><span>Leave &gt; 2 days</span><strong>Manager + HR approval</strong></div>
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {adminSection === 'audit' && (
-              <div className="audit-log-container">
-                <div className="audit-log-header"><h3>Recent Activity</h3><span className="audit-count">{auditLogs.length} events</span></div>
-                <div className="audit-log-list">
-                  {auditLogs.map((log) => (
-                    <div key={log.id} className="audit-log-item">
-                      <div className={`audit-icon ${log.icon}`}>
-                        {log.icon === 'role' && <Shield size={14} />}
-                        {log.icon === 'add' && <UserPlus size={14} />}
-                        {log.icon === 'leave' && <Calendar size={14} />}
-                        {log.icon === 'perm' && <Key size={14} />}
-                        {log.icon === 'shift' && <Clock size={14} />}
+              <div className="requests-grid">
+                {pendingRequests.map((req, index) => (
+                  <div key={req.id} className="request-full-card premium-clean">
+                    {index === 0 && <span className="new-badge-dot">New Request</span>}
+                    <div className="req-card-top-v2">
+                      <div className="req-staff-main">
+                        <div className="avatar-with-ring">
+                          <img src={req.avatar} alt="" />
+                          <div className="ring-status"></div>
+                        </div>
+                        <div className="staff-meta-clean">
+                           <span className="req-name">{req.staff}</span>
+                           <span className="req-role-id">{req.role} • {req.id}</span>
+                        </div>
                       </div>
-                      <div className="audit-content">
-                        <div className="audit-action"><strong>{log.action}</strong><span className="audit-by">by {log.user}</span></div>
-                        <p className="audit-target">{log.target}</p>
+                      <div className="req-quick-actions">
+                         <button className="btn-icon-sm" title="Message Staff"><MessageCircle size={14} /></button>
+                         <button className="btn-icon-sm" title="View Profile"><User size={14} /></button>
                       </div>
-                      <span className="audit-time">{log.time}</span>
                     </div>
-                  ))}
-                </div>
+
+                    <div className="req-card-body-clean">
+                       <div className="req-stats-grid">
+                          <div className="stat-pill-v2">
+                             <span className="pill-label">Available Balance</span>
+                             <span className="pill-value">{req.balance}</span>
+                          </div>
+                          <div className="stat-pill-v2">
+                             <span className="pill-label">Last Absence</span>
+                             <span className="pill-value">{req.recentLeave}</span>
+                          </div>
+                       </div>
+                       
+                       <div className="req-info-divider"></div>
+
+                       <div className="req-context-row">
+                          <div className="context-item">
+                             <span className="context-label">Type</span>
+                             <span className="context-value-chip">{req.type}</span>
+                          </div>
+                          <div className="context-item">
+                             <span className="context-label">Duration</span>
+                             <span className="context-value"><strong>{req.duration}</strong></span>
+                          </div>
+                          <div className="context-item">
+                             <span className="context-label">Period</span>
+                             <span className="context-value"><strong>{req.dates}</strong></span>
+                          </div>
+                       </div>
+
+                       <div className="req-reason-box-clean">
+                          <Quote size={12} className="quote-icon" />
+                          <p>{req.reason}</p>
+                       </div>
+                    </div>
+
+                    <div className="req-card-footer-luxury">
+                       <button className="btn-reject-luxury" onClick={() => {
+                         setPendingRequests(prev => prev.filter(p => p.id !== req.id));
+                         showToast(`Request ${req.id} rejected`, 'error');
+                       }}>Decline</button>
+                       <button className="btn-approve-luxury" onClick={() => {
+                         setPendingRequests(prev => prev.filter(p => p.id !== req.id));
+                         showToast(`Request ${req.id} approved successfully!`, 'success');
+                       }}>Approve Request</button>
+                    </div>
+                  </div>
+                ))}
+                {pendingRequests.length === 0 && (
+                  <div className="no-requests-state">
+                     <CheckCircle2 size={40} color="#10b981" />
+                     <h4>All caught up!</h4>
+                     <p>No pending leave requests to review.</p>
+                  </div>
+                )}
               </div>
-            )}
+            </div>
           </div>
         ) : null}
       </div>
@@ -1045,6 +1121,192 @@ const Staff: React.FC = () => {
               >
                 {policyChecked ? 'Continue to Submission' : 'Verification in Progress...'}
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* History Modal */}
+      {isHistoryModalOpen && (
+        <div className="add-staff-overlay">
+          <div className="history-modal-container">
+            <div className="modal-header-v luxury">
+               <div className="header-meta">
+                  <Activity size={20} color="#2563eb" />
+                  <div>
+                    <h2>Full Leave History</h2>
+                    <p>Track all your submitted applications and their current status</p>
+                  </div>
+               </div>
+               <button className="btn-close-popover" onClick={() => setIsHistoryModalOpen(false)}><X size={18} /></button>
+            </div>
+            <div className="history-modal-body">
+               {(() => {
+                  const staticHistory = [
+                    { id: 'LR-2025-0038', type: 'Casual Leave', dates: 'Mar 12 - Mar 14', status: 'Approved', location: 'System Processed', color: 'green' },
+                    { id: 'LR-2025-0040', type: 'Sick Leave', dates: 'Feb 05 - Feb 06', status: 'Approved', location: 'Auto-Approved', color: 'green' },
+                    { id: 'LR-2025-0041', type: 'Casual Leave', dates: 'Jan 15 - Jan 15', status: 'Rejected', location: 'Manager Refused', color: 'red' },
+                    { id: 'LR-2025-0042', type: 'Casual Leave', dates: 'Apr 12 - Apr 15', status: 'Pending', location: 'Branch Manager Review', color: 'orange' },
+                    { id: 'LR-2025-0043', type: 'Casual Leave', dates: 'Mar 20 - Mar 22', status: 'Approved', location: 'System Processed', color: 'green' },
+                    { id: 'LR-2025-0044', type: 'Sick Leave', dates: 'Feb 15 - Feb 16', status: 'Approved', location: 'Auto-Approved', color: 'green' }
+                  ];
+                  const allLeaves = [...submittedLeaves, ...staticHistory];
+                  const counts = {
+                    Total: allLeaves.length,
+                    Approved: allLeaves.filter(l => l.status === 'Approved').length,
+                    Pending: allLeaves.filter(l => l.status === 'Pending').length,
+                    Rejected: allLeaves.filter(l => l.status === 'Rejected').length
+                  };
+                  const filtered = allLeaves.filter(l => 
+                    historyFilter === 'All Status' || l.status.toLowerCase() === historyFilter.toLowerCase()
+                  );
+
+                  return (
+                    <>
+                      <div className="history-stats-bar">
+                        <div className="hist-stat-card">
+                           <span className="h-stat-label">Total Requests</span>
+                           <span className="h-stat-value">{counts.Total}</span>
+                        </div>
+                        <div className="hist-stat-card green">
+                           <span className="h-stat-label">Approved</span>
+                           <span className="h-stat-value">{counts.Approved}</span>
+                        </div>
+                        <div className="hist-stat-card orange">
+                           <span className="h-stat-label">Pending</span>
+                           <span className="h-stat-value">{counts.Pending}</span>
+                        </div>
+                        <div className="hist-stat-card red">
+                           <span className="h-stat-label">Rejected</span>
+                           <span className="h-stat-value">{counts.Rejected}</span>
+                        </div>
+                      </div>
+
+                      <div className="history-filters-row">
+                        {['All Status', 'Approved', 'Pending', 'Rejected'].map(status => (
+                          <div 
+                            key={status} 
+                            className={`hist-filter-pill ${historyFilter === status ? 'active' : ''}`}
+                            onClick={() => { setHistoryFilter(status); setExpandedHistoryId(null); }}
+                          >
+                            {status}
+                          </div>
+                        ))}
+                      </div>
+
+                      <div className="history-scroll-area">
+                        <table className="history-data-table">
+                          <thead>
+                             <tr>
+                                <th>Reference ID</th>
+                                <th>Leave Type</th>
+                                <th>Period & Duration</th>
+                                <th>Current Status</th>
+                                <th>Actions</th>
+                             </tr>
+                          </thead>
+                          <tbody>
+                            {filtered.length > 0 ? (
+                              filtered.map((leave, idx) => (
+                                <React.Fragment key={`${leave.id}-${idx}`}>
+                                  <tr className={expandedHistoryId === `${leave.id}-${idx}` ? 'expanded' : ''}>
+                                     <td><span className="hist-id" onClick={() => setExpandedHistoryId(expandedHistoryId === `${leave.id}-${idx}` ? null : `${leave.id}-${idx}`)}>{leave.id}</span></td>
+                                     <td><strong>{leave.type}</strong></td>
+                                     <td>
+                                        <div className="hist-dates">{leave.dates}</div>
+                                        <div className="hist-sub">3 days</div>
+                                     </td>
+                                     <td><span className={`status-pill ${leave.color}`}>{leave.status}</span></td>
+                                     <td><button className="btn-view-details" onClick={() => setExpandedHistoryId(expandedHistoryId === `${leave.id}-${idx}` ? null : `${leave.id}-${idx}`)}>{expandedHistoryId === `${leave.id}-${idx}` ? 'Hide' : 'Details'}</button></td>
+                                  </tr>
+                                  {expandedHistoryId === `${leave.id}-${idx}` && (
+                                    <tr className="detail-row">
+                                      <td colSpan={5}>
+                                        <div className="detail-content-luxury">
+                                          <div className="detail-main-layout">
+                                            <div className="detail-info-pane">
+                                              <h4>Application Context: {leave.id}</h4>
+                                              <div className="detail-meta-grid-v2">
+                                                <div className="dm-item-v2"><span>Leave Type</span><strong>{leave.type}</strong></div>
+                                                <div className="dm-item-v2"><span>Period</span><strong>{leave.dates}</strong></div>
+                                                <div className="dm-item-v2"><span>Submission</span><strong>Apr 08, 2025</strong></div>
+                                                <div className="dm-item-v2"><span>Current Status</span><strong style={{color: leave.status === 'Approved' ? '#166534' : leave.status === 'Rejected' ? '#991b1b' : '#9a3412'}}>{leave.status}</strong></div>
+                                              </div>
+                                              <div className="detail-reason-v2">
+                                                <span>Staff Comment:</span>
+                                                <p>Detailed request for {leave.type.toLowerCase()} from {leave.dates}. All current responsibilities and handovers have been documented for review.</p>
+                                              </div>
+                                            </div>
+                                            <div className="detail-timeline-pane">
+                                              <h4>Approval Flow</h4>
+                                              <div className="mini-timeline-v2">
+                                                 <div className={`mt-step ${leave.status === 'Approved' ? 'pass' : leave.status === 'Rejected' ? 'fail' : 'active'}`}>
+                                                    <div className="mt-dot"></div>
+                                                    <div className="mt-data">
+                                                       <span>{leave.status === 'Approved' ? 'Final Approval' : leave.status === 'Rejected' ? 'Application Rejected' : 'Under Review'}</span>
+                                                       <p>{leave.location}</p>
+                                                    </div>
+                                                 </div>
+                                                 <div className="mt-step pass">
+                                                    <div className="mt-dot"></div>
+                                                    <div className="mt-data">
+                                                       <span>Policy verification</span>
+                                                       <p>System automated check passed</p>
+                                                    </div>
+                                                 </div>
+                                                 <div className="mt-step pass">
+                                                    <div className="mt-dot"></div>
+                                                    <div className="mt-data">
+                                                       <span>Request Submitted</span>
+                                                       <p>By {staffData[0].name}</p>
+                                                    </div>
+                                                 </div>
+                                              </div>
+                                            </div>
+                                          </div>
+                                        </div>
+                                      </td>
+                                    </tr>
+                                  )}
+                                </React.Fragment>
+                              ))
+                            ) : (
+                              <tr className="empty-history-row">
+                                <td colSpan={5}>
+                                  <div className="empty-history-state">
+                                    <AlertCircle size={32} />
+                                    <p>No records found matching "{historyFilter}"</p>
+                                  </div>
+                                </td>
+                              </tr>
+                            )}
+                          </tbody>
+                        </table>
+                      </div>
+                    </>
+                  );
+               })()}
+            </div>
+            <div className="modal-footer-v">
+               <button className="btn-secondary-v" onClick={() => { setIsHistoryModalOpen(false); setExpandedHistoryId(null); }}>Close History</button>
+               <button 
+                  className={`btn-primary-v ${isExporting ? 'exporting' : ''}`} 
+                  onClick={() => { 
+                    setIsExporting(true);
+                    setTimeout(() => {
+                       setIsExporting(false);
+                       showToast('History PDF generated! Check your downloads.', 'success'); 
+                    }, 2000);
+                  }}
+                  disabled={isExporting}
+                >
+                  {isExporting ? (
+                    <div className="loader-flex">
+                      <div className="spinner-sm"></div>
+                      <span>Exporting...</span>
+                    </div>
+                  ) : 'Export to PDF'}
+               </button>
             </div>
           </div>
         </div>
