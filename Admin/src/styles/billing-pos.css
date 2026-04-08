@@ -1110,13 +1110,16 @@
   cursor: pointer;
 }
 
-.pos-toast {
+.billing-pos-toast {
   position: fixed;
   bottom: 24px;
   right: 24px;
   background: #101827;
   color: #ffffff;
   border-radius: 999px;
+  width: max-content;
+  max-width: calc(100vw - 40px);
+  white-space: nowrap;
   padding: 10px 16px;
   font-size: 13px;
   font-weight: 700;

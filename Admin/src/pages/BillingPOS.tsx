@@ -22,6 +22,17 @@ interface CartItem {
   qty: number
 }
 
+interface TableOrderState {
+  cart: CartItem[]
+  discountPercent: number
+  discountDraft: string
+  showSplitPanel: boolean
+  splitPrimaryMethod: PaymentMethod
+  splitSecondaryMethod: PaymentMethod
+  splitPrimaryAmountDraft: string
+  paymentMethod: PaymentMethod
+}
+
 interface HeldBill {
   id: string
   orderId: string
@@ -49,6 +60,16 @@ interface HeldBill {
 const START_ORDER_NUMBER = 1042
 const DEFAULT_TABLE = 'Table T04'
 const INITIAL_TABLE_OPTIONS = ['Table T01', 'Table T02', 'Table T03', 'Table T04', 'Table T05', 'Table T06']
+const EMPTY_TABLE_ORDER: TableOrderState = {
+  cart: [],
+  discountPercent: 0,
+  discountDraft: '0',
+  showSplitPanel: false,
+  splitPrimaryMethod: 'UPI',
+  splitSecondaryMethod: 'Cash',
+  splitPrimaryAmountDraft: '0',
+  paymentMethod: 'Cash',
+}
 
 const MENU_ITEMS: MenuItem[] = [
   { id: 1, name: 'Classic Cheeseburger', category: 'Burgers', descriptor: 'Fast moving', price: 249, mrp: 379, taxPercent: 5, image: 'https://images.unsplash.com/photo-1568901346375-23c9450c58cd?auto=format&fit=crop&w=800&q=80' },
@@ -187,6 +208,22 @@ const BillingPOS: React.FC = () => {
   const [splitPrimaryAmountDraft, setSplitPrimaryAmountDraft] = useState('0')
   const [showSplitPanel, setShowSplitPanel] = useState(false)
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('Cash')
+  const [tableOrders, setTableOrders] = useState<Record<string, TableOrderState>>({
+    [DEFAULT_TABLE]: {
+      cart: [
+        { item: MENU_ITEMS[0], qty: 2 },
+        { item: MENU_ITEMS[2], qty: 1 },
+        { item: MENU_ITEMS[4], qty: 2 },
+      ],
+      discountPercent: 10,
+      discountDraft: '10',
+      showSplitPanel: false,
+      splitPrimaryMethod: 'UPI',
+      splitSecondaryMethod: 'Cash',
+      splitPrimaryAmountDraft: '0',
+      paymentMethod: 'Cash',
+    },
+  })
   const [heldBills, setHeldBills] = useState<HeldBill[]>([])
   const [toast, setToast] = useState('')
   const [showUserMenu, setShowUserMenu] = useState(false)
@@ -285,6 +322,45 @@ const BillingPOS: React.FC = () => {
     window.setTimeout(() => setToast(''), 2000)
   }
 
+  const buildCurrentTableOrder = (): TableOrderState => ({
+    cart: cart.map((item) => ({ ...item })),
+    discountPercent,
+    discountDraft,
+    showSplitPanel,
+    splitPrimaryMethod,
+    splitSecondaryMethod,
+    splitPrimaryAmountDraft,
+    paymentMethod,
+  })
+
+  const applyTableOrder = (order: TableOrderState) => {
+    setCart(order.cart.map((item) => ({ ...item })))
+    setDiscountPercent(order.discountPercent)
+    setDiscountDraft(order.discountDraft)
+    setShowSplitPanel(order.showSplitPanel)
+    setSplitPrimaryMethod(order.splitPrimaryMethod)
+    setSplitSecondaryMethod(order.splitSecondaryMethod)
+    setSplitPrimaryAmountDraft(order.splitPrimaryAmountDraft)
+    setPaymentMethod(order.paymentMethod)
+    setShowDiscountEditor(false)
+  }
+
+  const handleSelectTable = (nextTable: string) => {
+    if (nextTable === selectedTable) return
+
+    const currentOrder = buildCurrentTableOrder()
+    const nextOrder = tableOrders[nextTable] ?? { ...EMPTY_TABLE_ORDER, cart: [] }
+
+    setTableOrders((prev) => ({
+      ...prev,
+      [selectedTable]: currentOrder,
+      [nextTable]: prev[nextTable] ?? nextOrder,
+    }))
+
+    applyTableOrder(nextOrder)
+    setSelectedTable(nextTable)
+  }
+
   useEffect(() => {
     const onOutsideClick = (event: MouseEvent) => {
       if (!userMenuRef.current) return
@@ -310,6 +386,13 @@ const BillingPOS: React.FC = () => {
       }, 0)
 
       const nextTable = `Table T${String(maxTableNumber + 1).padStart(2, '0')}`
+      const currentOrder = buildCurrentTableOrder()
+      setTableOrders((prevOrders) => ({
+        ...prevOrders,
+        [selectedTable]: currentOrder,
+        [nextTable]: { ...EMPTY_TABLE_ORDER, cart: [] },
+      }))
+      applyTableOrder({ ...EMPTY_TABLE_ORDER, cart: [] })
       setSelectedTable(nextTable)
       showToast(`${nextTable} added`)
       return [...prev, nextTable]
@@ -327,6 +410,15 @@ const BillingPOS: React.FC = () => {
       const nextOptions = prev.filter((table) => table !== selectedTable)
       const nextSelectedIndex = Math.max(selectedIndex - 1, 0)
       const fallbackTable = nextOptions[nextSelectedIndex] ?? nextOptions[0]
+
+      setTableOrders((prevOrders) => {
+        const nextOrders = { ...prevOrders }
+        delete nextOrders[selectedTable]
+        return nextOrders
+      })
+
+      const fallbackOrder = tableOrders[fallbackTable] ?? { ...EMPTY_TABLE_ORDER, cart: [] }
+      applyTableOrder(fallbackOrder)
       setSelectedTable(fallbackTable)
       showToast(`${selectedTable} removed`)
       return nextOptions
@@ -406,12 +498,16 @@ const BillingPOS: React.FC = () => {
     setDeliveryLandmark('')
     setDeliveryStreet('')
     setDeliveryLocality('')
-    setSelectedTable(DEFAULT_TABLE)
+    setTableOrders((prev) => ({
+      ...prev,
+      [selectedTable]: { ...EMPTY_TABLE_ORDER, cart: [] },
+    }))
     setOrderNumber((prev) => prev + 1)
     showToast(`Bill ${currentOrderId} moved to hold`)
   }
 
   const restoreHeldBill = (held: HeldBill) => {
+    const currentOrder = buildCurrentTableOrder()
     setCart(held.cart)
     setDiscountPercent(held.discountPercent)
     setDiscountDraft(String(held.discountPercent))
@@ -430,6 +526,20 @@ const BillingPOS: React.FC = () => {
     setDeliveryLandmark(held.deliveryLandmark || '')
     setDeliveryStreet(held.deliveryStreet || '')
     setDeliveryLocality(held.deliveryLocality || '')
+    setTableOrders((prev) => ({
+      ...prev,
+      [selectedTable]: currentOrder,
+      [held.selectedTable]: {
+        cart: held.cart.map((item) => ({ ...item })),
+        discountPercent: held.discountPercent,
+        discountDraft: String(held.discountPercent),
+        showSplitPanel: held.splitEnabled,
+        splitPrimaryMethod: held.splitPrimaryMethod,
+        splitSecondaryMethod: held.splitSecondaryMethod,
+        splitPrimaryAmountDraft: String(held.splitPrimaryAmount),
+        paymentMethod: paymentMethod,
+      },
+    }))
     setHeldBills((prev) => prev.filter((item) => item.id !== held.id))
     showToast(`Restored ${held.orderId}`)
   }
@@ -506,7 +616,10 @@ const BillingPOS: React.FC = () => {
     setDeliveryLandmark('')
     setDeliveryStreet('')
     setDeliveryLocality('')
-    setSelectedTable(DEFAULT_TABLE)
+    setTableOrders((prev) => ({
+      ...prev,
+      [selectedTable]: { ...EMPTY_TABLE_ORDER, cart: [] },
+    }))
     setOrderNumber((prev) => prev + 1)
   }
 
@@ -650,7 +763,7 @@ const BillingPOS: React.FC = () => {
                     <button
                       key={table}
                       className={selectedTable === table ? 'active' : ''}
-                      onClick={() => setSelectedTable(table)}
+                      onClick={() => handleSelectTable(table)}
                     >
                       {table.replace('Table ', '')}
                     </button>
@@ -953,7 +1066,7 @@ const BillingPOS: React.FC = () => {
         </aside>
       </div>
 
-      {toast && <div className="pos-toast">{toast}</div>}
+      {toast && <div className="billing-pos-toast">{toast}</div>}
     </div>
   )
 }
