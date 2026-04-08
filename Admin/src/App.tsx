@@ -7,29 +7,35 @@ import Categories from './pages/Categories'
 import FoodProducts from './pages/FoodProducts'
 import Inventory from './pages/Inventory'
 import BillingPOS from './pages/BillingPOS'
+import Integrations from './pages/Integrations'
 
 import Orders from './pages/Orders'
 import Staff from './pages/Staff'
 import Reports from './pages/Reports'
+import Settings, { SettingsProvider } from './pages/Settings'
 
 const App: React.FC = () => {
   return (
-    <BrowserRouter>
-      <Routes>
-        <Route path="/" element={<Login />} />
-        <Route path="/dashboard" element={<DashboardLayout />}>
-          <Route index element={<Dashboard />} />
-          <Route path="billing-pos" element={<BillingPOS />} />
-          <Route path="orders" element={<Orders />} />
-          <Route path="categories" element={<Categories />} />
-          <Route path="food-products" element={<FoodProducts />} />
-          <Route path="inventory" element={<Inventory />} />
-          <Route path="staff" element={<Staff />} />
-          <Route path="reports" element={<Reports />} />
-        </Route>
-        <Route path="*" element={<Navigate to="/" replace />} />
-      </Routes>
-    </BrowserRouter>
+    <SettingsProvider>
+      <BrowserRouter>
+        <Routes>
+          <Route path="/" element={<Login />} />
+          <Route path="/dashboard" element={<DashboardLayout />}>
+            <Route index element={<Dashboard />} />
+            <Route path="billing-pos" element={<BillingPOS />} />
+            <Route path="orders" element={<Orders />} />
+            <Route path="categories" element={<Categories />} />
+            <Route path="food-products" element={<FoodProducts />} />
+            <Route path="inventory" element={<Inventory />} />
+            <Route path="staff" element={<Staff />} />
+            <Route path="reports" element={<Reports />} />
+            <Route path="integrations" element={<Integrations />} />
+            <Route path="settings" element={<Settings />} />
+          </Route>
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </BrowserRouter>
+    </SettingsProvider>
   )
 }
 

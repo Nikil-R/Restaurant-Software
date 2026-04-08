@@ -14,6 +14,7 @@ interface InventoryItem {
   id: number;
   name: string;
   category: string;
+  sku?: string;
   stock: number;
   unit: string;
   status: 'In Stock' | 'Adequate' | 'Low Stock' | 'Critical' | 'Out of Stock';
@@ -25,6 +26,9 @@ interface InventoryItem {
   type: 'kitchen' | 'food';
   shelfLife?: string;
   dietary?: 'Veg' | 'Egg' | 'Non-Veg';
+  mrp?: number;
+  taxRate?: string;
+  ingredients?: Ingredient[];
 }
 
 interface Ingredient { name: string; qty: string; }
@@ -54,6 +58,7 @@ interface AddFormData {
   imageUrl: string;
   shelfLifeValue: string;
   shelfLifeUnit: string;
+  mrp: string;
 }
 
 interface Toast { id: number; type: 'success' | 'error'; message: string; }
@@ -71,6 +76,7 @@ const defaultForm: AddFormData = {
   imageUrl: '',
   shelfLifeValue: '',
   shelfLifeUnit: 'Days',
+  mrp: '',
 };
 
 const KITCHEN_CATEGORIES = ['Vegetables', 'Bakery', 'Meat & Poultry', 'Dairy', 'Packaging', 'Spices', 'Beverages'];
@@ -79,24 +85,54 @@ const UNITS = ['Kilograms (kg)', 'Grams (g)', 'Litres (L)', 'Millilitres (ml)', 
 const TAX_RATES = ['0% (Exempt)', '5% (Default Food Tax)', '12%', '18%', 'Custom'];
 
 const SEED_ITEMS: InventoryItem[] = [
-  // Kitchen Items (Ingredients)
-  { id: 1, name: 'Fresh Avocado', category: 'Vegetables', stock: 4.0, unit: 'kg', status: 'Critical', vendor: 'GreenFarms Inc.', minStock: 10, price: 290, type: 'kitchen', shelfLife: '3 Days' },
-  { id: 2, name: 'Sourdough Burger Buns', category: 'Bakery', stock: 12, unit: 'Units', status: 'Low Stock', vendor: 'City Bakery Ltd.', minStock: 30, price: 65, type: 'kitchen', shelfLife: '5 Days' },
-  { id: 3, name: 'Premium Ground Beef', category: 'Meat & Poultry', stock: 45.5, unit: 'kg', status: 'In Stock', vendor: 'Prime Meats Wholesale', minStock: 20, price: 980, type: 'kitchen', shelfLife: '7 Days' },
-  { id: 4, name: 'Cheddar Cheese (Slices)', category: 'Dairy', stock: 12.0, unit: 'kg', status: 'Adequate', vendor: 'DairyCo Distributors', minStock: 10, price: 720, type: 'kitchen', shelfLife: '15 Days' },
-  { id: 5, name: 'Whole Milk (1L)', category: 'Dairy', stock: 0, unit: 'L', status: 'Out of Stock', vendor: 'DairyCo Distributors', minStock: 5, price: 68, type: 'kitchen', shelfLife: '3 Days' },
-  { id: 6, name: 'Espresso Coffee Beans', category: 'Beverages', stock: 8.0, unit: 'kg', status: 'In Stock', vendor: 'Heritage Roast Co.', minStock: 3, price: 1850, type: 'kitchen', shelfLife: '6 Months' },
-  
-  // Food Items (Menu)
-  { id: 7, name: 'Classic Cheeseburger', category: 'Mains', stock: 15, unit: 'Units', status: 'Adequate', vendor: 'Main Kitchen', minStock: 10, price: 249, type: 'food', shelfLife: '1 Day', dietary: 'Non-Veg' },
-  { id: 8, name: 'Pepperoni Pizza (8")', category: 'Mains', stock: 8, unit: 'Units', status: 'Low Stock', vendor: 'Bakery Dept', minStock: 15, price: 399, type: 'food', shelfLife: '2 Days', dietary: 'Non-Veg' },
-  { id: 9, name: 'Crispy French Fries', category: 'Snacks', stock: 25, unit: 'Units', status: 'In Stock', vendor: 'Fryer Station', minStock: 10, price: 129, type: 'food', shelfLife: '7 Days', dietary: 'Veg' },
-  { id: 10, name: 'Spicy Chicken Wrap', category: 'Mains', stock: 12, unit: 'Units', status: 'Adequate', vendor: 'Main Kitchen', minStock: 5, price: 199, type: 'food', shelfLife: '14 Days', dietary: 'Non-Veg' },
-  { id: 11, name: 'Iced Caramel Latte', category: 'Beverages', stock: 30, unit: 'Units', status: 'In Stock', vendor: 'Barista Counter', minStock: 10, price: 159, type: 'food', shelfLife: '7 Days', dietary: 'Veg' },
-  { id: 12, name: 'Chocolate Lava Cake', category: 'Desserts', stock: 20, unit: 'Units', status: 'In Stock', vendor: 'Bakery Dept', minStock: 5, price: 179, type: 'food', shelfLife: '3 Days', dietary: 'Egg' },
-  { id: 13, name: 'Fresh Greek Salad', category: 'Starters', stock: 15, unit: 'Units', status: 'Adequate', vendor: 'Cold Section', minStock: 5, price: 189, type: 'food', shelfLife: '7 Days', dietary: 'Veg' },
-  { id: 14, name: 'Classic Mojito', category: 'Beverages', stock: 40, unit: 'Units', status: 'In Stock', vendor: 'Main Bar', minStock: 10, price: 219, type: 'food', shelfLife: '14 Days', dietary: 'Veg' },
-  { id: 15, name: 'Butter Croissant', category: 'Desserts', stock: 10, unit: 'Units', status: 'Low Stock', vendor: 'Bakery Dept', minStock: 20, price: 99, type: 'food', shelfLife: '7 Days', dietary: 'Veg' },
+  // ── KITCHEN ITEMS (Stock / Ingredients) ──
+  { id: 1, name: 'Sourdough Burger Buns', category: 'Bakery', stock: 45, unit: 'Units', status: 'In Stock', vendor: 'City Bakery', minStock: 20, price: 45, type: 'kitchen', shelfLife: '3 Days' },
+  { id: 2, name: 'Premium Ground Beef', category: 'Meat & Poultry', stock: 8.5, unit: 'kg', status: 'Low Stock', vendor: 'Prime Meats', minStock: 15, price: 920, type: 'kitchen', shelfLife: '5 Days' },
+  { id: 3, name: 'Cheddar Cheese (Slices)', category: 'Dairy', stock: 120, unit: 'Units', status: 'In Stock', vendor: 'DairyCo', minStock: 50, price: 12, type: 'kitchen', shelfLife: '30 Days' },
+  { id: 4, name: 'Pizza Dough Base (8")', category: 'Bakery', stock: 32, unit: 'Units', status: 'In Stock', vendor: 'City Bakery', minStock: 20, price: 85, type: 'kitchen', shelfLife: '2 Days' },
+  { id: 5, name: 'Mozzarella (Shredded)', category: 'Dairy', stock: 5.2, unit: 'kg', status: 'In Stock', vendor: 'DairyCo', minStock: 3, price: 780, type: 'kitchen', shelfLife: '15 Days' },
+  { id: 6, name: 'Pepperoni Slices', category: 'Meat & Poultry', stock: 2.5, unit: 'kg', status: 'In Stock', vendor: 'Prime Meats', minStock: 1, price: 1450, type: 'kitchen', shelfLife: '60 Days' },
+  { id: 7, name: 'Frozen Potato Fries', category: 'Packaging', stock: 15.0, unit: 'kg', status: 'In Stock', vendor: 'Gourmet Foods', minStock: 10, price: 210, type: 'kitchen', shelfLife: '6 Months' },
+  { id: 8, name: 'Refined Frying Oil', category: 'Packaging', stock: 20.0, unit: 'L', status: 'In Stock', vendor: 'Gourmet Foods', minStock: 10, price: 145, type: 'kitchen', shelfLife: '1 Year' },
+  { id: 9, name: 'Chicken Breast (Boneless)', category: 'Meat & Poultry', stock: 6.4, unit: 'kg', status: 'Adequate', vendor: 'Prime Meats', minStock: 5, price: 420, type: 'kitchen', shelfLife: '4 Days' },
+  { id: 10, name: 'Tortilla Wraps (10")', category: 'Bakery', stock: 40, unit: 'Units', status: 'Low Stock', vendor: 'Mexican Imports', minStock: 50, price: 18, type: 'kitchen', shelfLife: '7 Days' },
+  { id: 11, name: 'Espresso Beans', category: 'Beverages', stock: 5.0, unit: 'kg', status: 'In Stock', vendor: 'Coffee Roasters Inc.', minStock: 2, price: 1850, type: 'kitchen', shelfLife: '6 Months' },
+  { id: 12, name: 'Whole Milk (UHT)', category: 'Dairy', stock: 24, unit: 'L', status: 'In Stock', vendor: 'DairyCo', minStock: 12, price: 68, type: 'kitchen', shelfLife: '90 Days' },
+  { id: 13, name: 'Caramel Syrup', category: 'Beverages', stock: 4.0, unit: 'L', status: 'In Stock', vendor: 'Coffee Roasters Inc.', minStock: 1, price: 550, type: 'kitchen', shelfLife: '1 Year' },
+  { id: 14, name: 'Chocolate Ganache', category: 'Bakery', stock: 3.5, unit: 'kg', status: 'In Stock', vendor: 'In-House Bakery', minStock: 2, price: 450, type: 'kitchen', shelfLife: '7 Days' },
+  { id: 15, name: 'Feta Cheese', category: 'Dairy', stock: 2.5, unit: 'kg', status: 'In Stock', vendor: 'DairyCo', minStock: 1, price: 1200, type: 'kitchen', shelfLife: '15 Days' },
+  { id: 16, name: 'Kalamata Olives (Pitted)', category: 'Spices', stock: 1.8, unit: 'kg', status: 'Adequate', vendor: 'Gourmet Foods', minStock: 1, price: 850, type: 'kitchen', shelfLife: '6 Months' },
+  { id: 17, name: 'Fresh Mint Leaves', category: 'Vegetables', stock: 0.5, unit: 'kg', status: 'Critical', vendor: 'Green Farms', minStock: 1, price: 150, type: 'kitchen', shelfLife: '2 Days' },
+  { id: 18, name: 'Croissant Dough (Pre-mix)', category: 'Bakery', stock: 12.0, unit: 'kg', status: 'In Stock', vendor: 'In-House Bakery', minStock: 5, price: 210, type: 'kitchen', shelfLife: '3 Days' },
+  { id: 19, name: 'Fresh Limes', category: 'Vegetables', stock: 3.5, unit: 'kg', status: 'In Stock', vendor: 'Green Farms', minStock: 2, price: 180, type: 'kitchen', shelfLife: '7 Days' },
+
+  { id: 101, name: 'Classic Cheeseburger', category: 'Mains', sku: 'BRG-001', stock: 15, unit: 'Units', status: 'Adequate', vendor: 'Main Kitchen', minStock: 10, price: 249, mrp: 261.45, taxRate: '5% (Default Food Tax)', type: 'food', shelfLife: '1 Day', dietary: 'Non-Veg', 
+    ingredients: [{ name: 'Sourdough Burger Buns', qty: '1 unit' }, { name: 'Premium Ground Beef', qty: '150g' }, { name: 'Cheddar Cheese (Slices)', qty: '1 slice' }] 
+  },
+  { id: 102, name: 'Pepperoni Pizza (8")', category: 'Mains', sku: 'PZ-002', stock: 8, unit: 'Units', status: 'Low Stock', vendor: 'Pizza Station', minStock: 15, price: 399, mrp: 418.95, taxRate: '5% (Default Food Tax)', type: 'food', shelfLife: '2 Days', dietary: 'Non-Veg',
+    ingredients: [{ name: 'Pizza Dough Base (8")', qty: '1 unit' }, { name: 'Mozzarella (Shredded)', qty: '100g' }, { name: 'Pepperoni Slices', qty: '50g' }]
+  },
+  { id: 103, name: 'Crispy French Fries', category: 'Snacks', sku: 'SD-003', stock: 25, unit: 'Units', status: 'In Stock', vendor: 'Fryer Station', minStock: 10, price: 129, mrp: 135.45, taxRate: '5% (Default Food Tax)', type: 'food', shelfLife: '7 Days', dietary: 'Veg',
+    ingredients: [{ name: 'Frozen Potato Fries', qty: '200g' }, { name: 'Refined Frying Oil', qty: '100ml' }]
+  },
+  { id: 104, name: 'Spicy Chicken Wrap', category: 'Mains', sku: 'WP-004', stock: 12, unit: 'Units', status: 'Adequate', vendor: 'Main Kitchen', minStock: 5, price: 199, mrp: 208.95, taxRate: '5% (Default Food Tax)', type: 'food', shelfLife: '1 Day', dietary: 'Non-Veg',
+    ingredients: [{ name: 'Tortilla Wraps (10")', qty: '1 unit' }, { name: 'Chicken Breast (Boneless)', qty: '120g' }]
+  },
+  { id: 105, name: 'Iced Caramel Latte', category: 'Beverages', sku: 'BV-005', stock: 30, unit: 'Units', status: 'In Stock', vendor: 'Barista Counter', minStock: 10, price: 159, mrp: 166.95, taxRate: '5% (Default Food Tax)', type: 'food', shelfLife: '7 Days', dietary: 'Veg',
+    ingredients: [{ name: 'Espresso Beans', qty: '18g' }, { name: 'Whole Milk (UHT)', qty: '200ml' }, { name: 'Caramel Syrup', qty: '30ml' }]
+  },
+  { id: 106, name: 'Chocolate Lava Cake', category: 'Desserts', sku: 'DS-006', stock: 20, unit: 'Units', status: 'In Stock', vendor: 'Bakery Dept', minStock: 5, price: 179, mrp: 187.95, taxRate: '5% (Default Food Tax)', type: 'food', shelfLife: '3 Days', dietary: 'Egg',
+    ingredients: [{ name: 'Chocolate Ganache', qty: '80g' }]
+  },
+  { id: 107, name: 'Fresh Greek Salad', category: 'Starters', sku: 'SL-007', stock: 15, unit: 'Units', status: 'Adequate', vendor: 'Cold Section', minStock: 5, price: 189, mrp: 198.45, taxRate: '5% (Default Food Tax)', type: 'food', shelfLife: '7 Days', dietary: 'Veg',
+    ingredients: [{ name: 'Feta Cheese', qty: '50g' }, { name: 'Kalamata Olives (Pitted)', qty: '30g' }]
+  },
+  { id: 108, name: 'Classic Mojito', category: 'Beverages', sku: 'BV-008', stock: 40, unit: 'Units', status: 'In Stock', vendor: 'Main Bar', minStock: 10, price: 219, mrp: 229.95, taxRate: '5% (Default Food Tax)', type: 'food', shelfLife: '14 Days', dietary: 'Veg',
+    ingredients: [{ name: 'Fresh Mint Leaves', qty: '10g' }, { name: 'Fresh Limes', qty: '2 units' }]
+  },
+  { id: 109, name: 'Butter Croissant', category: 'Desserts', sku: 'DS-009', stock: 10, unit: 'Units', status: 'Low Stock', vendor: 'Bakery Dept', minStock: 20, price: 99, mrp: 103.95, taxRate: '5% (Default Food Tax)', type: 'food', shelfLife: '7 Days', dietary: 'Veg',
+    ingredients: [{ name: 'Croissant Dough (Pre-mix)', qty: '1 unit' }]
+  },
 ];
 
 /* ───────────── Helpers ───────────── */
@@ -128,6 +164,13 @@ const Inventory: React.FC = () => {
   const [newStockCount, setNewStockCount]     = useState('');
 
   const [items, setItems] = useState<InventoryItem[]>(SEED_ITEMS);
+  const [kitchenCats, setKitchenCats] = useState(KITCHEN_CATEGORIES);
+  const [foodCats, setFoodCats]       = useState(FOOD_CATEGORIES);
+  const [isCatDropdownOpen, setIsCatDropdownOpen] = useState(false);
+  const [editingCat, setEditingCat] = useState<{idx: number, name: string} | null>(null);
+  const [isAddingCat, setIsAddingCat] = useState(false);
+  const [newCatName, setNewCatName] = useState('');
+
   const [form, setForm]   = useState<AddFormData>(defaultForm);
   const [errors, setErrors] = useState<Partial<Record<keyof AddFormData, string>>>({});
   const [imagePreview, setImagePreview] = useState<string>('');
@@ -137,6 +180,7 @@ const Inventory: React.FC = () => {
   /* ── Refs ── */
   const actionMenuRef = useRef<HTMLDivElement>(null);
   const catRef        = useRef<HTMLDivElement>(null);
+  const formCatRef    = useRef<HTMLDivElement>(null);
   const statRef       = useRef<HTMLDivElement>(null);
   const userMenuRef   = useRef<HTMLDivElement>(null);
   const fileInputRef  = useRef<HTMLInputElement>(null);
@@ -146,6 +190,7 @@ const Inventory: React.FC = () => {
     const h = (e: MouseEvent) => {
       if (actionMenuRef.current && !actionMenuRef.current.contains(e.target as Node)) setOpenActionId(null);
       if (catRef.current && !catRef.current.contains(e.target as Node)) setIsCatOpen(false);
+      if (formCatRef.current && !formCatRef.current.contains(e.target as Node)) setIsCatDropdownOpen(false);
       if (statRef.current && !statRef.current.contains(e.target as Node)) setIsStatOpen(false);
       if (userMenuRef.current && !userMenuRef.current.contains(e.target as Node)) setShowUserMenu(false);
     };
@@ -246,6 +291,7 @@ const Inventory: React.FC = () => {
       id: editingId ?? (Math.max(0, ...items.map(i => i.id)) + 1),
       name: form.name.trim(),
       category: form.category,
+      sku: form.sku,
       stock,
       unit: form.unit,
       minStock,
@@ -257,6 +303,9 @@ const Inventory: React.FC = () => {
       type: form.itemType,
       shelfLife: form.shelfLifeValue ? `${form.shelfLifeValue} ${form.shelfLifeUnit}` : undefined,
       dietary: form.itemType === 'food' ? form.dietaryPref : undefined,
+      mrp: form.itemType === 'food' && form.mrp ? parseFloat(form.mrp) : undefined,
+      taxRate: form.itemType === 'food' ? form.taxRate : undefined,
+      ingredients: form.itemType === 'food' ? form.ingredients : undefined,
     };
     if (editingId) {
       setItems(prev => prev.map(i => i.id === editingId ? item : i));
@@ -283,14 +332,19 @@ const Inventory: React.FC = () => {
       ...defaultForm,
       itemType: item.type,
       name: item.name, category: item.category, unit: item.unit,
+      sku: item.sku || '',
       vendor: item.vendor,
-      costPerUnit: String(item.price ?? ''),
+      costPerUnit: item.type === 'kitchen' ? String(item.price ?? '') : '',
+      sellingPrice: item.type === 'food' ? String(item.price ?? '') : '',
       openingStock: String(item.stock),
       lowStockAlert: String(item.minStock),
       imageUrl: item.imageUrl ?? '',
       shelfLifeValue: item.shelfLife ? item.shelfLife.split(' ')[0] : '',
       shelfLifeUnit: (item.shelfLife ? item.shelfLife.split(' ')[1] : 'Days') as any,
       dietaryPref: item.dietary || 'Veg',
+      mrp: String(item.mrp ?? ''),
+      taxRate: item.taxRate || '5% (Default Food Tax)',
+      ingredients: item.ingredients ? [...item.ingredients] : [],
     });
     setImagePreview(item.imageUrl ?? '');
     setErrors({});
@@ -356,6 +410,39 @@ const Inventory: React.FC = () => {
 
   const addIngredient = () =>
     setForm(f => ({ ...f, ingredients: [...f.ingredients, { name: '', qty: '' }] }));
+
+  /* ── Category Handlers ── */
+  const handleAddCategory = () => {
+    if (!newCatName.trim()) return;
+    if (form.itemType === 'kitchen') {
+      setKitchenCats(prev => [...prev, newCatName.trim()]);
+    } else {
+      setFoodCats(prev => [...prev, newCatName.trim()]);
+    }
+    setF('category', newCatName.trim());
+    setNewCatName('');
+    setIsAddingCat(false);
+    setIsCatDropdownOpen(false);
+    addToast('success', `Category "${newCatName.trim()}" added.`);
+  };
+
+  const handleUpdateCategory = () => {
+    if (!editingCat || !editingCat.name.trim()) return;
+    const { idx, name } = editingCat;
+    if (form.itemType === 'kitchen') {
+      const old = kitchenCats[idx];
+      setKitchenCats(prev => prev.map((c, i) => i === idx ? name.trim() : c));
+      setItems(prev => prev.map(item => item.type === 'kitchen' && item.category === old ? { ...item, category: name.trim() } : item));
+      if (form.category === old) setF('category', name.trim());
+    } else {
+      const old = foodCats[idx];
+      setFoodCats(prev => prev.map((c, i) => i === idx ? name.trim() : c));
+      setItems(prev => prev.map(item => item.type === 'food' && item.category === old ? { ...item, category: name.trim() } : item));
+      if (form.category === old) setF('category', name.trim());
+    }
+    setEditingCat(null);
+    addToast('success', 'Category updated.');
+  };
 
   /* ── setF helper ── */
   const setF = <K extends keyof AddFormData>(key: K, value: AddFormData[K]) => {
@@ -451,16 +538,84 @@ const Inventory: React.FC = () => {
               </div>
               <div className="add-form-field">
                 <label className="add-form-label">Category <span className="req">*</span></label>
-                <select
-                  className={`add-form-input add-form-select${errors.category ? ' input-error' : ''}`}
-                  value={form.category}
-                  onChange={e => setF('category', e.target.value)}
-                >
-                  <option value="">Select Category</option>
-                  {(form.itemType === 'kitchen' ? KITCHEN_CATEGORIES : FOOD_CATEGORIES).map(c => (
-                    <option key={c} value={c}>{c}</option>
-                  ))}
-                </select>
+                <div className="custom-dropdown-wrap" ref={formCatRef}>
+                  <div 
+                    className={`add-form-input custom-dropdown-trigger${errors.category ? ' input-error' : ''}${isCatDropdownOpen ? ' active' : ''}`}
+                    onClick={() => setIsCatDropdownOpen(!isCatDropdownOpen)}
+                  >
+                    <span className={form.category ? 'val-selected' : 'val-placeholder'}>
+                      {form.category || 'Select Category'}
+                    </span>
+                    <ChevronDown size={16} className={`chevron-icon ${isCatDropdownOpen ? 'up' : ''}`} />
+                  </div>
+
+                  {isCatDropdownOpen && (
+                    <div className="custom-dropdown-menu">
+                      <div className="dropdown-search-wrap">
+                        <Search size={14} />
+                        <input 
+                          type="text" 
+                          placeholder="Search categories..." 
+                          autoFocus
+                          value={search}
+                          onChange={e => setSearch(e.target.value)}
+                          onClick={e => e.stopPropagation()}
+                        />
+                      </div>
+                      
+                      <div className="dropdown-options-list">
+                        {(form.itemType === 'kitchen' ? kitchenCats : foodCats)
+                          .filter(c => c.toLowerCase().includes(search.toLowerCase()))
+                          .map((cat, idx) => (
+                          <div key={idx} className="dropdown-option-item" onClick={() => { setF('category', cat); setIsCatDropdownOpen(false); }}>
+                            {editingCat?.idx === idx ? (
+                              <div className="edit-cat-wrap" onClick={e => e.stopPropagation()}>
+                                <input 
+                                  value={editingCat.name} 
+                                  onChange={e => setEditingCat({ ...editingCat, name: e.target.value })}
+                                  onKeyDown={e => e.key === 'Enter' && handleUpdateCategory()}
+                                  autoFocus 
+                                />
+                                <button className="cat-save-btn" onClick={handleUpdateCategory}><Check size={14} /></button>
+                                <button className="cat-cancel-btn" onClick={() => setEditingCat(null)}><X size={14} /></button>
+                              </div>
+                            ) : (
+                              <>
+                                <span className="cat-name-text">{cat}</span>
+                                <button 
+                                  className="cat-edit-btn" 
+                                  onClick={e => { e.stopPropagation(); setEditingCat({ idx, name: cat }); }}
+                                >
+                                  <Edit2 size={12} />
+                                </button>
+                              </>
+                            )}
+                          </div>
+                        ))}
+
+                        {isAddingCat ? (
+                          <div className="dropdown-add-new-wrap" onClick={e => e.stopPropagation()}>
+                            <input 
+                              placeholder="New category name..." 
+                              value={newCatName} 
+                              onChange={e => setNewCatName(e.target.value)}
+                              onKeyDown={e => e.key === 'Enter' && handleAddCategory()}
+                              autoFocus
+                            />
+                            <div className="add-cat-actions">
+                              <button onClick={handleAddCategory} className="add-confirm"><Check size={14} /></button>
+                              <button onClick={() => setIsAddingCat(false)} className="add-cancel"><X size={14} /></button>
+                            </div>
+                          </div>
+                        ) : (
+                          <button className="dropdown-add-btn" onClick={e => { e.stopPropagation(); setIsAddingCat(true); }}>
+                            <Plus size={14} /> <span>Custom Category</span>
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </div>
                 {errors.category && <span className="field-error">{errors.category}</span>}
               </div>
             </div>
@@ -516,31 +671,64 @@ const Inventory: React.FC = () => {
             <div className="add-form-card">
               <div className="add-form-card-header">
                 <span className="add-form-card-title">Pricing &amp; Taxes</span>
-                <span className="add-form-card-subtitle">Set your base selling price and applicable taxation rules.</span>
+                <span className="add-form-card-subtitle">Define the base menu price and final tax-inclusive MRP for billing.</span>
               </div>
-              <div className="add-form-grid-2">
+              <div className="add-form-grid-3">
                 <div className="add-form-field">
-                  <label className="add-form-label">Selling Price <span className="req">*</span></label>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end' }}>
+                    <div>
+                      <label className="add-form-label">Base Price <span className="req">*</span></label>
+                      <span className="add-form-card-subtitle" style={{ fontSize: 10, marginTop: -4, display: 'block' }}>Base price (excluding GST)</span>
+                    </div>
+                  </div>
                   <div className="input-prefix-wrap">
                     <span className="input-prefix">₹</span>
                     <input type="number" min="0" step="0.01"
                       className={`add-form-input with-prefix${errors.sellingPrice ? ' input-error' : ''}`}
                       placeholder="0.00" value={form.sellingPrice}
-                      onChange={e => setF('sellingPrice', e.target.value)} />
+                      onChange={e => {
+                        const val = e.target.value;
+                        const num = parseFloat(val || '0');
+                        const gst = parseInt(form.taxRate.match(/\d+/)?.[0] || '0');
+                        // Calculate MRP from Excl. Selling Price
+                        const inc = num * (1 + gst/100);
+                        setForm(prev => ({ ...prev, sellingPrice: val, mrp: inc.toFixed(2) }));
+                        if (errors.sellingPrice) setErrors(e => ({ ...e, sellingPrice: undefined }));
+                      }} />
                   </div>
                   {errors.sellingPrice && <span className="field-error">{errors.sellingPrice}</span>}
                 </div>
                 <div className="add-form-field">
-                  <label className="add-form-label">Tax / GST Rate (%)</label>
-                  <select className="add-form-input add-form-select" value={form.taxRate} onChange={e => setF('taxRate', e.target.value)}>
+                  <label className="add-form-label">GST</label>
+                  <span className="add-form-card-subtitle" style={{ fontSize: 10, marginTop: -4, display: 'block' }}>Government's tax</span>
+                  <select className="add-form-input add-form-select" value={form.taxRate} onChange={e => {
+                    const newTax = e.target.value;
+                    const gst = parseInt(newTax.match(/\d+/)?.[0] || '0');
+                    const price = parseFloat(form.sellingPrice || '0');
+                    const inc = price * (1 + gst/100);
+                    setForm(prev => ({ ...prev, taxRate: newTax, mrp: inc.toFixed(2) }));
+                  }}>
                     {TAX_RATES.map(r => <option key={r}>{r}</option>)}
                   </select>
                 </div>
-              </div>
-              <div className="add-form-field" style={{ marginTop: 16 }}>
-                <label className="add-form-label">Production Dept (Internal)</label>
-                <input type="text" className="add-form-input" placeholder="e.g., Main Kitchen, Bakery, Bar..."
-                  value={form.vendor} onChange={e => setF('vendor', e.target.value)} />
+                <div className="add-form-field">
+                  <label className="add-form-label">MRP</label>
+                  <span className="add-form-card-subtitle" style={{ fontSize: 10, marginTop: -4, display: 'block' }}>Final price (including GST)</span>
+                  <div className="input-prefix-wrap">
+                    <span className="input-prefix">₹</span>
+                    <input type="number" min="0" step="0.01"
+                      className="add-form-input with-prefix"
+                      placeholder="0.00" value={form.mrp}
+                      onChange={e => {
+                        const val = e.target.value;
+                        const num = parseFloat(val || '0');
+                        const gst = parseInt(form.taxRate.match(/\d+/)?.[0] || '0');
+                        // Calculate Excl. Price from MRP
+                        const excl = num / (1 + gst/100);
+                        setForm(prev => ({ ...prev, mrp: val, sellingPrice: excl.toFixed(2) }));
+                      }} />
+                  </div>
+                </div>
               </div>
             </div>
           )}
@@ -585,17 +773,30 @@ const Inventory: React.FC = () => {
                 {form.ingredients.map((ing, idx) => (
                   <div key={idx} className="ingredient-row">
                     <GripVertical size={16} className="ingredient-drag" color="#94a3b8" />
-                    <input
-                      type="text"
+                    <select
                       className="ing-input ing-name"
-                      placeholder="Ingredient name"
                       value={ing.name}
                       onChange={e => updateIngredient(idx, 'name', e.target.value)}
-                    />
+                    >
+                      <option value="">Select Ingredient...</option>
+                      {items.filter(i => i.type === 'kitchen').map(ki => (
+                        <option key={ki.id} value={ki.name}>{ki.name} ({ki.unit})</option>
+                      ))}
+                      <option value="custom">+ Custom Ingredient</option>
+                    </select>
+                    {ing.name === 'custom' && (
+                      <input 
+                        type="text" 
+                        className="ing-input" 
+                        placeholder="Type name..." 
+                        autoFocus
+                        onChange={e => updateIngredient(idx, 'name', e.target.value)}
+                      />
+                    )}
                     <input
                       type="text"
                       className="ing-input ing-qty"
-                      placeholder="Qty"
+                      placeholder="Qty (e.g., 50g)"
                       value={ing.qty}
                       onChange={e => updateIngredient(idx, 'qty', e.target.value)}
                     />
@@ -928,7 +1129,14 @@ const Inventory: React.FC = () => {
                       <div className="inv-table-container">
                         <table className="inv-table">
                           <thead>
-                            <tr><th>ITEM DETAILS</th><th>CURRENT STOCK</th><th>STATUS</th><th>{activeSubtab === 'Kitchen Items' ? 'PREFERRED VENDOR' : 'PRODUCTION DEPT'}</th><th></th></tr>
+                            <tr>
+                              <th>ITEM DETAILS</th>
+                              <th>CURRENT STOCK</th>
+                              <th>STATUS</th>
+                              {activeSubtab === 'Kitchen Items' && <th>COST PRICE</th>}
+                              {activeSubtab === 'Kitchen Items' && <th>PREFERRED VENDOR</th>}
+                              <th></th>
+                            </tr>
                           </thead>
                           <tbody>
                             {filteredItems.map(item => (
@@ -959,7 +1167,8 @@ const Inventory: React.FC = () => {
                                   </div>
                                 </td>
                                 <td><span className={`status-badge ${getBadgeClass(item.status)}`}>{item.status}</span></td>
-                                <td><span className="vendor-name">{item.vendor || '—'}</span></td>
+                                {activeSubtab === 'Kitchen Items' && <td><span className="vendor-name">₹{item.price ?? '—'}</span></td>}
+                                {activeSubtab === 'Kitchen Items' && <td><span className="vendor-name">{item.vendor || '—'}</span></td>}
                                 <td style={{ position: 'relative' }}>
                                   <button className="action-dot-btn" onClick={() => setOpenActionId(openActionId === item.id ? null : item.id)}>
                                     <MoreHorizontal size={18} />
@@ -990,12 +1199,12 @@ const Inventory: React.FC = () => {
                   <div className="inv-widget-section">
                     {/* Expiry Alerts */}
                     {expiringItems.length > 0 && (
-                      <div className="inv-widget-card expiry-card">
+                      <div className="inv-widget-card expiry-card" style={{ border: '1px solid #fecaca' }}>
                         <div className="widget-header">
-                          <span className="widget-title text-red">
-                            <AlertTriangle size={16} /> Expiry Alerts
+                          <span className="widget-title text-red" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                            <AlertTriangle size={17} style={{ marginBottom: 1 }} /> Expiry Alerts
                           </span>
-                          <span className="count-badge">{expiringItems.length} Items</span>
+                          <span className="count-badge" style={{ background: '#fef2f2', color: '#ef4444', border: '1px solid #fee2e2' }}>{expiringItems.length} Items</span>
                         </div>
                         <div className="expiry-alert-list">
                           {expiringItems.slice(0, 3).map(item => (

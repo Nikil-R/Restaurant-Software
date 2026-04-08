@@ -1,5 +1,5 @@
 import React, { useState } from 'react'
-import { TrendingUp, Calendar, Clock, DollarSign, Users, ShoppingCart } from 'lucide-react'
+import { TrendingUp, Calendar, DollarSign, Users, ShoppingCart } from 'lucide-react'
 import { useTheme } from '../layouts/DashboardLayout'
 
 interface DailySalesMetric {
@@ -13,6 +13,7 @@ interface DailySalesMetric {
 
 interface SalesItem {
   time: string
+  timeEnd: string
   orders: number
   revenue: string
   customers: number
@@ -25,13 +26,17 @@ const DailySales: React.FC = () => {
   const [selectedDate, setSelectedDate] = useState('2026-04-03')
   const [selectedMetric, setSelectedMetric] = useState('all')
 
-  // Daily Sales Metrics
+  // Check if selected date is today
+  const today = new Date().toISOString().split('T')[0]
+  const isToday = selectedDate === today
+
+  // Dynamic Daily Sales Metrics based on selected date
   const metrics: DailySalesMetric[] = [
     {
-      title: 'Today\'s Revenue',
+      title: isToday ? 'Today\'s Revenue' : 'Total Revenue',
       value: '₹12,450',
       trend: 8.5,
-      trendLabel: 'vs yesterday',
+      trendLabel: isToday ? 'vs yesterday' : 'vs today',
       icon: <DollarSign size={20} />,
       color: 'blue'
     },
@@ -39,7 +44,7 @@ const DailySales: React.FC = () => {
       title: 'Total Orders',
       value: '48',
       trend: 12.3,
-      trendLabel: 'vs yesterday',
+      trendLabel: isToday ? 'vs yesterday' : 'vs today',
       icon: <ShoppingCart size={20} />,
       color: 'green'
     },
@@ -47,7 +52,7 @@ const DailySales: React.FC = () => {
       title: 'Total Customers',
       value: '156',
       trend: 5.2,
-      trendLabel: 'vs yesterday',
+      trendLabel: isToday ? 'vs yesterday' : 'vs today',
       icon: <Users size={20} />,
       color: 'orange'
     },
@@ -55,7 +60,7 @@ const DailySales: React.FC = () => {
       title: 'Avg Order Value',
       value: '₹259',
       trend: 2.1,
-      trendLabel: 'vs yesterday',
+      trendLabel: isToday ? 'vs yesterday' : 'vs today',
       icon: <TrendingUp size={20} />,
       color: 'red'
     }
@@ -63,13 +68,13 @@ const DailySales: React.FC = () => {
 
   // Hourly Sales Data
   const salesByHour: SalesItem[] = [
-    { time: '08:00 AM', orders: 3, revenue: '₹685', customers: 8, avgOrderValue: '₹228', trend: -2 },
-    { time: '09:00 AM', orders: 5, revenue: '₹1,240', customers: 14, avgOrderValue: '₹248', trend: 5 },
-    { time: '10:00 AM', orders: 7, revenue: '₹1,820', customers: 18, avgOrderValue: '₹260', trend: 8 },
-    { time: '11:00 AM', orders: 9, revenue: '₹2,340', customers: 22, avgOrderValue: '₹260', trend: 12 },
-    { time: '12:00 PM', orders: 12, revenue: '₹3,120', customers: 29, avgOrderValue: '₹260', trend: 15 },
-    { time: '01:00 PM', orders: 8, revenue: '₹2,080', customers: 19, avgOrderValue: '₹260', trend: 3 },
-    { time: '02:00 PM', orders: 4, revenue: '₹1,040', customers: 12, avgOrderValue: '₹260', trend: -5 }
+    { time: '8', timeEnd: '9 AM', orders: 3, revenue: '₹685', customers: 8, avgOrderValue: '₹228', trend: -2 },
+    { time: '9', timeEnd: '10 AM', orders: 5, revenue: '₹1,240', customers: 14, avgOrderValue: '₹248', trend: 5 },
+    { time: '10', timeEnd: '11 AM', orders: 7, revenue: '₹1,820', customers: 18, avgOrderValue: '₹260', trend: 8 },
+    { time: '11', timeEnd: '12 PM', orders: 9, revenue: '₹2,340', customers: 22, avgOrderValue: '₹260', trend: 12 },
+    { time: '12', timeEnd: '1 PM', orders: 12, revenue: '₹3,120', customers: 29, avgOrderValue: '₹260', trend: 15 },
+    { time: '1', timeEnd: '2 PM', orders: 8, revenue: '₹2,080', customers: 19, avgOrderValue: '₹260', trend: 3 },
+    { time: '2', timeEnd: '3 PM', orders: 4, revenue: '₹1,040', customers: 12, avgOrderValue: '₹260', trend: -5 }
   ]
 
   // Top Products
@@ -142,10 +147,7 @@ const DailySales: React.FC = () => {
                   {salesByHour.map((item, idx) => (
                     <tr key={idx}>
                       <td>
-                        <span className="ds-time-cell">
-                          <Clock size={14} />
-                          {item.time}
-                        </span>
+                        <span className="ds-time-cell">{item.time}-{item.timeEnd}</span>
                       </td>
                       <td><strong>{item.orders}</strong></td>
                       <td><span className="ds-revenue">{item.revenue}</span></td>
