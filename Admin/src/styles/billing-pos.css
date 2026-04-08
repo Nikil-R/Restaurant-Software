@@ -340,24 +340,26 @@
   line-height: 1.35;
 }
 
-.pos-item-meta {
-  margin-top: 4px;
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  color: #7a8aa2;
-  font-size: 11px;
-  font-weight: 600;
-}
-
 .pos-item-footer {
-  margin-top: 8px;
+  margin-top: 6px;
   display: flex;
   justify-content: space-between;
   align-items: center;
 }
 
-.pos-item-footer strong {
+.pos-item-price-line {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.pos-item-mrp {
+  color: #6d7f95;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.pos-item-price {
   color: #1f6de2;
   font-size: 15px;
   font-weight: 800;
@@ -471,9 +473,14 @@
   border-radius: 8px;
   background: #ffffff;
   color: #64748b;
-  font-size: 13px;
+  font-size: 11px;
   font-weight: 700;
   padding: 8px 6px;
+  min-height: 36px;
+  line-height: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   cursor: pointer;
 }
 
@@ -481,6 +488,29 @@
   border-color: #1f6de2;
   background: #edf3ff;
   color: #1f6de2;
+}
+
+.pos-service-options .pos-add-table-btn {
+  border-style: dashed;
+  color: #1f6de2;
+  background: #f5f9ff;
+}
+
+.pos-service-options .pos-add-table-btn:hover {
+  border-color: #1f6de2;
+  background: #edf3ff;
+}
+
+.pos-service-options .pos-remove-table-btn {
+  border-style: dashed;
+  border-color: #fecaca;
+  color: #dc2626;
+  background: #fef2f2;
+}
+
+.pos-service-options .pos-remove-table-btn:hover {
+  border-color: #dc2626;
+  background: #fee2e2;
 }
 
 .pos-service-panel input,
@@ -938,10 +968,11 @@
 }
 
 .pos-action-row {
-  margin-top: 12px;
+  margin-top: 0;
   display: grid;
-  grid-template-columns: 1fr 1.2fr;
+  grid-template-columns: 1fr;
   gap: 8px;
+  align-content: end;
 }
 
 .pos-action-row button {
@@ -953,14 +984,75 @@
   cursor: pointer;
 }
 
-.pos-secondary {
-  background: #e8edf5;
-  color: #475569;
-}
-
 .pos-primary {
   background: #1f6de2;
   color: #ffffff;
+}
+
+.pos-payment-mode-row {
+  margin-top: 0;
+  display: grid;
+  gap: 6px;
+}
+
+.pos-payment-pay-row {
+  margin-top: 12px;
+  display: grid;
+  grid-template-columns: 1fr 150px;
+  gap: 8px;
+  align-items: end;
+}
+
+.pos-payment-mode-row label {
+  font-size: 12px;
+  font-weight: 700;
+  color: #475569;
+}
+
+.pos-payment-mode-row select {
+  width: 100%;
+  appearance: none;
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  border: 1px solid #dce4f2;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #334155;
+  font-size: 13px;
+  font-family: inherit;
+  font-weight: 700;
+  padding: 9px 10px;
+  outline: none;
+}
+
+.pos-payment-select-wrap {
+  position: relative;
+}
+
+.pos-payment-select-wrap svg {
+  position: absolute;
+  right: 10px;
+  top: 50%;
+  width: 14px;
+  height: 14px;
+  color: #64748b;
+  pointer-events: none;
+  transform: translateY(-50%);
+}
+
+.pos-payment-select-wrap select {
+  padding-right: 34px;
+}
+
+.pos-payment-mode-row select:focus {
+  border-color: #1f6de2;
+  box-shadow: 0 0 0 2px rgba(31, 109, 226, 0.15);
+}
+
+.pos-payment-mode-row select:disabled {
+  background: #f1f5f9;
+  color: #94a3b8;
+  cursor: not-allowed;
 }
 
 .pos-held-list {
@@ -1018,13 +1110,16 @@
   cursor: pointer;
 }
 
-.pos-toast {
+.billing-pos-toast {
   position: fixed;
   bottom: 24px;
   right: 24px;
   background: #101827;
   color: #ffffff;
   border-radius: 999px;
+  width: max-content;
+  max-width: calc(100vw - 40px);
+  white-space: nowrap;
   padding: 10px 16px;
   font-size: 13px;
   font-weight: 700;
@@ -1072,6 +1167,10 @@
   }
 
   .pos-action-row {
+    grid-template-columns: 1fr;
+  }
+
+  .pos-payment-pay-row {
     grid-template-columns: 1fr;
   }
 }
