@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 
 type ServiceMode = 'Dine-in' | 'Takeaway' | 'Delivery'
 type PaymentMethod = 'Cash' | 'UPI' | 'Card'
@@ -179,9 +179,13 @@ const pickSecondaryMethod = (primary: PaymentMethod): PaymentMethod => {
 
 const BillingPOS: React.FC = () => {
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
   const userMenuRef = useRef<HTMLDivElement>(null)
   const [orderNumber, setOrderNumber] = useState(START_ORDER_NUMBER)
-  const [serviceMode, setServiceMode] = useState<ServiceMode>('Dine-in')
+  const [serviceMode, setServiceMode] = useState<ServiceMode>(() => {
+    const mode = searchParams.get('mode')
+    return (mode as ServiceMode) || 'Dine-in'
+  })
   const [selectedTable, setSelectedTable] = useState<string>(DEFAULT_TABLE)
   const [tableOptions, setTableOptions] = useState<string[]>(INITIAL_TABLE_OPTIONS)
   const [takeawayName, setTakeawayName] = useState('')
