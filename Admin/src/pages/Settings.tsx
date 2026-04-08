@@ -532,23 +532,6 @@ const Settings: React.FC = () => {
                     </p>
                   </div>
                 </section>
-
-                <section className="settings-card">
-                  <h2 className="card-title">Contact Information</h2>
-                  <div className={`form-group full ${errors.contactPerson ? 'has-error' : ''}`}>
-                    <label>Branch Manager Name <span style={{color:'#ef4444'}}>*</span></label>
-                    <input type="text" name="contactPerson" value={formData.contactPerson} onChange={handleInputChange} />
-                    {errors.contactPerson && <span className="field-error">{errors.contactPerson}</span>}
-                  </div>
-                  <div className="form-group full">
-                    <label>Official Job Title</label>
-                    <input type="text" name="jobTitle" value={formData.jobTitle} onChange={handleInputChange} />
-                  </div>
-                  <div className="form-group full">
-                    <label>Contact Mobile</label>
-                    <input type="text" name="contactMobile" value={formData.contactMobile} onChange={handleInputChange} placeholder="+91 98888 77777" />
-                  </div>
-                </section>
               </div>
             </div>
           )}
