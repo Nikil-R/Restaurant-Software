@@ -1754,7 +1754,9 @@ input:checked+.slider:before {
 .cal-icon {
     position: absolute;
     right: 14px;
-    color: #94a3b8;
+    color: #64748b;
+    z-index: 3;
+    pointer-events: none;
 }
 
 .leave-textarea {
