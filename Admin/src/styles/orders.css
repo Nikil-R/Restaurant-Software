@@ -469,10 +469,25 @@
   color: #0f172a;
 }
 
+.order-card-time-group {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+}
+
+.order-card-date {
+  font-size: 10px;
+  font-weight: 700;
+  color: #94a3b8;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
 .order-card-time {
   font-size: 12px;
   font-weight: 600;
-  color: #94a3b8;
+  color: #64748b;
 }
 
 .order-card-detail {
@@ -593,20 +608,18 @@
 }
 
 .mark-ready-btn {
-  width: 100%;
-  padding: 14px;
+  padding: 12px 36px;
   background: #2563eb;
   color: #fff;
   border: none;
-  border-radius: 10px;
-  font-weight: 800;
-  font-size: 16px;
-  margin-bottom: 16px;
+  border-radius: 8px;
+  font-weight: 700;
+  font-size: 14.5px;
   cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 10px;
+  gap: 8px;
   transition: all 0.2s;
 }
 
@@ -614,17 +627,24 @@
   opacity: 0.9;
 }
 
-.cancel-order-btn {
+.cancel-order-flat-btn {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
+  background: transparent;
   color: #ef4444;
-  font-size: 14px;
-  font-weight: 700;
-  background: none;
   border: none;
+  font-weight: 700;
+  font-size: 14.5px;
+  border-radius: 8px;
   cursor: pointer;
-  width: fit-content;
+  transition: all 0.2s;
+  padding: 10px 16px;
+}
+
+.cancel-order-flat-btn:hover {
+  background: #fef2f2;
+  color: #dc2626;
 }
 
 /* Stepper */
@@ -661,10 +681,12 @@
   position: absolute;
   top: 48px;
   left: 80px;
+  right: 80px;
   height: 2px;
   background: #22c55e;
   z-index: 2;
-  transition: width 0.5s ease;
+  transition: transform 0.5s ease;
+  transform-origin: left;
 }
 
 .step {
@@ -698,10 +720,11 @@
 }
 
 .step.active .step-circle {
-  background: #eff6ff;
-  border-color: #2563eb;
-  color: #2563eb;
+  background: #22c55e;
+  border-color: #22c55e;
+  color: #fff;
   transform: scale(1.1);
+  box-shadow: 0 4px 12px rgba(34, 197, 94, 0.3);
 }
 
 .step.completed .step-circle {
@@ -717,17 +740,26 @@
 }
 
 .step.active .step-label {
-  color: #2563eb;
+  color: #22c55e;
 }
 
 .step.completed .step-label {
   color: #0f172a;
 }
 
+.step.cancelled .step-circle {
+  background: #fee2e2;
+  border-color: #ef4444;
+  color: #ef4444;
+}
+
+.step.cancelled .step-label {
+  color: #ef4444;
+}
+
 /* Items Table */
 .order-items-section {
   padding: 24px 32px;
-  flex: 1;
 }
 
 .section-title {
@@ -1100,5 +1132,141 @@
 
   .order-card {
     padding: 16px;
+  }
+}
+
+/* Print Styles for KOT */
+.print-kot {
+  display: none;
+}
+
+@media print {
+
+  /* Hide the rest of the application */
+  body * {
+    visibility: hidden;
+  }
+
+  /* Show only the KOT */
+  .print-kot,
+  .print-kot * {
+    visibility: visible;
+  }
+
+  /* Reset layout for print */
+  body,
+  html {
+    margin: 0;
+    padding: 0;
+    background: #fff;
+  }
+
+  .print-kot {
+    display: block;
+    position: absolute;
+    left: 50%;
+    top: 0;
+    transform: translateX(-50%);
+    width: 80mm;
+    /* Standard thermal printer width */
+    margin: 0;
+    padding: 10mm 5mm;
+  }
+
+  .kot-ticket {
+    font-family: 'Courier New', Courier, monospace;
+    color: #000;
+  }
+
+  .kot-header {
+    text-align: center;
+    border-bottom: 2px dashed #000;
+    padding-bottom: 15px;
+    margin-bottom: 15px;
+  }
+
+  .kot-logo-container {
+    display: flex;
+    justify-content: center;
+    margin-bottom: 8px;
+  }
+
+  .kot-header h2 {
+    font-size: 20px;
+    margin: 0 0 5px 0;
+    font-weight: bold;
+    text-transform: uppercase;
+  }
+
+  .kot-title {
+    font-size: 16px;
+    font-weight: bold;
+    margin: 0 0 15px 0;
+  }
+
+  .kot-meta-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    text-align: left;
+    font-size: 14px;
+    margin-top: 15px;
+  }
+
+  .kot-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-bottom: 15px;
+  }
+
+  .kot-table th {
+    text-align: left;
+    border-top: 1px dashed #000;
+    border-bottom: 1px dashed #000;
+    padding: 8px 0;
+    font-size: 14px;
+    font-weight: bold;
+  }
+
+  .kot-table td {
+    padding: 8px 0;
+    font-size: 14px;
+    vertical-align: top;
+  }
+
+  .kot-qty {
+    text-align: center;
+    font-size: 16px;
+  }
+
+  .kot-item-name {
+    padding-right: 10px;
+    font-weight: bold;
+  }
+
+  .kot-item-note {
+    font-size: 12px;
+    font-style: italic;
+    margin-top: 4px;
+  }
+
+  .kot-price {
+    text-align: right;
+  }
+
+  .kot-table th:last-child {
+    text-align: right;
+  }
+
+  .kot-footer {
+    text-align: center;
+    border-top: 2px dashed #000;
+    padding-top: 15px;
+    font-size: 14px;
+  }
+
+  .kot-end {
+    margin-top: 20px;
+    font-weight: bold;
   }
 }
