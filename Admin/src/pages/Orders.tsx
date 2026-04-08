@@ -640,6 +640,9 @@ const Orders: React.FC = () => {
                       </svg>
                     </div>
                     <h2>Restaurant Name</h2>
+                    <div style={{ fontSize: '12px', color: '#333', marginBottom: '8px', fontWeight: '500' }}>
+                      No. 12, 80 Feet Road, Koramangala 4th Block, Bengaluru, Karnataka, 560034
+                    </div>
                     <div style={{ fontSize: '13px', color: '#000', marginBottom: '10px', lineHeight: '1.5', fontWeight: '600' }}>
                       <div>GSTIN: 29AAQFB1312C1ZU</div>
                       <div>License No: 21223227000326</div>
