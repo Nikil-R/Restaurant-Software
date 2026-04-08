@@ -79,8 +79,8 @@ public class AuthServiceImpl implements AuthService {
 		token.setExpiresAt(LocalDateTime.now().plusSeconds(jwtExpirationMs / 1000));
 
 		tokenService.saveToken(token);
-
-		return new JwtResponse(jwt, userDetails.getId(), userDetails.getName(), userDetails.getEmail());
+		
+		return new JwtResponse(jwt);
 	}
 
 	@Override
@@ -103,11 +103,27 @@ public class AuthServiceImpl implements AuthService {
 	}
 
 	private String getRemoteAddr(HttpServletRequest request) {
-		String remoteAddr = request.getHeader("X-FORWARDED-FOR");
-		if (remoteAddr == null || "".equals(remoteAddr)) {
-			remoteAddr = request.getRemoteAddr();
+		String ip = request.getHeader("X-FORWARDED-FOR");
+		if (ip == null || ip.isEmpty() || "unknown".equalsIgnoreCase(ip)) {
+			ip = request.getHeader("Proxy-Client-IP");
 		}
-		return remoteAddr;
+		if (ip == null || ip.isEmpty() || "unknown".equalsIgnoreCase(ip)) {
+			ip = request.getHeader("WL-Proxy-Client-IP");
+		}
+		if (ip == null || ip.isEmpty() || "unknown".equalsIgnoreCase(ip)) {
+			ip = request.getRemoteAddr();
+		}
+		
+		// If multiple IPs are present (comma-separated), take the first one
+		if (ip != null && ip.contains(",")) {
+			ip = ip.split(",")[0].trim();
+		}
+		
+		if ("0:0:0:0:0:0:0:1".equals(ip)) {
+			ip = "127.0.0.1";
+		}
+		
+		return ip;
 	}
 
 }

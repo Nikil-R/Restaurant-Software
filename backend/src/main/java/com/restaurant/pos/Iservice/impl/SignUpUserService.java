@@ -59,7 +59,6 @@ public class SignUpUserService implements ISignUpUserService {
 		signUpUser.setName(signupRequestDto.getName());
 		signUpUser.setPassword(signupRequestDto.getPassword());
 		signUpUser.setPhone(signupRequestDto.getPhone());
-		signUpUser.setRole(signupRequestDto.getRole());
 		userRepo.save(signUpUser);
 		return modelMapper.map(signUpUser, SignupResponseDto.class);
 	}
