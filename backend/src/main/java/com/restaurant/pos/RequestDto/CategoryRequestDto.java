@@ -4,7 +4,6 @@ import com.restaurant.pos.Enum.CategoryType;
 
 public class CategoryRequestDto {
 	private String name;
-	private String description;
 	private Boolean isActive;
 	private Integer displayOrder;
 	private CategoryType type;
@@ -18,13 +17,6 @@ public class CategoryRequestDto {
 		this.name = name;
 	}
 
-	public String getDescription() { 
-		return description;
-	}
-
-	public void setDescription(String description) {
-		this.description = description;
-	}
 
 	public Boolean getIsActive() {
 		return isActive;

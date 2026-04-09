@@ -2,7 +2,6 @@ package com.restaurant.pos.entity;
 
 import java.time.LocalDateTime;
 
-import com.fasterxml.jackson.annotation.JsonPropertyOrder;
 import com.restaurant.pos.Enum.FoodType;
 
 import jakarta.persistence.Column;
@@ -43,11 +42,12 @@ public class FoodItem {
     @Column(nullable = false)
     private Double price;
 
-    @Column(name = "tax_rate")
-    private Double taxRate;
 
     @Column(name = "image_url")
     private String imageUrl;
+
+    @Column(name = "s3_key")
+    private String s3Key;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
@@ -136,13 +136,6 @@ public class FoodItem {
         this.price = price;
     }
 
-    public Double getTaxRate() {
-        return taxRate;
-    }
-
-    public void setTaxRate(Double taxRate) {
-        this.taxRate = taxRate;
-    }
 
     public String getImageUrl() {
         return imageUrl;
@@ -150,6 +143,14 @@ public class FoodItem {
 
     public void setImageUrl(String imageUrl) {
         this.imageUrl = imageUrl;
+    }
+
+    public String getS3Key() {
+        return s3Key;
+    }
+
+    public void setS3Key(String s3Key) {
+        this.s3Key = s3Key;
     }
 
     public FoodType getType() {

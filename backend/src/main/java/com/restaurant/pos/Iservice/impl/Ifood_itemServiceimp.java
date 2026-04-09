@@ -14,7 +14,7 @@ import com.restaurant.pos.entity.Category;
 import com.restaurant.pos.entity.FoodItem;
 import com.restaurant.pos.repository.CategoryRepository;
 import com.restaurant.pos.repository.FoodItemRepository;
-import com.restaurant.pos.ResponseDto.DineInResponseWithMessDto;
+import com.restaurant.pos.ResponseDto.FoodItemResponseWithMessDto;
 
 @Service
 public class Ifood_itemServiceimp implements Ifood_itemService {
@@ -22,12 +22,14 @@ public class Ifood_itemServiceimp implements Ifood_itemService {
     private final FoodItemRepository foodItemRepository;
     private final CategoryRepository categoryRepository;
     private final ModelMapper modelMapper;
+    private final com.restaurant.pos.Iservice.IImageUploadService imageUploadService;
 
     @Autowired
-    public Ifood_itemServiceimp(FoodItemRepository foodItemRepository, CategoryRepository categoryRepository, ModelMapper modelMapper) {
+    public Ifood_itemServiceimp(FoodItemRepository foodItemRepository, CategoryRepository categoryRepository, ModelMapper modelMapper, com.restaurant.pos.Iservice.IImageUploadService imageUploadService) {
         this.foodItemRepository = foodItemRepository;
         this.categoryRepository = categoryRepository;
         this.modelMapper = modelMapper;
+        this.imageUploadService = imageUploadService;
     }
 
     @Override
@@ -36,6 +38,18 @@ public class Ifood_itemServiceimp implements Ifood_itemService {
                 .orElseThrow(() -> new CategoryNotFoundException("Category not found with ID: " + foodItemDto.getCategoryId()));
         
         FoodItem foodItem = modelMapper.map(foodItemDto, FoodItem.class);
+        
+        // Handle direct file upload if present
+        if (foodItemDto.getImageFile() != null && !foodItemDto.getImageFile().isEmpty()) {
+            try {
+                com.restaurant.pos.entity.ImageFile uploaded = imageUploadService.uploadImage(foodItemDto.getImageFile());
+                foodItem.setImageUrl(uploaded.getS3Url());
+                foodItem.setS3Key(uploaded.getS3Key());
+            } catch (java.io.IOException e) {
+                throw new RuntimeException("Image upload failed: " + e.getMessage());
+            }
+        }
+
         foodItem.setFoodItemId(null); // Ensure this is treated as a new record
         foodItem.setCategory(category);
         return foodItemRepository.save(foodItem);
@@ -53,7 +67,7 @@ public class Ifood_itemServiceimp implements Ifood_itemService {
     }
 
     @Override
-    public DineInResponseWithMessDto updateFoodItem(Integer id, FoodItemRequestDto foodItemDto) {
+    public FoodItemResponseWithMessDto updateFoodItem(Integer id, FoodItemRequestDto foodItemDto) {
         FoodItem existingItem = getFoodItemById(id);
 
         if (foodItemDto.getCategoryId() != null) {
@@ -67,8 +81,23 @@ public class Ifood_itemServiceimp implements Ifood_itemService {
         if (foodItemDto.getSku() != null) existingItem.setSku(foodItemDto.getSku());
         if (foodItemDto.getMrp() != null) existingItem.setMrp(foodItemDto.getMrp());
         if (foodItemDto.getPrice() != null) existingItem.setPrice(foodItemDto.getPrice());
-        if (foodItemDto.getTaxRate() != null) existingItem.setTaxRate(foodItemDto.getTaxRate());
-        if (foodItemDto.getImageUrl() != null) existingItem.setImageUrl(foodItemDto.getImageUrl());
+        
+        // Handle direct file upload / update if present
+        if (foodItemDto.getImageFile() != null && !foodItemDto.getImageFile().isEmpty()) {
+            try {
+                // Delete OLD image from S3 if it exists before uploading new one
+                if (existingItem.getS3Key() != null) {
+                    imageUploadService.deleteImage(existingItem.getS3Key());
+                }
+                
+                com.restaurant.pos.entity.ImageFile uploaded = imageUploadService.uploadImage(foodItemDto.getImageFile());
+                existingItem.setImageUrl(uploaded.getS3Url());
+                existingItem.setS3Key(uploaded.getS3Key());
+            } catch (java.io.IOException e) {
+                throw new RuntimeException("Image upload failed: " + e.getMessage());
+            }
+        }
+
         if (foodItemDto.getType() != null) existingItem.setType(foodItemDto.getType());
         if (foodItemDto.getAvailableDineIn() != null) existingItem.setAvailableDineIn(foodItemDto.getAvailableDineIn());
         if (foodItemDto.getAvailableTakeaway() != null) existingItem.setAvailableTakeaway(foodItemDto.getAvailableTakeaway());
@@ -76,18 +105,24 @@ public class Ifood_itemServiceimp implements Ifood_itemService {
 
         foodItemRepository.save(existingItem);
         
-        DineInResponseWithMessDto response = new DineInResponseWithMessDto();
+        FoodItemResponseWithMessDto response = new FoodItemResponseWithMessDto();
         response.setMessage("Successfully FoodItem Updated With id : " + id);
         response.setStatus(200);
         return response;
     }
 
     @Override
-    public DineInResponseWithMessDto deleteFoodItem(Integer id) {
+    public FoodItemResponseWithMessDto deleteFoodItem(Integer id) {
         FoodItem item = getFoodItemById(id);
+        
+        // Delete image from S3 if it exists
+        if (item.getS3Key() != null) {
+            imageUploadService.deleteImage(item.getS3Key());
+        }
+        
         foodItemRepository.delete(item);
         
-        DineInResponseWithMessDto response = new DineInResponseWithMessDto();
+        FoodItemResponseWithMessDto response = new FoodItemResponseWithMessDto();
         response.setMessage("Successfully FoodItem Deleted with id : " + id);
         response.setStatus(200);
         return response;

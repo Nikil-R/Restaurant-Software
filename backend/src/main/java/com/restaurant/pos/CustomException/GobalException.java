@@ -14,7 +14,7 @@ public class GobalException {
 		DineInResponseWithMessDto response = new DineInResponseWithMessDto();
 		response.setMessage(ex.getMessage());
 		response.setStatus(404);
-		return new ResponseEntity<>(response, HttpStatus.NOT_FOUND);
+		return new ResponseEntity<DineInResponseWithMessDto>(response, HttpStatus.NOT_FOUND);
 	}
 
 	@ExceptionHandler(CategoryNotFoundException.class)
@@ -31,5 +31,13 @@ public class GobalException {
 		response.setMessage(ex.getMessage());
 		response.setStatus(404);
 		return new ResponseEntity<>(response, HttpStatus.NOT_FOUND);
+	}
+
+	@ExceptionHandler(InvalidImageFormatException.class)
+	public ResponseEntity<DineInResponseWithMessDto> handleInvalidImageFormatException(InvalidImageFormatException ex) {
+		DineInResponseWithMessDto response = new DineInResponseWithMessDto();
+		response.setMessage(ex.getMessage());
+		response.setStatus(400);
+		return new ResponseEntity<>(response, HttpStatus.BAD_REQUEST);
 	}
 }

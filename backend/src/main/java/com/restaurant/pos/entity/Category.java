@@ -31,7 +31,6 @@ public class Category {
     @Column(nullable = false)
     private String name;
 
-    private String description;
 
     @Column(name = "is_active")
     private Boolean isActive = true;
@@ -85,13 +84,6 @@ public class Category {
         this.name = name;
     }
 
-    public String getDescription() {
-        return description;
-    }
-
-    public void setDescription(String description) {
-        this.description = description;
-    }
 
     public Boolean getIsActive() {
         return isActive;

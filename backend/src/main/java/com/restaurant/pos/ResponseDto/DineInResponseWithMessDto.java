@@ -6,7 +6,7 @@ public class DineInResponseWithMessDto {
 
 	private String message;// successfully_CreatedTable
 
-	private Integer status;
+	private Integer status;	
 
 	public String getMessage() {
 		return message;

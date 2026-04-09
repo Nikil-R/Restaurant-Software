@@ -9,9 +9,10 @@ import org.springframework.stereotype.Service;
 import com.restaurant.pos.CustomException.CategoryNotFoundException;
 import com.restaurant.pos.Iservice.ICategoryService;
 import com.restaurant.pos.RequestDto.CategoryRequestDto;
+import com.restaurant.pos.ResponseDto.CategoryResponseWithMessDto;
 import com.restaurant.pos.entity.Category;
 import com.restaurant.pos.repository.CategoryRepository;
-import com.restaurant.pos.ResponseDto.DineInResponseWithMessDto;
+
 
 @Service
 public class ICategoryServiceimp implements ICategoryService {
@@ -44,29 +45,28 @@ public class ICategoryServiceimp implements ICategoryService {
     }
 
     @Override
-    public DineInResponseWithMessDto updateCategory(Integer id, CategoryRequestDto categoryDto) {
+    public CategoryResponseWithMessDto updateCategory(Integer id, CategoryRequestDto categoryDto) {
         Category existingCategory = getCategoryById(id);
         
         if (categoryDto.getName() != null) existingCategory.setName(categoryDto.getName());
-        if (categoryDto.getDescription() != null) existingCategory.setDescription(categoryDto.getDescription());
         if (categoryDto.getType() != null) existingCategory.setType(categoryDto.getType());
         if (categoryDto.getIsActive() != null) existingCategory.setIsActive(categoryDto.getIsActive());
         if (categoryDto.getDisplayOrder() != null) existingCategory.setDisplayOrder(categoryDto.getDisplayOrder());
 
         categoryRepository.save(existingCategory);
 
-        DineInResponseWithMessDto response = new DineInResponseWithMessDto();
+        CategoryResponseWithMessDto response = new CategoryResponseWithMessDto();
         response.setMessage("Successfully Category Updated With id : " + id);
         response.setStatus(200);
         return response;
     }
 
     @Override
-    public DineInResponseWithMessDto deleteCategory(Integer id) {
+    public CategoryResponseWithMessDto deleteCategory(Integer id) {
         Category category = getCategoryById(id);
         categoryRepository.delete(category);
         
-        DineInResponseWithMessDto response = new DineInResponseWithMessDto();
+        CategoryResponseWithMessDto response = new CategoryResponseWithMessDto();
         response.setMessage("Successfully Category Deleted with id : " + id);
         response.setStatus(200);
         return response;

@@ -1,11 +1,10 @@
 package com.restaurant.pos.controller;
 
-import java.util.List;
-
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -17,7 +16,7 @@ import com.restaurant.pos.Iservice.IDineInService;
 import com.restaurant.pos.RequestDto.DineInRequestDto;
 import com.restaurant.pos.ResponseDto.DineInResponseDto;
 import com.restaurant.pos.ResponseDto.DineInResponseWithMessDto;
-import com.restaurant.pos.ResponseDto.DineInResponseWithMessID_Dto;
+import com.restaurant.pos.ResponseDto.DineInListResponseDto;
 
 @RestController
 @RequestMapping("/dineIn")
@@ -36,8 +35,8 @@ public class DineInController {
 	}
 
 	@GetMapping()
-	public ResponseEntity<List<DineInResponseWithMessID_Dto>> getAllDineInTable() {
-		return new ResponseEntity<List<DineInResponseWithMessID_Dto>>(dineInService.findDineInTableAll(), HttpStatus.OK);
+	public ResponseEntity<DineInListResponseDto> getAllDineInTable() {
+		return new ResponseEntity<DineInListResponseDto>(dineInService.findDineInTableAll(), HttpStatus.OK);
 	}
 
 	@GetMapping("/{id}")
@@ -51,9 +50,15 @@ public class DineInController {
 	}
 
 	@PutMapping("/{id}")
-	public ResponseEntity<DineInResponseWithMessDto> updateDineInTableById(@RequestBody DineInRequestDto dineInRequestDto,
-			@PathVariable Integer id) {
+	public ResponseEntity<DineInResponseWithMessDto> updateDineInTableById(	@RequestBody DineInRequestDto dineInRequestDto, @PathVariable Integer id) {
 		return new ResponseEntity<DineInResponseWithMessDto>(dineInService.updateDineInTableByID(id, dineInRequestDto),
 				HttpStatus.OK);
 	}
+
+	@PatchMapping("/{id}/{name}")
+	public ResponseEntity<DineInResponseWithMessDto> UpdateDineInTableName(@PathVariable Integer id,@PathVariable String name) {
+		return new ResponseEntity<DineInResponseWithMessDto>(dineInService.updateDineInTableName(id, name),
+				HttpStatus.OK);
+	}
+
 }
