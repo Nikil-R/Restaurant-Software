@@ -67,8 +67,8 @@ const Staff: React.FC = () => {
   const [isHistoryModalOpen, setIsHistoryModalOpen] = useState(false);
   // History Modal State
   const [historyFilter, setHistoryFilter] = useState('All Status');
-  const [expandedHistoryId, setExpandedHistoryId] = useState<string | null>(null);
   const [isExporting, setIsExporting] = useState(false);
+  const [selectedHistoryDetail, setSelectedHistoryDetail] = useState<any>(null);
   
   // Admin Tab State
   const [adminSection, setAdminSection] = useState<'general' | 'policies' | 'audit' | 'requests'>('general');
@@ -889,16 +889,6 @@ const Staff: React.FC = () => {
                     </div>
 
                     <div className="req-card-body-clean">
-                       <div className="req-stats-grid">
-                          <div className="stat-pill-v2">
-                             <span className="pill-label">Available Balance</span>
-                             <span className="pill-value">{req.balance}</span>
-                          </div>
-                          <div className="stat-pill-v2">
-                             <span className="pill-label">Last Absence</span>
-                             <span className="pill-value">{req.recentLeave}</span>
-                          </div>
-                       </div>
                        
                        <div className="req-info-divider"></div>
 
@@ -1257,7 +1247,7 @@ const Staff: React.FC = () => {
                           <div 
                             key={status} 
                             className={`hist-filter-pill ${historyFilter === status ? 'active' : ''}`}
-                            onClick={() => { setHistoryFilter(status); setExpandedHistoryId(null); }}
+                            onClick={() => setHistoryFilter(status)}
                           >
                             {status}
                           </div>
@@ -1279,65 +1269,16 @@ const Staff: React.FC = () => {
                             {filtered.length > 0 ? (
                               filtered.map((leave, idx) => (
                                 <React.Fragment key={`${leave.id}-${idx}`}>
-                                  <tr className={expandedHistoryId === `${leave.id}-${idx}` ? 'expanded' : ''}>
-                                     <td><span className="hist-id" onClick={() => setExpandedHistoryId(expandedHistoryId === `${leave.id}-${idx}` ? null : `${leave.id}-${idx}`)}>{leave.id}</span></td>
+                                  <tr>
+                                     <td><span className="hist-id">{leave.id}</span></td>
                                      <td><strong>{leave.type}</strong></td>
                                      <td>
                                         <div className="hist-dates">{leave.dates}</div>
                                         <div className="hist-sub">3 days</div>
                                      </td>
                                      <td><span className={`status-pill ${leave.color}`}>{leave.status}</span></td>
-                                     <td><button className="btn-view-details" onClick={() => setExpandedHistoryId(expandedHistoryId === `${leave.id}-${idx}` ? null : `${leave.id}-${idx}`)}>{expandedHistoryId === `${leave.id}-${idx}` ? 'Hide' : 'Details'}</button></td>
+                                     <td><button className="btn-view-details" onClick={() => setSelectedHistoryDetail(leave)}>Details</button></td>
                                   </tr>
-                                  {expandedHistoryId === `${leave.id}-${idx}` && (
-                                    <tr className="detail-row">
-                                      <td colSpan={5}>
-                                        <div className="detail-content-luxury">
-                                          <div className="detail-main-layout">
-                                            <div className="detail-info-pane">
-                                              <h4>Application Context: {leave.id}</h4>
-                                              <div className="detail-meta-grid-v2">
-                                                <div className="dm-item-v2"><span>Leave Type</span><strong>{leave.type}</strong></div>
-                                                <div className="dm-item-v2"><span>Period</span><strong>{leave.dates}</strong></div>
-                                                <div className="dm-item-v2"><span>Submission</span><strong>Apr 08, 2025</strong></div>
-                                                <div className="dm-item-v2"><span>Current Status</span><strong style={{color: leave.status === 'Approved' ? '#166534' : leave.status === 'Rejected' ? '#991b1b' : '#9a3412'}}>{leave.status}</strong></div>
-                                              </div>
-                                              <div className="detail-reason-v2">
-                                                <span>Staff Comment:</span>
-                                                <p>Detailed request for {leave.type.toLowerCase()} from {leave.dates}. All current responsibilities and handovers have been documented for review.</p>
-                                              </div>
-                                            </div>
-                                            <div className="detail-timeline-pane">
-                                              <h4>Approval Flow</h4>
-                                              <div className="mini-timeline-v2">
-                                                 <div className={`mt-step ${leave.status === 'Approved' ? 'pass' : leave.status === 'Rejected' ? 'fail' : 'active'}`}>
-                                                    <div className="mt-dot"></div>
-                                                    <div className="mt-data">
-                                                       <span>{leave.status === 'Approved' ? 'Final Approval' : leave.status === 'Rejected' ? 'Application Rejected' : 'Under Review'}</span>
-                                                       <p>{leave.location}</p>
-                                                    </div>
-                                                 </div>
-                                                 <div className="mt-step pass">
-                                                    <div className="mt-dot"></div>
-                                                    <div className="mt-data">
-                                                       <span>Policy verification</span>
-                                                       <p>System automated check passed</p>
-                                                    </div>
-                                                 </div>
-                                                 <div className="mt-step pass">
-                                                    <div className="mt-dot"></div>
-                                                    <div className="mt-data">
-                                                       <span>Request Submitted</span>
-                                                       <p>By {staffData[0].name}</p>
-                                                    </div>
-                                                 </div>
-                                              </div>
-                                            </div>
-                                          </div>
-                                        </div>
-                                      </td>
-                                    </tr>
-                                  )}
                                 </React.Fragment>
                               ))
                             ) : (
@@ -1358,7 +1299,7 @@ const Staff: React.FC = () => {
                })()}
             </div>
             <div className="modal-footer-v">
-               <button className="btn-secondary-v" onClick={() => { setIsHistoryModalOpen(false); setExpandedHistoryId(null); }}>Close History</button>
+               <button className="btn-secondary-v" onClick={() => { setIsHistoryModalOpen(false); }}>Close History</button>
                <button 
                   className={`btn-primary-v ${isExporting ? 'exporting' : ''}`} 
                   onClick={() => { 
@@ -1377,6 +1318,72 @@ const Staff: React.FC = () => {
                     </div>
                   ) : 'Export to PDF'}
                </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Leave Detail Modal */}
+      {selectedHistoryDetail && (
+        <div className="add-staff-overlay">
+          <div className="history-modal-container detail-modal-premium">
+            <div className="modal-header-v luxury">
+               <div className="header-meta">
+                  <ClipboardList size={20} color="#2563eb" />
+                  <div>
+                    <h2>Request Details</h2>
+                    <p>Reference: {selectedHistoryDetail.id}</p>
+                  </div>
+               </div>
+               <button className="btn-close-popover" onClick={() => setSelectedHistoryDetail(null)}><X size={18} /></button>
+            </div>
+            <div className="history-modal-body">
+                <div className="detail-content-luxury no-border">
+                  <div className="detail-main-layout">
+                    <div className="detail-info-pane">
+                      <h4>Application Context: {selectedHistoryDetail.id}</h4>
+                      <div className="detail-meta-grid-v2">
+                        <div className="dm-item-v2"><span>Leave Type</span><strong>{selectedHistoryDetail.type}</strong></div>
+                        <div className="dm-item-v2"><span>Period</span><strong>{selectedHistoryDetail.dates}</strong></div>
+                        <div className="dm-item-v2"><span>Submission</span><strong>Apr 08, 2025</strong></div>
+                        <div className="dm-item-v2"><span>Current Status</span><strong style={{color: selectedHistoryDetail.status === 'Approved' ? '#166534' : selectedHistoryDetail.status === 'Rejected' ? '#991b1b' : '#9a3412'}}>{selectedHistoryDetail.status}</strong></div>
+                      </div>
+                      <div className="detail-reason-v2">
+                        <span>Staff Comment:</span>
+                        <p>Detailed request for {selectedHistoryDetail.type.toLowerCase()} from {selectedHistoryDetail.dates}. All current responsibilities and handovers have been documented for review.</p>
+                      </div>
+                    </div>
+                    <div className="detail-timeline-pane">
+                      <h4>Approval Flow</h4>
+                      <div className="mini-timeline-v2">
+                         <div className={`mt-step ${selectedHistoryDetail.status === 'Approved' ? 'pass' : selectedHistoryDetail.status === 'Rejected' ? 'fail' : 'active'}`}>
+                            <div className="mt-dot"></div>
+                            <div className="mt-data">
+                               <span>{selectedHistoryDetail.status === 'Approved' ? 'Final Approval' : selectedHistoryDetail.status === 'Rejected' ? 'Application Rejected' : 'Under Review'}</span>
+                               <p>{selectedHistoryDetail.location}</p>
+                            </div>
+                         </div>
+                         <div className="mt-step pass">
+                            <div className="mt-dot"></div>
+                            <div className="mt-data">
+                               <span>Policy verification</span>
+                               <p>System automated check passed</p>
+                            </div>
+                         </div>
+                         <div className="mt-step pass">
+                            <div className="mt-dot"></div>
+                            <div className="mt-data">
+                               <span>Request Submitted</span>
+                               <p>By Priya Sharma</p>
+                            </div>
+                         </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+            </div>
+            <div className="modal-footer-v">
+               <button className="btn-secondary-v" onClick={() => setSelectedHistoryDetail(null)}>Close Details</button>
             </div>
           </div>
         </div>
