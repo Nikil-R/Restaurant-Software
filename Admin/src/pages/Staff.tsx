@@ -13,8 +13,8 @@ import {
 const Staff: React.FC = () => {
   const navigate = useNavigate();
   // State Management
-  const [userRole, setUserRole] = useState<'Admin' | 'Cashier'>('Admin');
-  const [activeTab, setActiveTab] = useState('Directory'); 
+  const [userRole, setUserRole] = useState<'Admin' | 'Cashier' | 'Floor Staff'>('Admin');
+  const [activeTab, setActiveTab] = useState(userRole === 'Admin' ? 'Directory' : 'Leave Request'); 
   const [isFilterOpen, setIsFilterOpen] = useState(false);
   const [showAddStaff, setShowAddStaff] = useState(false);
   const [imagePreview, setImagePreview] = useState<string | null>(null);
@@ -128,6 +128,9 @@ const Staff: React.FC = () => {
 
   // Submitted Leaves History (For Cashier View)
   const [submittedLeaves, setSubmittedLeaves] = useState([
+    { id: 'LR-2025-0045', type: 'Casual Leave', dates: 'Apr 12 - Apr 15', status: 'Pending', location: 'Branch Manager Review', color: 'orange' },
+    { id: 'LR-2025-0046', type: 'Sick Leave', dates: 'Apr 10 - Apr 11', status: 'Pending', location: 'Branch Manager Review', color: 'orange' },
+    { id: 'LR-2025-0047', type: 'Comp-off', dates: 'Apr 18 - Apr 18', status: 'Pending', location: 'Branch Manager Review', color: 'orange' },
     { id: 'LR-2025-0038', type: 'Casual Leave', dates: 'Mar 12 - Mar 14', status: 'Approved', location: 'Completed', color: 'green' },
     { id: 'LR-2025-0040', type: 'Sick Leave', dates: 'Feb 05 - Feb 06', status: 'Approved', location: 'Completed', color: 'green' },
     { id: 'LR-2025-0041', type: 'Casual Leave', dates: 'Jan 15 - Jan 15', status: 'Rejected', location: 'HR Operations', color: 'red' }
@@ -148,6 +151,38 @@ const Staff: React.FC = () => {
       { id: 'policy', title: 'Policy pre-check', sub: 'Not yet verified', status: 'pending', icon: 'gray' },
       { id: 'submission', title: 'Submitted for approval', sub: 'Awaiting submission', status: 'pending', icon: 'gray' }
     ]);
+  };
+
+  const systemModules = ['Dashboard', 'POS / Billing', 'Orders', 'Inventory', 'Staff Management', 'Reports', 'Settings'];
+  const availableRoles = ['Senior Cashier', 'Store Manager', 'Cashier', 'Floor Staff'];
+
+  // Permissions state
+  const [rolePermissions, setRolePermissions] = useState(() => {
+    const initial: Record<string, any> = {};
+    availableRoles.forEach(role => {
+      initial[role] = {};
+      systemModules.forEach(module => {
+        initial[role][module] = {
+          create: role === 'Store Manager' || role === 'Senior Cashier',
+          update: role === 'Store Manager' || role === 'Senior Cashier',
+          fetch: true
+        };
+      });
+    });
+    return initial;
+  });
+
+  const handlePermissionToggle = (role: string, module: string, action: 'create' | 'update' | 'fetch') => {
+    setRolePermissions(prev => ({
+      ...prev,
+      [role]: {
+        ...prev[role],
+        [module]: {
+          ...prev[role][module],
+          [action]: !prev[role][module][action]
+        }
+      }
+    }));
   };
 
   const calculateDuration = (start: string, end: string) => {
@@ -323,6 +358,34 @@ const Staff: React.FC = () => {
     }, 2000);
   };
 
+  const handleApproveRequest = (id: string) => {
+    if (userRole !== 'Admin') {
+      showToast('Unauthorized: Only admins can approve requests', 'error');
+      return;
+    }
+    setPendingRequests(prev => prev.filter(p => p.id !== id));
+    setSubmittedLeaves(prev => prev.map(leave => 
+      leave.id === id 
+        ? { ...leave, status: 'Approved', location: 'Completed', color: 'green' } 
+        : leave
+    ));
+    showToast(`Request ${id} approved successfully!`, 'success');
+  };
+
+  const handleDeclineRequest = (id: string) => {
+    if (userRole !== 'Admin') {
+      showToast('Unauthorized: Only admins can decline requests', 'error');
+      return;
+    }
+    setPendingRequests(prev => prev.filter(p => p.id !== id));
+    setSubmittedLeaves(prev => prev.map(leave => 
+      leave.id === id 
+        ? { ...leave, status: 'Rejected', location: 'Manager Refused', color: 'red' } 
+        : leave
+    ));
+    showToast(`Request ${id} rejected`, 'error');
+  };
+
   const handleLogout = () => {
     showToast('Logging out...', 'info');
     setTimeout(() => {
@@ -337,9 +400,7 @@ const Staff: React.FC = () => {
   };
 
   // Fixed Data Definitions
-  const availableRoles = ['Senior Cashier', 'Store Manager', 'Cashier', 'Floor Staff'];
   const statusOptions = ['On Shift', 'Off Shift', 'On Leave'];
-  const systemModules = ['Dashboard', 'POS / Billing', 'Orders', 'Inventory', 'Staff Management', 'Reports', 'Settings'];
 
   const staffData = [
     { name: 'Michael Chang', email: 'michael.c@omnipos.com', role: 'Senior Cashier', status: 'On Shift', shift: '09:00 AM - 05:00 PM', perf: '₹1,24,000 Sales', img: 'https://i.pravatar.cc/150?u=1' },
@@ -402,7 +463,7 @@ const Staff: React.FC = () => {
             ))}
         </nav>
 
-        {activeTab === 'Directory' ? (
+        {activeTab === 'Directory' && userRole === 'Admin' ? (
           <>
             <div className="stats-cards-grid">
               <div className="stat-item-card">
@@ -421,12 +482,10 @@ const Staff: React.FC = () => {
                 <div className="stat-item-trend" style={{color: '#22c55e'}}>+12% vs yesterday</div>
               </div>
               <div 
-                className={`stat-item-card approvals-box ${userRole === 'Admin' ? 'clickable' : ''}`}
+                className={`stat-item-card approvals-box clickable`}
                 onClick={() => {
-                  if (userRole === 'Admin') {
-                    setActiveTab('Admin');
-                    setAdminSection('requests');
-                  }
+                  setActiveTab('Admin');
+                  setAdminSection('requests');
                 }}
               >
                 <div className="stat-item-label"><span>PENDING APPROVALS</span> <Shield size={16} className="icon-red" /></div>
@@ -519,7 +578,7 @@ const Staff: React.FC = () => {
               </aside>
             </div>
           </>
-        ) : activeTab === 'Roles & Access' ? (
+        ) : activeTab === 'Roles & Access' && userRole === 'Admin' ? (
           <div className="roles-full-container">
             <div className="roles-access-container">
               <div className="roles-table-header">
@@ -530,11 +589,30 @@ const Staff: React.FC = () => {
               </div>
 
               <div className="role-search-section">
+                <div className="role-selection-grid-luxury">
+                   {availableRoles.map(role => (
+                      <div 
+                        key={role} 
+                        className={`role-select-card-v2 ${selectedRole === role ? 'active' : ''}`}
+                        onClick={() => handleSelectRole(role)}
+                      >
+                         <div className="role-icon-box">
+                            {role === 'Store Manager' ? <ShieldCheck size={20} /> : <User size={20} />}
+                         </div>
+                         <div className="role-name-stack">
+                            <strong>{role}</strong>
+                            <span>{role === 'Store Manager' ? 'Full Control' : 'Standard Access'}</span>
+                         </div>
+                         <div className="selection-ring"></div>
+                      </div>
+                   ))}
+                </div>
+
                 <div className="role-search-bar">
                   <Search size={18} />
                   <input 
                     type="text" 
-                    placeholder="Search for a role (e.g. Cashier, Manager)..." 
+                    placeholder="Quick search role..." 
                     value={roleSearchQuery}
                     onChange={(e) => {
                       setRoleSearchQuery(e.target.value);
@@ -551,7 +629,7 @@ const Staff: React.FC = () => {
                     </div>
                   )}
                 </div>
-                {selectedRole && <button className="btn-save-permissions">Save Changes</button>}
+                {selectedRole && <button className="btn-save-permissions" onClick={() => showToast(`Permissions updated for ${selectedRole}`, 'success')}>Save Changes</button>}
               </div>
 
               {selectedRole ? (
@@ -569,10 +647,14 @@ const Staff: React.FC = () => {
                       {systemModules.map((module) => (
                         <tr key={module}>
                           <td className="module-name-cell"><strong>{module}</strong></td>
-                          {['create', 'update', 'fetch'].map((action) => (
+                          {(['create', 'update', 'fetch'] as const).map((action) => (
                             <td key={action} className="text-center">
                               <label className="switch">
-                                <input type="checkbox" defaultChecked={action === 'fetch'} />
+                                <input 
+                                  type="checkbox" 
+                                  checked={rolePermissions[selectedRole][module][action]} 
+                                  onChange={() => handlePermissionToggle(selectedRole, module, action)}
+                                />
                                 <span className="slider round"></span>
                               </label>
                             </td>
@@ -742,7 +824,7 @@ const Staff: React.FC = () => {
                         <span className="count-badge">{submittedLeaves.length}</span>
                       </div>
                       <div className="submitted-leaves-list">
-                        {submittedLeaves.map(leave => (
+                        {submittedLeaves.slice(0, 4).map(leave => (
                           <div key={leave.id} className="submitted-leave-item">
                             <div className="leave-item-top">
                               <span className="leave-id">{leave.id}</span>
@@ -762,12 +844,6 @@ const Staff: React.FC = () => {
                       <button className="btn-view-all-history" onClick={() => setIsHistoryModalOpen(true)}>View Full History <ChevronRight size={14}/></button>
                     </div>
 
-                    <div className="leave-sidebar-card help-card">
-                      <div className="help-icon"><Info size={20} /></div>
-                      <h4>Need help with leave?</h4>
-                      <p>Check the company leave policy or contact HR for emergency leave extensions.</p>
-                      <button className="btn-link">Read Policy</button>
-                    </div>
                   </div>
                 </div>
                 <div className="leave-footer-actions">
@@ -781,7 +857,7 @@ const Staff: React.FC = () => {
               </>
             )}
           </div>
-        ) : activeTab === 'Admin' ? (
+        ) : activeTab === 'Admin' && userRole === 'Admin' ? (
           /* ---- ADMIN TAB - MINIMALIST VIEW ---- */
           <div className="admin-tab-container-minimal">
             <div className="admin-requests-container-minimal">
@@ -848,14 +924,8 @@ const Staff: React.FC = () => {
                     </div>
 
                     <div className="req-card-footer-luxury">
-                       <button className="btn-reject-luxury" onClick={() => {
-                         setPendingRequests(prev => prev.filter(p => p.id !== req.id));
-                         showToast(`Request ${req.id} rejected`, 'error');
-                       }}>Decline</button>
-                       <button className="btn-approve-luxury" onClick={() => {
-                         setPendingRequests(prev => prev.filter(p => p.id !== req.id));
-                         showToast(`Request ${req.id} approved successfully!`, 'success');
-                       }}>Approve Request</button>
+                       <button className="btn-reject-luxury" onClick={() => handleDeclineRequest(req.id)}>Decline</button>
+                       <button className="btn-approve-luxury" onClick={() => handleApproveRequest(req.id)}>Approve Request</button>
                     </div>
                   </div>
                 ))}

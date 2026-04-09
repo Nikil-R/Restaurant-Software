@@ -1232,12 +1232,84 @@
 /* PERMISSIONS SEARCH BAR */
 
 .role-search-section {
-    padding: 20px 24px;
+    padding: 24px;
     background: white;
     border-bottom: 1px solid #f1f5f9;
     display: flex;
+    flex-direction: column;
+    gap: 24px;
+}
+
+.role-selection-grid-luxury {
+    display: flex;
     gap: 16px;
+    width: 100%;
+    padding: 2px;
+}
+
+.role-select-card-v2 {
+    flex: 1;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 16px;
+    padding: 16px;
+    cursor: pointer;
+    position: relative;
+    transition: all 0.2s ease;
+    display: flex;
     align-items: center;
+    gap: 16px;
+}
+
+.role-select-card-v2:hover {
+    background: #f1f5f9;
+    border-color: #cbd5e1;
+}
+
+.role-select-card-v2.active {
+    background: white;
+    border-color: #2563eb;
+    box-shadow: 0 4px 12px rgba(37, 99, 235, 0.1);
+}
+
+.role-icon-box {
+    width: 44px;
+    height: 44px;
+    background: white;
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #64748b;
+    border: 1px solid #e2e8f0;
+    transition: all 0.2s ease;
+}
+
+.role-select-card-v2.active .role-icon-box {
+    background: #2563eb;
+    color: white;
+    border-color: #2563eb;
+}
+
+.role-name-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.role-name-stack strong {
+    font-size: 14px;
+    color: #0f172a;
+    transition: all 0.2s ease;
+}
+
+.role-name-stack span {
+    font-size: 11px;
+    color: #94a3b8;
+}
+
+.role-select-card-v2.active .role-name-stack strong {
+    color: #2563eb;
 }
 
 .role-search-bar {
