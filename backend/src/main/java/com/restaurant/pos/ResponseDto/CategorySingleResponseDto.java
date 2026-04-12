@@ -1,33 +1,23 @@
 package com.restaurant.pos.ResponseDto;
 
-import com.restaurant.pos.entity.Category;
-
 public class CategorySingleResponseDto {
-    private String message;
-    private Integer status;
-    private Category data;
 
-    public String getMessage() {
-        return message;
-    }
+	private Integer categoryId;
+	private String name;
 
-    public void setMessage(String message) {
-        this.message = message;
-    }
+	public Integer getCategoryId() {
+		return categoryId;
+	}
 
-    public Integer getStatus() {
-        return status;
-    }
+	public void setCategoryId(Integer categoryId) {
+		this.categoryId = categoryId;
+	}
 
-    public void setStatus(Integer status) {
-        this.status = status;
-    }
+	public String getName() {
+		return name;
+	}
 
-    public Category getData() {
-        return data;
-    }
-
-    public void setData(Category data) {
-        this.data = data;
-    }
+	public void setName(String name) {
+		this.name = name;
+	}
 }

@@ -24,6 +24,9 @@ public class AuthTokenFilter extends OncePerRequestFilter {
     @Autowired
     private UserDetailsServiceImpl userDetailsService;
 
+    @Autowired
+    private com.restaurant.pos.Iservice.ITokenService tokenService;
+
     private static final Logger logger = LoggerFactory.getLogger(AuthTokenFilter.class);
     
     @Override
@@ -32,6 +35,16 @@ public class AuthTokenFilter extends OncePerRequestFilter {
         try {
             String jwt = parseJwt(request);
             if (jwt != null && jwtUtils.validateJwtToken(jwt)) {
+                // Check if token exists and is active in database
+                boolean isActive = tokenService.findByAccessToken(jwt)
+                        .map(t -> t.getIsActive())
+                        .orElse(false);
+
+                if (!isActive) {
+                    filterChain.doFilter(request, response);
+                    return;
+                }
+
                 String email = jwtUtils.getUserNameFromJwtToken(jwt);
 
                 UserDetails userDetails = userDetailsService.loadUserByUsername(email);

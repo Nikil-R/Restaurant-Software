@@ -80,9 +80,10 @@ public class OrderTable {
     @Column(nullable = false, updatable = false)
     private LocalDateTime created_at;
 
-    private String created_by;
-
-    private String updated_by;
+    // this shld hv relationship wit SignUpUser.java
+//    private String created_by;
+//
+//    private String updated_by; // ip address is hardcooded check
 
     @Column(nullable = false)
     private LocalDateTime updated_at;
@@ -237,22 +238,6 @@ public class OrderTable {
 
     public void setCreated_at(LocalDateTime created_at) {
         this.created_at = created_at;
-    }
-
-    public String getCreated_by() {
-        return created_by;
-    }
-
-    public void setCreated_by(String created_by) {
-        this.created_by = created_by;
-    }
-
-    public String getUpdated_by() {
-        return updated_by;
-    }
-
-    public void setUpdated_by(String updated_by) {
-        this.updated_by = updated_by;
     }
 
     public LocalDateTime getUpdated_at() {

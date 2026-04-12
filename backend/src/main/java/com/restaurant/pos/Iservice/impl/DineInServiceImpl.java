@@ -73,13 +73,13 @@ public class DineInServiceImpl implements IDineInService {
 		return modelmapper.map(dineInEntity, DineInResponseDto.class);
 	}
 
-	@Override
+	@Override// Here when you delete Dine_inTable with ID
 	public DineInResponseWithMessDto deleteDineInTableById(Integer id) {
 		DineIn dineInEntity = DineInrepo.findById(id)
 				.orElseThrow(() -> new DineInTableIsNotFoundException("DINEIn_Table not found with id :" + id));
 		
-		dineInEntity.setIs_active(false);
-		DineInrepo.save(dineInEntity);
+		dineInEntity.setIs_active(false);// Its Soft deletes not from DB
+		DineInrepo.save(dineInEntity);// its sets as INACTIVE
 		
 		DineInResponseWithMessDto response = new DineInResponseWithMessDto();
 		response.setMessage("Successfully DINEIn_Table Deleted with id : " + id);

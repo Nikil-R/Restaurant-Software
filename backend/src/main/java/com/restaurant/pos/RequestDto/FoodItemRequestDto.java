@@ -15,6 +15,7 @@ public class FoodItemRequestDto {
 	private Boolean availableDineIn;
 	private Boolean availableTakeaway;
 	private Boolean availableDelivery;
+	private Boolean clearImage;
 
 	// Getters and Setters
 	public Integer getCategoryId() {
@@ -104,4 +105,13 @@ public class FoodItemRequestDto {
 	public void setAvailableDelivery(Boolean availableDelivery) {
 		this.availableDelivery = availableDelivery;
 	}
+
+	public Boolean getClearImage() {
+		return clearImage;
+	}
+
+	public void setClearImage(Boolean clearImage) {
+		this.clearImage = clearImage;
+	}
+
 }

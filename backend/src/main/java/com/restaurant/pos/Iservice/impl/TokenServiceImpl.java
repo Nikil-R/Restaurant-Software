@@ -1,5 +1,6 @@
 package com.restaurant.pos.Iservice.impl;
 
+import java.util.Optional;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -20,5 +21,10 @@ public class TokenServiceImpl implements ITokenService {
     @Override
     public void saveToken(Token token) {
         tokenRepo.save(token);
+    }
+
+    @Override
+    public Optional<Token> findByAccessToken(String token) {
+        return tokenRepo.findByAccessToken(token);
     }
 }
