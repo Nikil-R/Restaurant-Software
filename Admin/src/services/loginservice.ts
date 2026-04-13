@@ -5,6 +5,23 @@
 import { authAPI } from '../utils/api'
 
 // ========================================
+// Validation Functions
+// ========================================
+const isValidEmail = (email: string): boolean => {
+  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+  return emailRegex.test(email)
+}
+
+const isValidPhoneNumber = (phone: string): boolean => {
+  const phoneRegex = /^[0-9]{10,15}$/
+  return phoneRegex.test(phone.replace(/[\s\-()]/g, ''))
+}
+
+const isValidIdentifier = (identifier: string): boolean => {
+  return isValidEmail(identifier) || isValidPhoneNumber(identifier)
+}
+
+// ========================================
 // Types & Interfaces
 // ========================================
 interface LoginCredentials {
@@ -45,6 +62,28 @@ class LoginService {
    * Login user with credentials
    */
   async login(credentials: LoginCredentials): Promise<LoginResponse> {
+    // Validate identifier (email or phone)
+    if (!credentials.identifier || !credentials.password) {
+      return {
+        success: false,
+        message: 'Please enter both email/phone and password',
+      }
+    }
+
+    if (!isValidIdentifier(credentials.identifier)) {
+      return {
+        success: false,
+        message: 'Please enter a valid email address or phone number',
+      }
+    }
+
+    if (!credentials.password || credentials.password.trim().length < 4) {
+      return {
+        success: false,
+        message: 'Password must be at least 4 characters',
+      }
+    }
+
     try {
       const result = await authAPI.login(credentials.identifier, credentials.password)
 
@@ -369,6 +408,9 @@ export {
   LoginService,
   RoutingService,
   AuthContextManager,
+  isValidEmail,
+  isValidPhoneNumber,
+  isValidIdentifier,
 }
 
 // ========================================

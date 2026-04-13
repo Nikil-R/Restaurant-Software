@@ -65,11 +65,11 @@ const Login: React.FC = () => {
               {error && <div style={{ color: '#e11d48', fontSize: 13, fontWeight: 600, marginBottom: 12 }}>{error}</div>}
               
               <div className="field">
-                <label className="label">Email Address</label>
+                <label className="label">Email or Phone Number</label>
                 <input 
-                  type="email" 
+                  type="text" 
                   className="input" 
-                  placeholder="admin@os" 
+                  placeholder="Enter email or phone number" 
                   value={email} 
                   onChange={e => setEmail(e.target.value)} 
                   required 
