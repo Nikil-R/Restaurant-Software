@@ -1,0 +1,205 @@
+package com.restaurant.pos.entity;
+
+import java.time.LocalDateTime;
+
+import com.fasterxml.jackson.annotation.JsonPropertyOrder;
+import com.restaurant.pos.Enum.FoodType;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.PrePersist;
+import jakarta.persistence.PreUpdate;
+import jakarta.persistence.Table;
+
+@Entity
+@Table(name = "food_item_table")
+@JsonPropertyOrder({"foodItemId" ,"category", "name", "description", "sku", "mrp", "price", "taxRate", "imageUrl", "type", "availableDineIn", "availableTakeaway", "availableDelivery", "created_at", "updated_at" })
+public class FoodItem {
+
+	@Id
+	@GeneratedValue(strategy = GenerationType.IDENTITY)
+	@Column(unique = true)
+	private Integer foodItemId;
+
+	@ManyToOne
+	@JoinColumn(name = "category_id", nullable = false)
+	private Category category;
+
+	@Column(nullable = false)
+	private String name;
+
+	private String description;
+
+	private String sku;
+
+	private Double mrp;
+
+	@Column(nullable = false)
+	private Double price;
+
+    @Column(name = "image_url")
+    private String imageUrl;
+
+//    @Column(name = "s3_key")
+//    private String s3Key;
+
+	@Enumerated(EnumType.STRING)
+	@Column(nullable = false)
+	private FoodType type;
+
+	@Column(name = "available_dine_in", nullable = false)
+	private Boolean availableDineIn = true;
+
+	@Column(name = "available_takeaway", nullable = false)
+	private Boolean availableTakeaway = true;
+
+	@Column(name = "available_delivery", nullable = false)
+	private Boolean availableDelivery = true;
+
+	@Column(nullable = false, updatable = false)
+	private LocalDateTime created_at;
+
+	@Column(nullable = false)
+	private LocalDateTime updated_at;  
+
+	@PrePersist
+	public void onCreate() {
+		this.created_at = LocalDateTime.now();
+		this.updated_at = LocalDateTime.now();
+	}
+
+	@PreUpdate
+	public void onUpdate() {
+		this.updated_at = LocalDateTime.now();
+	}
+
+	// Getters and Setters
+	public Integer getFoodItemId() {
+		return foodItemId;
+	}
+
+	public void setFoodItemId(Integer foodItemId) {
+		this.foodItemId = foodItemId;
+	}
+
+	public Category getCategory() {
+		return category;
+	}
+
+	public void setCategory(Category category) {
+		this.category = category;
+	}
+
+	public String getName() {
+		return name;
+	}
+
+	public void setName(String name) {
+		this.name = name;
+	}
+
+	public String getDescription() {
+		return description;
+	}
+
+	public void setDescription(String description) {
+		this.description = description;
+	}
+
+	public String getSku() {
+		return sku;
+	}
+
+	public void setSku(String sku) {
+		this.sku = sku;
+	}
+
+	public Double getMrp() {
+		return mrp;
+	}
+
+	public void setMrp(Double mrp) {
+		this.mrp = mrp;
+	}
+
+	public Double getPrice() {
+		return price;
+	}
+
+	public void setPrice(Double price) {
+		this.price = price;
+	}
+
+    public String getImageUrl() {
+        return imageUrl;
+    }
+
+    public void setImageUrl(String imageUrl) {
+        this.imageUrl = imageUrl;
+    }
+
+//    public String getS3Key() {
+//        return s3Key;
+//    }
+//
+//    public void setS3Key(String s3Key) {
+//        this.s3Key = s3Key;
+//    }
+
+	public FoodType getType() {
+		return type;
+	}
+
+	public void setType(FoodType type) {
+		this.type = type;
+	}
+
+	public Boolean getAvailableDineIn() {
+		return availableDineIn;
+	}
+
+	public void setAvailableDineIn(Boolean availableDineIn) {
+		this.availableDineIn = availableDineIn;
+	}
+
+	public Boolean getAvailableTakeaway() {
+		return availableTakeaway;
+	}
+
+	public void setAvailableTakeaway(Boolean availableTakeaway) {
+		this.availableTakeaway = availableTakeaway;
+	}
+
+	public Boolean getAvailableDelivery() {
+		return availableDelivery;
+	}
+
+	public void setAvailableDelivery(Boolean availableDelivery) {
+		this.availableDelivery = availableDelivery;
+	}
+
+	public LocalDateTime getCreated_at() {
+		return created_at;
+	}
+
+	public void setCreated_at(LocalDateTime created_at) {
+		this.created_at = created_at;
+	}
+
+	public LocalDateTime getUpdated_at() {
+		return updated_at;
+	}
+
+	public void setUpdated_at(LocalDateTime updated_at) {
+		this.updated_at = updated_at;
+	}
+
+	
+}
