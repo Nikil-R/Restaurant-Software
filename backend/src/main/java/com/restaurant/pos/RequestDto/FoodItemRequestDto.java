@@ -1,6 +1,7 @@
 package com.restaurant.pos.RequestDto;
 
 import com.restaurant.pos.Enum.FoodType;
+import org.springframework.web.multipart.MultipartFile;
 
 public class FoodItemRequestDto {
 	private Integer categoryId;
@@ -9,12 +10,12 @@ public class FoodItemRequestDto {
 	private String sku;
 	private Double mrp;
 	private Double price;
-	private Double taxRate;
-	private String imageUrl;
+	private MultipartFile imageFile;
 	private FoodType type;
 	private Boolean availableDineIn;
 	private Boolean availableTakeaway;
 	private Boolean availableDelivery;
+	private Boolean clearImage;
 
 	// Getters and Setters
 	public Integer getCategoryId() {
@@ -65,20 +66,12 @@ public class FoodItemRequestDto {
 		this.price = price;
 	}
 
-	public Double getTaxRate() {
-		return taxRate;
+	public MultipartFile getImageFile() {
+		return imageFile;
 	}
 
-	public void setTaxRate(Double taxRate) {
-		this.taxRate = taxRate;
-	}
-
-	public String getImageUrl() {
-		return imageUrl;
-	}
-
-	public void setImageUrl(String imageUrl) {
-		this.imageUrl = imageUrl;
+	public void setImageFile(MultipartFile imageFile) {
+		this.imageFile = imageFile;
 	}
 
 	public FoodType getType() {
@@ -112,4 +105,13 @@ public class FoodItemRequestDto {
 	public void setAvailableDelivery(Boolean availableDelivery) {
 		this.availableDelivery = availableDelivery;
 	}
+
+	public Boolean getClearImage() {
+		return clearImage;
+	}
+
+	public void setClearImage(Boolean clearImage) {
+		this.clearImage = clearImage;
+	}
+
 }

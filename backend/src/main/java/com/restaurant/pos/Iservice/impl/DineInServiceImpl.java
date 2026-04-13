@@ -12,7 +12,8 @@ import com.restaurant.pos.Iservice.IDineInService;
 import com.restaurant.pos.RequestDto.DineInRequestDto;
 import com.restaurant.pos.ResponseDto.DineInResponseDto;
 import com.restaurant.pos.ResponseDto.DineInResponseWithMessDto;
-import com.restaurant.pos.ResponseDto.DineInResponseWithMessID_Dto;
+import com.restaurant.pos.ResponseDto.DineInDetailsDto;
+import com.restaurant.pos.ResponseDto.DineInListResponseDto;
 import com.restaurant.pos.entity.DineIn;
 import com.restaurant.pos.repository.DineIn_Repository;
 
@@ -48,20 +49,20 @@ public class DineInServiceImpl implements IDineInService {
 	}
 
 	@Override
-	public List<DineInResponseWithMessID_Dto> findDineInTableAll() {
+	public DineInListResponseDto findDineInTableAll() {
 
-		List<DineInResponseWithMessID_Dto> dineInResponseWithMessIDDtosList = new ArrayList<DineInResponseWithMessID_Dto>();
+		List<DineInDetailsDto> detailsList = new ArrayList<>();
 
 		List<DineIn> dineInLis = DineInrepo.findAll();
 		for (DineIn c : dineInLis) {
-			DineInResponseWithMessID_Dto dineInResponseWithMessID_Dto = new DineInResponseWithMessID_Dto();
-			dineInResponseWithMessID_Dto.setTableID(c.getDineIn_Id());
-			dineInResponseWithMessID_Dto.setMessage("Successfully DineIn_Table details are fetched");
-			
-			dineInResponseWithMessIDDtosList.add(dineInResponseWithMessID_Dto);
+			detailsList.add(new DineInDetailsDto(c.getDineIn_Id(), c.getName()));
 		}
 		
-		return dineInResponseWithMessIDDtosList;
+		DineInListResponseDto response = new DineInListResponseDto();
+		response.setMessage("Successfully DineIn_Table details are fetched");
+		response.setStatus(200);
+		response.setDetails(detailsList);
+		return response;
 	}
 
 	@Override
@@ -72,11 +73,13 @@ public class DineInServiceImpl implements IDineInService {
 		return modelmapper.map(dineInEntity, DineInResponseDto.class);
 	}
 
-	@Override
+	@Override// Here when you delete Dine_inTable with ID
 	public DineInResponseWithMessDto deleteDineInTableById(Integer id) {
-		DineInrepo.findById(id)
+		DineIn dineInEntity = DineInrepo.findById(id)
 				.orElseThrow(() -> new DineInTableIsNotFoundException("DINEIn_Table not found with id :" + id));
-		DineInrepo.deleteById(id);
+		
+		dineInEntity.setIs_active(false);// Its Soft deletes not from DB
+		DineInrepo.save(dineInEntity);// its sets as INACTIVE
 		
 		DineInResponseWithMessDto response = new DineInResponseWithMessDto();
 		response.setMessage("Successfully DINEIn_Table Deleted with id : " + id);
@@ -95,6 +98,12 @@ public class DineInServiceImpl implements IDineInService {
 			dineInEntity.setName(dineInReq.getName());
 		}
 		if (dineInReq.getIs_active() != null) {
+			if (dineInReq.getIs_active() && Boolean.TRUE.equals(dineInEntity.getIs_active())) {
+				DineInResponseWithMessDto response = new DineInResponseWithMessDto();
+				response.setMessage("Table ID " + id + " is already is Active.");
+				response.setStatus(400);
+				return response;
+			}
 			dineInEntity.setIs_active(dineInReq.getIs_active());
 		}
 
@@ -104,6 +113,19 @@ public class DineInServiceImpl implements IDineInService {
 		response.setMessage("Successfully DINEIn_Table Updated With id : " + id);
 		response.setStatus(200);
 		return response;
+	}
+
+	@Override
+	public DineInResponseWithMessDto updateDineInTableName(Integer id, String TableName) {
+		DineIn dineInEntity = DineInrepo.findById(id)
+			.orElseThrow(() -> new DineInTableIsNotFoundException("DINEIn_Table not found with id :" + id));
+		dineInEntity.setName(TableName);
+		DineInrepo.save(dineInEntity);
+		
+		DineInResponseWithMessDto MessDto = modelmapper.map(dineInEntity, DineInResponseWithMessDto.class);
+		MessDto.setMessage("DINEIn_TableName is Updated to:  "+TableName);
+		MessDto.setStatus(200);
+		return MessDto;
 	}
 
 

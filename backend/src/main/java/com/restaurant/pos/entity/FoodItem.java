@@ -20,129 +20,122 @@ import jakarta.persistence.Table;
 
 @Entity
 @Table(name = "food_item_table")
-//@JsonPropertyOrder({ "category", "name", "description", "sku", "mrp", "price", "taxRate", "imageUrl", "type", "availableDineIn", "availableTakeaway", "availableDelivery", "created_at", "updated_at", "foodItemId" })
+@JsonPropertyOrder({"foodItemId" ,"category", "name", "description", "sku", "mrp", "price", "taxRate", "imageUrl", "type", "availableDineIn", "availableTakeaway", "availableDelivery", "created_at", "updated_at" })
 public class FoodItem {
 
-    @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Integer foodItemId;
+	@Id
+	@GeneratedValue(strategy = GenerationType.IDENTITY)
+	@Column(unique = true)
+	private Integer foodItemId;
 
-    @ManyToOne
-    @JoinColumn(name = "category_id", nullable = false)
-    private Category category;
+	@ManyToOne
+	@JoinColumn(name = "category_id", nullable = false)
+	private Category category;
 
-    @Column(nullable = false)
-    private String name;
+	@Column(nullable = false)
+	private String name;
 
-    private String description;
+	private String description;
 
-    private String sku;
+	private String sku;
 
-    private Double mrp;
+	private Double mrp;
 
-    @Column(nullable = false)
-    private Double price;
-
-    @Column(name = "tax_rate")
-    private Double taxRate;
+	@Column(nullable = false)
+	private Double price;
 
     @Column(name = "image_url")
     private String imageUrl;
 
-    @Enumerated(EnumType.STRING)
-    @Column(nullable = false)
-    private FoodType type;
+//    @Column(name = "s3_key")
+//    private String s3Key;
 
-    @Column(name = "available_dine_in")
-    private Boolean availableDineIn = true;
+	@Enumerated(EnumType.STRING)
+	@Column(nullable = false)
+	private FoodType type;
 
-    @Column(name = "available_takeaway")
-    private Boolean availableTakeaway = true;
+	@Column(name = "available_dine_in", nullable = false)
+	private Boolean availableDineIn = true;
 
-    @Column(name = "available_delivery")
-    private Boolean availableDelivery = true;
+	@Column(name = "available_takeaway", nullable = false)
+	private Boolean availableTakeaway = true;
 
-    @Column(nullable = false, updatable = false)
-    private LocalDateTime created_at;
+	@Column(name = "available_delivery", nullable = false)
+	private Boolean availableDelivery = true;
 
-    @Column(nullable = false)
-    private LocalDateTime updated_at;
+	@Column(nullable = false, updatable = false)
+	private LocalDateTime created_at;
 
-    @PrePersist
-    public void onCreate() {
-        this.created_at = LocalDateTime.now();
-        this.updated_at = LocalDateTime.now();
-    }
+	@Column(nullable = false)
+	private LocalDateTime updated_at;  
 
-    @PreUpdate
-    public void onUpdate() {
-        this.updated_at = LocalDateTime.now();
-    }
+	@PrePersist
+	public void onCreate() {
+		this.created_at = LocalDateTime.now();
+		this.updated_at = LocalDateTime.now();
+	}
 
-    // Getters and Setters
-    public Integer getFoodItemId() {
-        return foodItemId;
-    }
+	@PreUpdate
+	public void onUpdate() {
+		this.updated_at = LocalDateTime.now();
+	}
 
-    public void setFoodItemId(Integer foodItemId) {
-        this.foodItemId = foodItemId;
-    }
+	// Getters and Setters
+	public Integer getFoodItemId() {
+		return foodItemId;
+	}
 
-    public Category getCategory() {
-        return category;
-    }
+	public void setFoodItemId(Integer foodItemId) {
+		this.foodItemId = foodItemId;
+	}
 
-    public void setCategory(Category category) {
-        this.category = category;
-    }
+	public Category getCategory() {
+		return category;
+	}
 
-    public String getName() {
-        return name;
-    }
+	public void setCategory(Category category) {
+		this.category = category;
+	}
 
-    public void setName(String name) {
-        this.name = name;
-    }
+	public String getName() {
+		return name;
+	}
 
-    public String getDescription() {
-        return description;
-    }
+	public void setName(String name) {
+		this.name = name;
+	}
 
-    public void setDescription(String description) {
-        this.description = description;
-    }
+	public String getDescription() {
+		return description;
+	}
 
-    public String getSku() {
-        return sku;
-    }
+	public void setDescription(String description) {
+		this.description = description;
+	}
 
-    public void setSku(String sku) {
-        this.sku = sku;
-    }
+	public String getSku() {
+		return sku;
+	}
 
-    public Double getMrp() {
-        return mrp;
-    }
+	public void setSku(String sku) {
+		this.sku = sku;
+	}
 
-    public void setMrp(Double mrp) {
-        this.mrp = mrp;
-    }
+	public Double getMrp() {
+		return mrp;
+	}
 
-    public Double getPrice() {
-        return price;
-    }
+	public void setMrp(Double mrp) {
+		this.mrp = mrp;
+	}
 
-    public void setPrice(Double price) {
-        this.price = price;
-    }
+	public Double getPrice() {
+		return price;
+	}
 
-    public Double getTaxRate() {
-        return taxRate;
-    }
-
-    public void setTaxRate(Double taxRate) {
-        this.taxRate = taxRate;
-    }
+	public void setPrice(Double price) {
+		this.price = price;
+	}
 
     public String getImageUrl() {
         return imageUrl;
@@ -152,51 +145,61 @@ public class FoodItem {
         this.imageUrl = imageUrl;
     }
 
-    public FoodType getType() {
-        return type;
-    }
+//    public String getS3Key() {
+//        return s3Key;
+//    }
+//
+//    public void setS3Key(String s3Key) {
+//        this.s3Key = s3Key;
+//    }
 
-    public void setType(FoodType type) {
-        this.type = type;
-    }
+	public FoodType getType() {
+		return type;
+	}
 
-    public Boolean getAvailableDineIn() {
-        return availableDineIn;
-    }
+	public void setType(FoodType type) {
+		this.type = type;
+	}
 
-    public void setAvailableDineIn(Boolean availableDineIn) {
-        this.availableDineIn = availableDineIn;
-    }
+	public Boolean getAvailableDineIn() {
+		return availableDineIn;
+	}
 
-    public Boolean getAvailableTakeaway() {
-        return availableTakeaway;
-    }
+	public void setAvailableDineIn(Boolean availableDineIn) {
+		this.availableDineIn = availableDineIn;
+	}
 
-    public void setAvailableTakeaway(Boolean availableTakeaway) {
-        this.availableTakeaway = availableTakeaway;
-    }
+	public Boolean getAvailableTakeaway() {
+		return availableTakeaway;
+	}
 
-    public Boolean getAvailableDelivery() {
-        return availableDelivery;
-    }
+	public void setAvailableTakeaway(Boolean availableTakeaway) {
+		this.availableTakeaway = availableTakeaway;
+	}
 
-    public void setAvailableDelivery(Boolean availableDelivery) {
-        this.availableDelivery = availableDelivery;
-    }
+	public Boolean getAvailableDelivery() {
+		return availableDelivery;
+	}
 
-    public LocalDateTime getCreated_at() {
-        return created_at;
-    }
+	public void setAvailableDelivery(Boolean availableDelivery) {
+		this.availableDelivery = availableDelivery;
+	}
 
-    public void setCreated_at(LocalDateTime created_at) {
-        this.created_at = created_at;
-    }
+	public LocalDateTime getCreated_at() {
+		return created_at;
+	}
 
-    public LocalDateTime getUpdated_at() {
-        return updated_at;
-    }
+	public void setCreated_at(LocalDateTime created_at) {
+		this.created_at = created_at;
+	}
 
-    public void setUpdated_at(LocalDateTime updated_at) {
-        this.updated_at = updated_at;
-    }
+	public LocalDateTime getUpdated_at() {
+		return updated_at;
+	}
+
+	public void setUpdated_at(LocalDateTime updated_at) {
+		this.updated_at = updated_at;
+	}
+
+	
 }

@@ -1,7 +1,6 @@
 package com.restaurant.pos.Iservice.impl;
 
 import java.time.LocalDateTime;
-import java.util.Date;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -56,7 +55,7 @@ public class AuthServiceImpl implements AuthService {
 	}
 
 	@Override
-	public Object authenticateUser(LoginRequest loginRequest) {
+	public JwtResponse authenticateUser(LoginRequest loginRequest) {
 
 		Authentication authentication = authenticationManager.authenticate(
 				new UsernamePasswordAuthenticationToken(loginRequest.getIdentifier(), loginRequest.getPassword()));
@@ -81,6 +80,20 @@ public class AuthServiceImpl implements AuthService {
 		tokenService.saveToken(token);
 		
 		return new JwtResponse(jwt);
+	}
+
+	@Override
+	public MessageResponse logoutUser(HttpServletRequest request) {
+		String headerAuth = request.getHeader("Authorization");
+		if (headerAuth != null && headerAuth.startsWith("Bearer ")) {
+			String jwt = headerAuth.substring(7);
+			tokenService.findByAccessToken(jwt).ifPresent(token -> {
+				token.setIsActive(false);
+				tokenService.saveToken(token);
+			});
+		}
+		SecurityContextHolder.clearContext();
+		return new MessageResponse(200, "Logout successful");
 	}
 
 	@Override

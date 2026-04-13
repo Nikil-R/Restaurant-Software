@@ -24,120 +24,111 @@ import jakarta.persistence.Table;
 @Table(name = "category_table")
 public class Category {
 
-    @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Integer categoryId;
+	@Id
+	@GeneratedValue(strategy = GenerationType.IDENTITY)
+	private Integer categoryId;
 
-    @Column(nullable = false)
-    private String name;
+	@Column(nullable = false)
+	private String name;
 
-    private String description;
+	@Column(name = "is_active")
+	private Boolean isActive = true;
 
-    @Column(name = "is_active")
-    private Boolean isActive = true;
+	@Column(name = "display_order", unique = true)
+	private Integer displayOrder; // Team lead said to add Unique;
 
-    @Column(name = "display_order")
-    private Integer displayOrder;
+	@Enumerated(EnumType.STRING)
+	@Column(nullable = false)
+	private CategoryType type;
 
-    @Enumerated(EnumType.STRING)
-    @Column(nullable = false)
-    private CategoryType type;
-
-    @Column(nullable = false, updatable = false)
-    private LocalDateTime created_at;
+	@Column(nullable = false, updatable = false)
+	private LocalDateTime created_at;
 
 //    private String created_by; // To be linked with User entity later
 
 //    private String updated_by; // To be linked with User entity later
 
-    @Column(nullable = false)
-    private LocalDateTime updated_at;
+	@Column(nullable = false)
+	private LocalDateTime updated_at;
 
-    @OneToMany(mappedBy = "category", cascade = CascadeType.ALL)
-    @JsonIgnore
-    private List<FoodItem> foodItems;
+	@OneToMany(mappedBy = "category", cascade = CascadeType.ALL)
+	@JsonIgnore
+	private List<FoodItem> foodItems;
 
-    @PrePersist
-    public void onCreate() {
-        this.created_at = LocalDateTime.now();
-        this.updated_at = LocalDateTime.now();
-    }
+	@PrePersist
+	public void onCreate() {
+		this.created_at = LocalDateTime.now();
+		this.updated_at = LocalDateTime.now();
+	}
 
-    @PreUpdate
-    public void onUpdate() {
-        this.updated_at = LocalDateTime.now();
-    }
+	@PreUpdate
+	public void onUpdate() {
+		this.updated_at = LocalDateTime.now();
+	}
 
-    // Getters and Setters
-    public Integer getCategoryId() {
-        return categoryId;
-    }
+	// Getters and Setters
+	public Integer getCategoryId() {
+		return categoryId;
+	}
 
-    public void setCategoryId(Integer categoryId) {
-        this.categoryId = categoryId;
-    }
+	public void setCategoryId(Integer categoryId) {
+		this.categoryId = categoryId;
+	}
 
-    public String getName() {
-        return name;
-    }
+	public String getName() {
+		return name;
+	}
 
-    public void setName(String name) {
-        this.name = name;
-    }
+	public void setName(String name) {
+		this.name = name;
+	}
 
-    public String getDescription() {
-        return description;
-    }
+	public Boolean getIsActive() {
+		return isActive;
+	}
 
-    public void setDescription(String description) {
-        this.description = description;
-    }
+	public void setIsActive(Boolean isActive) {
+		this.isActive = isActive;
+	}
 
-    public Boolean getIsActive() {
-        return isActive;
-    }
+	public CategoryType getType() {
+		return type;
+	}
 
-    public void setIsActive(Boolean isActive) {
-        this.isActive = isActive;
-    }
+	public void setType(CategoryType type) {
+		this.type = type;
+	}
 
-    public Integer getDisplayOrder() {
-        return displayOrder;
-    }
+	public LocalDateTime getCreated_at() {
+		return created_at;
+	}
 
-    public void setDisplayOrder(Integer displayOrder) {
-        this.displayOrder = displayOrder;
-    }
+	public void setCreated_at(LocalDateTime created_at) {
+		this.created_at = created_at;
+	}
 
-    public CategoryType getType() {
-        return type;
-    }
+	public LocalDateTime getUpdated_at() {
+		return updated_at;
+	}
 
-    public void setType(CategoryType type) {
-        this.type = type;
-    }
+	public void setUpdated_at(LocalDateTime updated_at) {
+		this.updated_at = updated_at;
+	}
 
-    public LocalDateTime getCreated_at() {
-        return created_at;
-    }
+	public List<FoodItem> getFoodItems() {
+		return foodItems;
+	}
 
-    public void setCreated_at(LocalDateTime created_at) {
-        this.created_at = created_at;
-    }
+	public void setFoodItems(List<FoodItem> foodItems) {
+		this.foodItems = foodItems;
+	}
 
-    public LocalDateTime getUpdated_at() {
-        return updated_at;
-    }
+	public Integer getDisplayOrder() {
+		return displayOrder;
+	}
 
-    public void setUpdated_at(LocalDateTime updated_at) {
-        this.updated_at = updated_at;
-    }
+	public void setDisplayOrder(Integer displayOrder) {
+		this.displayOrder = displayOrder;
+	}
 
-    public List<FoodItem> getFoodItems() {
-        return foodItems;
-    }
-
-    public void setFoodItems(List<FoodItem> foodItems) {
-        this.foodItems = foodItems;
-    }
 }

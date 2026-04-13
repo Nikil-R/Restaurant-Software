@@ -6,4 +6,5 @@ import com.restaurant.pos.entity.Token;
 
 @Repository
 public interface TokenRepository extends JpaRepository<Token, Integer> {
+    java.util.Optional<Token> findByAccessToken(String accessToken);
 }

@@ -1,14 +1,19 @@
 package com.restaurant.pos.Iservice;
 
-import java.util.List;
 import com.restaurant.pos.RequestDto.CategoryRequestDto;
-import com.restaurant.pos.entity.Category;
-import com.restaurant.pos.ResponseDto.DineInResponseWithMessDto;
+import com.restaurant.pos.ResponseDto.CategoryListResponseDto;
+import com.restaurant.pos.ResponseDto.CategoryResponseDto;
+import com.restaurant.pos.ResponseDto.CategoryResponseWithMessDto;
 
 public interface ICategoryService {
-    Category createCategory(CategoryRequestDto categoryDto);
-    List<Category> getAllCategories();
-    Category getCategoryById(Integer id);
-    DineInResponseWithMessDto updateCategory(Integer id, CategoryRequestDto categoryDto);
-    DineInResponseWithMessDto deleteCategory(Integer id);
+	CategoryResponseWithMessDto createCategory(CategoryRequestDto categoryDto);
+    
+	CategoryListResponseDto getAllCategories();
+    
+    CategoryResponseDto getCategoryById(Integer id);
+    CategoryResponseWithMessDto updateCategory(Integer id, CategoryRequestDto categoryDto);
+    CategoryResponseWithMessDto deleteCategory(Integer id);
+    
+    CategoryResponseWithMessDto updDisplayOrder(Integer categoryID,Integer displayOrder);
+    
 }
