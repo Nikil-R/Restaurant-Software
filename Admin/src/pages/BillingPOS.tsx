@@ -3,6 +3,8 @@ import { useNavigate } from 'react-router-dom'
 
 type ServiceMode = 'Dine-in' | 'Takeaway' | 'Delivery'
 type PaymentMethod = 'Cash' | 'UPI' | 'Card'
+type TableStatus = 'available' | 'occupied' | 'billing'
+type TableZone = 'Main Hall' | 'Window Side' | 'Private Booth' | 'Outdoor'
 type CategoryKey = 'All Items' | 'Combos' | 'Burgers' | 'Pizzas' | 'Beverages' | 'Desserts'
 type AddressLabel = 'Home' | 'Work' | 'Other'
 
@@ -31,6 +33,14 @@ interface TableOrderState {
   splitSecondaryMethod: PaymentMethod
   splitPrimaryAmountDraft: string
   paymentMethod: PaymentMethod
+}
+
+interface TableMeta {
+  seats: number
+  status: TableStatus
+  zone: TableZone
+  features: string[]
+  note: string
 }
 
 interface HeldBill {
@@ -180,6 +190,7 @@ const pickSecondaryMethod = (primary: PaymentMethod): PaymentMethod => {
 const BillingPOS: React.FC = () => {
   const navigate = useNavigate()
   const userMenuRef = useRef<HTMLDivElement>(null)
+  const paymentDropdownRef = useRef<HTMLDivElement>(null)
   const [orderNumber, setOrderNumber] = useState(START_ORDER_NUMBER)
   const [serviceMode, setServiceMode] = useState<ServiceMode>('Dine-in')
   const [selectedTable, setSelectedTable] = useState<string>(DEFAULT_TABLE)
@@ -227,6 +238,23 @@ const BillingPOS: React.FC = () => {
   const [heldBills, setHeldBills] = useState<HeldBill[]>([])
   const [toast, setToast] = useState('')
   const [showUserMenu, setShowUserMenu] = useState(false)
+  const [showPaymentDropdown, setShowPaymentDropdown] = useState(false)
+  const [showAddTableModal, setShowAddTableModal] = useState(false)
+  const [showDeleteTableModal, setShowDeleteTableModal] = useState(false)
+  const [tableFormName, setTableFormName] = useState('')
+  const [tableToDelete, setTableToDelete] = useState<string | null>(null)
+  const [tableMeta, setTableMeta] = useState<Record<string, TableMeta>>(
+    INITIAL_TABLE_OPTIONS.reduce<Record<string, TableMeta>>((acc, table) => {
+      acc[table] = {
+        seats: 4,
+        status: 'available',
+        zone: 'Main Hall',
+        features: [],
+        note: '',
+      }
+      return acc
+    }, {}),
+  )
 
   const currentOrderId = `#${orderNumber}`
 
@@ -377,50 +405,107 @@ const BillingPOS: React.FC = () => {
       document.removeEventListener('mousedown', onOutsideClick)
     }
   }, [showUserMenu])
-  const handleAddTable = () => {
-    setTableOptions((prev) => {
-      const maxTableNumber = prev.reduce((max, table) => {
-        const match = table.match(/T(\d+)$/)
-        const tableNumber = match ? Number.parseInt(match[1], 10) : 0
-        return Number.isNaN(tableNumber) ? max : Math.max(max, tableNumber)
-      }, 0)
 
-      const nextTable = `Table T${String(maxTableNumber + 1).padStart(2, '0')}`
+  useEffect(() => {
+    const onOutsideClick = (event: MouseEvent) => {
+      if (!paymentDropdownRef.current) return
+      if (!paymentDropdownRef.current.contains(event.target as Node)) {
+        setShowPaymentDropdown(false)
+      }
+    }
+
+    if (showPaymentDropdown) {
+      document.addEventListener('mousedown', onOutsideClick)
+    }
+
+    return () => {
+      document.removeEventListener('mousedown', onOutsideClick)
+    }
+  }, [showPaymentDropdown])
+  const handleAddTable = () => {
+    const maxTableNumber = tableOptions.reduce((max, table) => {
+      const match = table.match(/T(\d+)$/)
+      const tableNumber = match ? Number.parseInt(match[1], 10) : 0
+      return Number.isNaN(tableNumber) ? max : Math.max(max, tableNumber)
+    }, 0)
+
+    setTableFormName(`Table T${String(maxTableNumber + 1).padStart(2, '0')}`)
+    setShowAddTableModal(true)
+  }
+
+  const confirmAddTable = () => {
+    const normalizedName = tableFormName.trim()
+
+    if (!normalizedName) {
+      showToast('Please enter a table name')
+      return
+    }
+
+    const nextMeta: TableMeta = {
+      seats: 4,
+      status: 'available',
+      zone: 'Main Hall',
+      features: [],
+      note: '',
+    }
+
+    if (tableOptions.includes(normalizedName)) {
+      showToast('Table name already exists')
+      return
+    }
+
+    setTableOptions((prev) => {
       const currentOrder = buildCurrentTableOrder()
       setTableOrders((prevOrders) => ({
         ...prevOrders,
         [selectedTable]: currentOrder,
-        [nextTable]: { ...EMPTY_TABLE_ORDER, cart: [] },
+        [normalizedName]: { ...EMPTY_TABLE_ORDER, cart: [] },
       }))
+      setTableMeta((prevMeta) => ({ ...prevMeta, [normalizedName]: nextMeta }))
       applyTableOrder({ ...EMPTY_TABLE_ORDER, cart: [] })
-      setSelectedTable(nextTable)
-      showToast(`${nextTable} added`)
-      return [...prev, nextTable]
+      setSelectedTable(normalizedName)
+      showToast(`${normalizedName} added`)
+      setShowAddTableModal(false)
+      return [...prev, normalizedName]
     })
   }
 
   const handleRemoveTable = () => {
+    setTableToDelete(null)
+    setShowDeleteTableModal(true)
+  }
+
+  const confirmDeleteTable = () => {
+    if (!tableToDelete) return
+
     setTableOptions((prev) => {
       if (prev.length <= 1) {
         showToast('At least one table is required')
         return prev
       }
 
+      const nextOptions = prev.filter((table) => table !== tableToDelete)
       const selectedIndex = prev.indexOf(selectedTable)
-      const nextOptions = prev.filter((table) => table !== selectedTable)
       const nextSelectedIndex = Math.max(selectedIndex - 1, 0)
       const fallbackTable = nextOptions[nextSelectedIndex] ?? nextOptions[0]
 
       setTableOrders((prevOrders) => {
         const nextOrders = { ...prevOrders }
-        delete nextOrders[selectedTable]
+        delete nextOrders[tableToDelete]
         return nextOrders
+      })
+
+      setTableMeta((prevMeta) => {
+        const nextMeta = { ...prevMeta }
+        delete nextMeta[tableToDelete]
+        return nextMeta
       })
 
       const fallbackOrder = tableOrders[fallbackTable] ?? { ...EMPTY_TABLE_ORDER, cart: [] }
       applyTableOrder(fallbackOrder)
       setSelectedTable(fallbackTable)
-      showToast(`${selectedTable} removed`)
+      showToast(`${tableToDelete} removed`)
+      setShowDeleteTableModal(false)
       return nextOptions
     })
   }
@@ -1022,23 +1107,37 @@ const BillingPOS: React.FC = () => {
             </div>
           </div>}
           <div className="pos-payment-pay-row">
-            <div className="pos-payment-mode-row">
-              <label htmlFor="payment-mode">Payment Mode</label>
-              <div className="pos-payment-select-wrap">
-                <select
-                  id="payment-mode"
-                  value={paymentMethod}
-                  onChange={(e) => setPaymentMethod(e.target.value as PaymentMethod)}
-                  disabled={showSplitPanel}
-                >
-                  {PAYMENT_METHODS.map((method) => (
-                    <option key={method} value={method}>
-                      {method}
-                    </option>
-                  ))}
-                </select>
+            <div className="pos-payment-mode-row" ref={paymentDropdownRef}>
+              <label>Payment Mode</label>
+              <button
+                className="pos-payment-mode-btn"
+                onClick={() => !showSplitPanel && setShowPaymentDropdown((prev) => !prev)}
+                disabled={showSplitPanel}
+                aria-expanded={showPaymentDropdown}
+                aria-haspopup="menu"
+              >
+                <span className="pos-payment-mode-text">{paymentMethod}</span>
                 <ChevronDownIcon />
-              </div>
+              </button>
+
+              {showPaymentDropdown && !showSplitPanel && (
+                <div className="pos-payment-dropdown-menu" role="menu" aria-label="Payment methods">
+                  {PAYMENT_METHODS.map((method) => (
+                    <button
+                      key={method}
+                      type="button"
+                      className={`pos-payment-dropdown-item ${paymentMethod === method ? 'active' : ''}`}
+                      onClick={() => {
+                        setPaymentMethod(method)
+                        setShowPaymentDropdown(false)
+                      }}
+                      role="menuitem"
+                    >
+                      <span>{method}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
 
             <div className="pos-action-row">
@@ -1067,6 +1166,90 @@ const BillingPOS: React.FC = () => {
       </div>
 
       {toast && <div className="billing-pos-toast">{toast}</div>}
+
+      {/* Add Table Modal */}
+      {showAddTableModal && (
+        <div className="pos-modal-overlay" onClick={() => setShowAddTableModal(false)}>
+          <div className="pos-modal pos-modal--table-editor" onClick={(e) => e.stopPropagation()}>
+            <div className="pos-modal-header">
+              <h2>Create Table</h2>
+              <button className="pos-modal-close" onClick={() => setShowAddTableModal(false)}>×</button>
+            </div>
+            <div className="pos-modal-body">
+              <div className="pos-modal-form-group">
+                <label htmlFor="table-name">Table Name *</label>
+                <input
+                  id="table-name"
+                  type="text"
+                  placeholder="e.g., Table T07, Corner Table, VIP Table"
+                  value={tableFormName}
+                  onChange={(e) => setTableFormName(e.target.value)}
+                  autoFocus
+                />
+              </div>
+            </div>
+            <div className="pos-modal-footer">
+              <button className="pos-modal-btn-cancel" onClick={() => setShowAddTableModal(false)}>
+                Cancel
+              </button>
+              <button className="pos-modal-btn-primary" onClick={confirmAddTable}>
+                Create Table
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Delete Table Modal */}
+      {showDeleteTableModal && (
+        <div className="pos-modal-overlay" onClick={() => setShowDeleteTableModal(false)}>
+          <div className="pos-modal pos-modal--danger" onClick={(e) => e.stopPropagation()}>
+            <div className="pos-modal-header">
+              <h2>Delete Table</h2>
+              <button className="pos-modal-close" onClick={() => setShowDeleteTableModal(false)}>×</button>
+            </div>
+            <div className="pos-modal-body">
+              <p className="pos-modal-description">Select a table to delete:</p>
+              <div className="pos-modal-table-list">
+                {tableOptions.map((table) => (
+                  <button
+                    key={table}
+                    type="button"
+                    className={`pos-modal-table-item ${tableToDelete === table ? 'active' : ''}`}
+                    onClick={() => setTableToDelete(table)}
+                  >
+                    <span className="pos-modal-table-name">{table}</span>
+                    <span className="pos-modal-table-item-meta">
+                      {tableMeta[table]?.seats ?? 4} seats • {tableMeta[table]?.zone ?? 'Main Hall'}
+                    </span>
+                    <span className={`pos-modal-status-chip status-${tableMeta[table]?.status ?? 'available'}`}>
+                      {(tableMeta[table]?.status ?? 'available').toUpperCase()}
+                    </span>
+                    {selectedTable === table && <span className="pos-modal-table-badge">Currently active</span>}
+                  </button>
+                ))}
+              </div>
+              {tableToDelete && (
+                <div className="pos-modal-warning">
+                  ⚠️ Deleting <strong>{tableToDelete}</strong> will permanently remove this table and its data.
+                </div>
+              )}
+            </div>
+            <div className="pos-modal-footer">
+              <button className="pos-modal-btn-cancel" onClick={() => setShowDeleteTableModal(false)}>
+                Cancel
+              </button>
+              <button
+                className="pos-modal-btn-danger"
+                onClick={confirmDeleteTable}
+                disabled={!tableToDelete || tableToDelete === selectedTable}
+              >
+                Delete Table
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }
