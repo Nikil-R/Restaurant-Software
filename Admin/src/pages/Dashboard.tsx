@@ -502,11 +502,6 @@ const Dashboard: React.FC = () => {
                 <div style={{ fontSize: '20px', fontWeight: '600', color: '#1e293b' }}>{tables.filter(t => t.state === 'occupied').length}</div>
               </div>
             </div>
-            <div className="db-ts-legend">
-              <span className="db-ts-leg-item"><span className="db-ts-dot db-ts-dot--avail" />Available</span>
-              <span className="db-ts-leg-item"><span className="db-ts-dot db-ts-dot--occ" />Occupied</span>
-              <span className="db-ts-leg-item"><span className="db-ts-dot db-ts-dot--bill" />Billing</span>
-            </div>
             <div className="db-ts-grid">
               {tables.map(t => (
                 <div
