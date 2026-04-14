@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import '../styles/inventory.css';
 import '../styles/dashboard-new.css'; // Import dashboard styles for the header
+import { categoryService, CategoryType } from '../services/categoryService';
 
 /* ───────────── Types ───────────── */
 interface InventoryItem {
@@ -164,10 +165,10 @@ const Inventory: React.FC = () => {
   const [newStockCount, setNewStockCount]     = useState('');
 
   const [items, setItems] = useState<InventoryItem[]>(SEED_ITEMS);
-  const [kitchenCats, setKitchenCats] = useState(KITCHEN_CATEGORIES);
-  const [foodCats, setFoodCats]       = useState(FOOD_CATEGORIES);
+  const [kitchenCats, setKitchenCats] = useState<any[]>(KITCHEN_CATEGORIES.map(name => ({ name })));
+  const [foodCats, setFoodCats]       = useState<any[]>(FOOD_CATEGORIES.map(name => ({ name })));
   const [isCatDropdownOpen, setIsCatDropdownOpen] = useState(false);
-  const [editingCat, setEditingCat] = useState<{idx: number, name: string} | null>(null);
+  const [editingCat, setEditingCat] = useState<{id?: number, idx: number, name: string} | null>(null);
   const [isAddingCat, setIsAddingCat] = useState(false);
   const [newCatName, setNewCatName] = useState('');
 
@@ -196,6 +197,23 @@ const Inventory: React.FC = () => {
     };
     document.addEventListener('mousedown', h);
     return () => document.removeEventListener('mousedown', h);
+  }, []);
+
+  /* ── Fetch Categories from Backend ── */
+  useEffect(() => {
+    const fetchCategories = async () => {
+      try {
+        const response = await categoryService.getAllCategories();
+        if (response.success && response.data?.categoryResponse) {
+          const allCats = response.data.categoryResponse;
+          const k = allCats.filter((c: any) => c.type === 'KITCHEN_ITEM' || c.type === CategoryType.KITCHEN_ITEM);
+          const f = allCats.filter((c: any) => c.type === 'FOOD_ITEM' || c.type === CategoryType.FOOD_ITEM);
+          if (k.length > 0) setKitchenCats(k);
+          if (f.length > 0) setFoodCats(f);
+        }
+      } catch (err) { console.error('Error fetching categories:', err); }
+    };
+    fetchCategories();
   }, []);
 
   /* ── Toast helper ── */
@@ -392,7 +410,8 @@ const Inventory: React.FC = () => {
       ['Name', 'Category', 'Stock', 'Unit', 'Status', 'Vendor', 'Min Stock', 'Price'],
       ...filteredItems.map(i => [i.name, i.category, i.stock, i.unit, i.status, i.vendor, i.minStock, i.price ?? '']),
     ];
-    const blob = new Blob([rows.map(r => r.join(',')).join('\n')], { type: 'text/csv' });
+    const csvContent = rows.map(r => r.join(',')).join('\n');
+    const blob = new Blob([csvContent], { type: 'text/csv' });
     const a = Object.assign(document.createElement('a'), {
       href: URL.createObjectURL(blob),
       download: `inventory-${new Date().toISOString().split('T')[0]}.csv`,
@@ -412,37 +431,66 @@ const Inventory: React.FC = () => {
     setForm(f => ({ ...f, ingredients: [...f.ingredients, { name: '', qty: '' }] }));
 
   /* ── Category Handlers ── */
-  const handleAddCategory = () => {
+  const handleAddCategory = async () => {
     if (!newCatName.trim()) return;
-    if (form.itemType === 'kitchen') {
-      setKitchenCats(prev => [...prev, newCatName.trim()]);
-    } else {
-      setFoodCats(prev => [...prev, newCatName.trim()]);
-    }
-    setF('category', newCatName.trim());
-    setNewCatName('');
-    setIsAddingCat(false);
-    setIsCatDropdownOpen(false);
-    addToast('success', `Category "${newCatName.trim()}" added.`);
+    const type = form.itemType === 'kitchen' ? CategoryType.KITCHEN_ITEM : CategoryType.FOOD_ITEM;
+    const nextOrder = (form.itemType === 'kitchen' ? kitchenCats : foodCats).length + 100;
+
+    try {
+      const resp = await categoryService.createCategory({
+        name: newCatName.trim(),
+        isActive: true,
+        displayOrder: nextOrder,
+        type
+      });
+      if (resp.success) {
+        const fetchResp = await categoryService.getAllCategories();
+        if (fetchResp.success && fetchResp.data?.categoryResponse) {
+          const all = fetchResp.data.categoryResponse;
+          setKitchenCats(all.filter((c: any) => c.type === 'KITCHEN_ITEM' || c.type === CategoryType.KITCHEN_ITEM));
+          setFoodCats(all.filter((c: any) => c.type === 'FOOD_ITEM' || c.type === CategoryType.FOOD_ITEM));
+        }
+        setF('category', newCatName.trim());
+        setNewCatName('');
+        setIsAddingCat(false);
+        setIsCatDropdownOpen(false);
+        addToast('success', `Category "${newCatName.trim()}" added.`);
+      } else { addToast('error', resp.error || 'Failed to add category'); }
+    } catch (e) { addToast('error', 'Network error'); }
   };
 
-  const handleUpdateCategory = () => {
+  const handleUpdateCategory = async () => {
     if (!editingCat || !editingCat.name.trim()) return;
-    const { idx, name } = editingCat;
-    if (form.itemType === 'kitchen') {
-      const old = kitchenCats[idx];
-      setKitchenCats(prev => prev.map((c, i) => i === idx ? name.trim() : c));
-      setItems(prev => prev.map(item => item.type === 'kitchen' && item.category === old ? { ...item, category: name.trim() } : item));
-      if (form.category === old) setF('category', name.trim());
-    } else {
-      const old = foodCats[idx];
-      setFoodCats(prev => prev.map((c, i) => i === idx ? name.trim() : c));
-      setItems(prev => prev.map(item => item.type === 'food' && item.category === old ? { ...item, category: name.trim() } : item));
-      if (form.category === old) setF('category', name.trim());
-    }
+    const { id, idx, name } = editingCat;
+    if (!id) { addToast('error', 'Cannot update local category'); setEditingCat(null); return; }
+
+    try {
+      const current = (form.itemType === 'kitchen' ? kitchenCats : foodCats)[idx];
+      const resp = await categoryService.updateCategory(id, {
+        name: name.trim(),
+        isActive: true,
+        displayOrder: current.displayOrder || 1,
+        type: form.itemType === 'kitchen' ? CategoryType.KITCHEN_ITEM : CategoryType.FOOD_ITEM
+      });
+      if (resp.success) {
+        const oldName = current.name;
+        const newName = name.trim();
+        if (form.itemType === 'kitchen') {
+          setKitchenCats(prev => prev.map((c, i) => i === idx ? { ...c, name: newName } : c));
+        } else {
+          setFoodCats(prev => prev.map((c, i) => i === idx ? { ...c, name: newName } : c));
+        }
+        setItems(prev => prev.map(it => 
+          ((form.itemType === 'kitchen' && it.type === 'kitchen') || (form.itemType === 'food' && it.type === 'food')) && it.category === oldName
+            ? { ...it, category: newName } : it
+        ));
+        if (form.category === oldName) setF('category', newName);
+        addToast('success', 'Category updated.');
+      } else { addToast('error', resp.error || 'Failed to update category'); }
+    } catch (e) { addToast('error', 'Network error'); }
     setEditingCat(null);
-    addToast('success', 'Category updated.');
   };
+
 
   /* ── setF helper ── */
   const setF = <K extends keyof AddFormData>(key: K, value: AddFormData[K]) => {
@@ -565,10 +613,11 @@ const Inventory: React.FC = () => {
                       
                       <div className="dropdown-options-list">
                         {(form.itemType === 'kitchen' ? kitchenCats : foodCats)
-                          .filter(c => c.toLowerCase().includes(search.toLowerCase()))
-                          .map((cat, idx) => (
-                          <div key={idx} className="dropdown-option-item" onClick={() => { setF('category', cat); setIsCatDropdownOpen(false); }}>
-                            {editingCat?.idx === idx ? (
+                          .map((cat, originalIdx) => ({ cat, originalIdx }))
+                          .filter(x => x.cat.name.toLowerCase().includes(search.toLowerCase()))
+                          .map(({ cat, originalIdx }) => (
+                          <div key={originalIdx} className="dropdown-option-item" onClick={() => { setF('category', cat.name); setIsCatDropdownOpen(false); }}>
+                            {editingCat?.idx === originalIdx ? (
                               <div className="edit-cat-wrap" onClick={e => e.stopPropagation()}>
                                 <input 
                                   value={editingCat.name} 
@@ -581,10 +630,10 @@ const Inventory: React.FC = () => {
                               </div>
                             ) : (
                               <>
-                                <span className="cat-name-text">{cat}</span>
+                                <span className="cat-name-text">{cat.name}</span>
                                 <button 
                                   className="cat-edit-btn" 
-                                  onClick={e => { e.stopPropagation(); setEditingCat({ idx, name: cat }); }}
+                                  onClick={e => { e.stopPropagation(); setEditingCat({ id: cat.categoryId, idx: originalIdx, name: cat.name }); }}
                                 >
                                   <Edit2 size={12} />
                                 </button>
