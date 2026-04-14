@@ -10,10 +10,11 @@ import org.springframework.stereotype.Service;
 import com.restaurant.pos.CustomException.DineInTableIsNotFoundException;
 import com.restaurant.pos.Iservice.IDineInService;
 import com.restaurant.pos.RequestDto.DineInRequestDto;
-import com.restaurant.pos.ResponseDto.DineInResponseDto;
-import com.restaurant.pos.ResponseDto.DineInResponseWithMessDto;
+import com.restaurant.pos.RequestDto.DineInUpdateRequestDto;
 import com.restaurant.pos.ResponseDto.DineInDetailsDto;
 import com.restaurant.pos.ResponseDto.DineInListResponseDto;
+import com.restaurant.pos.ResponseDto.DineInResponseDto;
+import com.restaurant.pos.ResponseDto.DineInResponseWithMessDto;
 import com.restaurant.pos.entity.DineIn;
 import com.restaurant.pos.repository.DineIn_Repository;
 
@@ -39,8 +40,6 @@ public class DineInServiceImpl implements IDineInService {
 		}
 		
 		DineInrepo.save(dineInTableEntity);
-//		return modelmapper.map(dineInTableEntity, DineInResponseWithMessDto.class);
-	
 		DineInResponseWithMessDto dineInResponseWithMessDto = new DineInResponseWithMessDto();
 		dineInResponseWithMessDto.setMessage("Successfully DineIn_Table is created");
 		dineInResponseWithMessDto.setStatus(200);
@@ -89,7 +88,7 @@ public class DineInServiceImpl implements IDineInService {
 	}
 
 	@Override
-	public DineInResponseWithMessDto updateDineInTableByID(Integer id, DineInRequestDto dineInReq) {
+	public DineInResponseWithMessDto updateDineInTableByID(Integer id, DineInUpdateRequestDto dineInReq) {
 
 		DineIn dineInEntity = DineInrepo.findById(id)
 				.orElseThrow(() -> new DineInTableIsNotFoundException("DINEIn_Table not found with id :" + id));
