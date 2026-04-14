@@ -9,6 +9,8 @@ import com.restaurant.pos.ResponseDto.CategoryResponseWithMessDto;
 import com.restaurant.pos.ResponseDto.DineInResponseWithMessDto;
 import com.restaurant.pos.ResponseDto.FoodItemResponseWithMessDto;
 import com.restaurant.pos.ResponseDto.ImageUploadResponseExceptionWithMessDto;
+import com.restaurant.pos.ResponseDto.StaffResponseWithMessageDto;
+import com.restaurant.pos.ResponseDto.ShiftResponseWithMessageDto;
 
 @RestControllerAdvice
 public class GobalException {
@@ -60,5 +62,29 @@ public class GobalException {
 		imageUploadResponsedto .setStatus(404);
 		return new ResponseEntity<ImageUploadResponseExceptionWithMessDto>(imageUploadResponsedto,HttpStatus.NOT_FOUND);
 	}
-	
+
+	@ExceptionHandler(StaffNotFoundException.class)
+	public ResponseEntity<StaffResponseWithMessageDto> handleStaffNotFoundException(StaffNotFoundException ex) {
+		StaffResponseWithMessageDto response = new StaffResponseWithMessageDto();
+		response.setMessage(ex.getMessage());
+		response.setStatus(404);
+		return new ResponseEntity<StaffResponseWithMessageDto>(response, HttpStatus.NOT_FOUND);
+	}
+
+	@ExceptionHandler(StaffAlreadyExistsException.class)
+	public ResponseEntity<StaffResponseWithMessageDto> handleStaffAlreadyExistsException(StaffAlreadyExistsException ex) {
+		StaffResponseWithMessageDto response = new StaffResponseWithMessageDto();
+		response.setMessage(ex.getMessage());
+		response.setStatus(409);
+		return new ResponseEntity<StaffResponseWithMessageDto>(response, HttpStatus.CONFLICT);
+	}
+
+	@ExceptionHandler(ShiftNotFoundException.class)
+	public ResponseEntity<ShiftResponseWithMessageDto> handleShiftNotFoundException(ShiftNotFoundException ex) {
+		ShiftResponseWithMessageDto response = new ShiftResponseWithMessageDto();
+		response.setMessage(ex.getMessage());
+		response.setStatus(404);
+		return new ResponseEntity<ShiftResponseWithMessageDto>(response, HttpStatus.NOT_FOUND);
+	}
+
 }
