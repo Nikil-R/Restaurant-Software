@@ -36,6 +36,8 @@ export interface CategorySingleResponse {
   categoryId: number
   name: string
   type: CategoryType
+  displayOrder: number
+  isActive: boolean
 }
 
 export interface CategoryListResponse {

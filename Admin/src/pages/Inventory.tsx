@@ -165,8 +165,8 @@ const Inventory: React.FC = () => {
   const [newStockCount, setNewStockCount]     = useState('');
 
   const [items, setItems] = useState<InventoryItem[]>(SEED_ITEMS);
-  const [kitchenCats, setKitchenCats] = useState<any[]>(KITCHEN_CATEGORIES.map(name => ({ name })));
-  const [foodCats, setFoodCats]       = useState<any[]>(FOOD_CATEGORIES.map(name => ({ name })));
+  const [kitchenCats, setKitchenCats] = useState<any[]>([]);
+  const [foodCats, setFoodCats]       = useState<any[]>([]);
   const [isCatDropdownOpen, setIsCatDropdownOpen] = useState(false);
   const [editingCat, setEditingCat] = useState<{id?: number, idx: number, name: string} | null>(null);
   const [isAddingCat, setIsAddingCat] = useState(false);
@@ -208,8 +208,8 @@ const Inventory: React.FC = () => {
           const allCats = response.data.categoryResponse;
           const k = allCats.filter((c: any) => c.type === 'KITCHEN_ITEM' || c.type === CategoryType.KITCHEN_ITEM);
           const f = allCats.filter((c: any) => c.type === 'FOOD_ITEM' || c.type === CategoryType.FOOD_ITEM);
-          if (k.length > 0) setKitchenCats(k);
-          if (f.length > 0) setFoodCats(f);
+          setKitchenCats(k);
+          setFoodCats(f);
         }
       } catch (err) { console.error('Error fetching categories:', err); }
     };
