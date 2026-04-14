@@ -35,6 +35,7 @@ export interface CategoryResponse {
 export interface CategorySingleResponse {
   categoryId: number
   name: string
+  type: CategoryType
 }
 
 export interface CategoryListResponse {
