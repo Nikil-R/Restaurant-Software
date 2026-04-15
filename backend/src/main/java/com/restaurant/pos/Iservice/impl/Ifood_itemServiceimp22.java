@@ -157,17 +157,23 @@ public class Ifood_itemServiceimp22 implements Ifood_itemService22 {
 		foodEntity.setSku(foodItemDto.getSku());
 		foodEntity.setType(foodItemDto.getType());
 
-		// Update image if new file is provided
+		// Update image logic
 		if (foodItemDto.getImageFile() != null && !foodItemDto.getImageFile().isEmpty()) {
-		    // New file uploaded → replace old one
-		    s3Service.deleteFile(foodEntity.getImageUrl());
-		    String updatedImageUrl = s3Service.uploadFile(foodItemDto.getImageFile());
-		    foodEntity.setImageUrl(updatedImageUrl);
-		} else if (foodEntity.getImageUrl() != null) {
-		    // No file provided → delete existing image
-		    s3Service.deleteFile(foodEntity.getImageUrl());
-		    foodEntity.setImageUrl(null);
+			// Scenario 1: Admin uploaded a NEW image
+			if (foodEntity.getImageUrl() != null) {
+				s3Service.deleteFile(foodEntity.getImageUrl()); // Delete old
+			}
+			String updatedImageUrl = s3Service.uploadFile(foodItemDto.getImageFile()); // Upload new
+			foodEntity.setImageUrl(updatedImageUrl);
+		} else if (Boolean.TRUE.equals(foodItemDto.getClearImage())) {
+			// Scenario 2: Admin intentionally clicked "X" to remove the image
+			if (foodEntity.getImageUrl() != null) {
+				s3Service.deleteFile(foodEntity.getImageUrl()); // Delete from S3
+			}
+			foodEntity.setImageUrl(null); // Clear from DB
 		}
+		// Scenario 3: Admin did nothing (imageFile is null and clearImage is false)
+		// Result: We do nothing, keeping the existing image.
 
 		foodItemRepo.save(foodEntity);
 
