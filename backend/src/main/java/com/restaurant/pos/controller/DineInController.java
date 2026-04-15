@@ -14,9 +14,10 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.restaurant.pos.Iservice.IDineInService;
 import com.restaurant.pos.RequestDto.DineInRequestDto;
+import com.restaurant.pos.RequestDto.DineInUpdateRequestDto;
+import com.restaurant.pos.ResponseDto.DineInListResponseDto;
 import com.restaurant.pos.ResponseDto.DineInResponseDto;
 import com.restaurant.pos.ResponseDto.DineInResponseWithMessDto;
-import com.restaurant.pos.ResponseDto.DineInListResponseDto;
 
 @RestController
 @RequestMapping("/dineIn")
@@ -50,7 +51,7 @@ public class DineInController {
 	}
 
 	@PutMapping("/{id}")
-	public ResponseEntity<DineInResponseWithMessDto> updateDineInTableById(	@RequestBody DineInRequestDto dineInRequestDto, @PathVariable Integer id) {
+	public ResponseEntity<DineInResponseWithMessDto> updateDineInTableById(	@RequestBody DineInUpdateRequestDto dineInRequestDto, @PathVariable Integer id) {
 		return new ResponseEntity<DineInResponseWithMessDto>(dineInService.updateDineInTableByID(id, dineInRequestDto),
 				HttpStatus.OK);
 	}

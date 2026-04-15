@@ -30,9 +30,13 @@ public class S3Service {
 
 	// UPLOAD — returns the public URL of uploaded image
 	public String uploadFile(MultipartFile file) {
-//			throws S3Exception, AwsServiceException, SdkClientException, java.io.IOException {
+		return uploadFile(file, "food-items");
+	}
+
+	// UPLOAD with custom folder prefix — e.g., "staff-avatars"
+	public String uploadFile(MultipartFile file, String folder) {
 		// Generate unique filename to avoid overwriting
-		String fileName = "food-items/" + UUID.randomUUID() + "_" + file.getOriginalFilename();
+		String fileName = folder + "/" + UUID.randomUUID() + "_" + file.getOriginalFilename();
 
 		try {
 			PutObjectRequest putRequest = PutObjectRequest.builder().bucket(bucketName).key(fileName)
@@ -59,8 +63,9 @@ public class S3Service {
 		// Extract the S3 key (file path) from the full URL
 		// Full URL looks like:
 		// https://my-bucket.s3.ap-south-1.amazonaws.com/food-items/uuid_filename.jpg
-		// We only need this part → food-items/uuid_filename.jpg
-		String key = imageUrl.substring(imageUrl.indexOf("food-items/"));
+		// or https://my-bucket.s3.ap-south-1.amazonaws.com/staff-avatars/uuid_filename.jpg
+		// We extract everything after .amazonaws.com/
+		String key = imageUrl.substring(imageUrl.indexOf(".amazonaws.com/") + ".amazonaws.com/".length());
 
 		try {
 			// Build the delete request with bucket name and file key

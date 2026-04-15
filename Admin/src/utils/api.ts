@@ -18,6 +18,7 @@ export const API_ENDPOINTS = {
     LOGOUT: `${BASE_URL}${API_PREFIX}/auth${API_VERSION}/admin/logout`,
     VERIFY_TOKEN: `${BASE_URL}${API_PREFIX}/auth${API_VERSION}/admin/verify`,
   },
+  CATEGORIES: `${BASE_URL}${API_PREFIX}${API_VERSION}/categories`,
 }
 
 // ========================================
@@ -120,6 +121,49 @@ export const authAPI = {
   verifyToken: async () => {
     return apiCall(API_ENDPOINTS.AUTH.VERIFY_TOKEN, {
       method: 'GET',
+    })
+  },
+}
+
+// ========================================
+// Category API Functions
+// ========================================
+export const categoryAPI = {
+  create: async (category: any) => {
+    return apiCall(API_ENDPOINTS.CATEGORIES, {
+      method: 'POST',
+      body: category,
+    })
+  },
+
+  getAll: async () => {
+    return apiCall(API_ENDPOINTS.CATEGORIES, {
+      method: 'GET',
+    })
+  },
+
+  getById: async (id: number | string) => {
+    return apiCall(`${API_ENDPOINTS.CATEGORIES}/${id}`, {
+      method: 'GET',
+    })
+  },
+
+  update: async (id: number | string, category: any) => {
+    return apiCall(`${API_ENDPOINTS.CATEGORIES}/${id}`, {
+      method: 'PUT',
+      body: category,
+    })
+  },
+
+  delete: async (id: number | string) => {
+    return apiCall(`${API_ENDPOINTS.CATEGORIES}/${id}`, {
+      method: 'DELETE',
+    })
+  },
+
+  updateDisplayOrder: async (id: number | string, displayOrder: number) => {
+    return apiCall(`${API_ENDPOINTS.CATEGORIES}/${id}/${displayOrder}`, {
+      method: 'PATCH',
     })
   },
 }
