@@ -33,6 +33,7 @@ interface CategoryMonthly {
 const MonthlySales: React.FC = () => {
   const { isDark } = useTheme()
   const [selectedMonth, setSelectedMonth] = useState('April')
+  const [selectedDate, setSelectedDate] = useState('2026-04-15')
   const [viewMode, setViewMode] = useState<'monthly' | 'category'>('monthly')
 
   // Monthly Sales Metrics
@@ -98,30 +99,45 @@ const MonthlySales: React.FC = () => {
 
   return (
     <div className={`monthly-sales-page ${isDark ? 'dark-theme' : ''}`}>
-      {/* Month Selector */}
-      <div className="ms-year-selector">
-        <div className="ms-year-label">
-          <Calendar size={16} />
-          <span>Month:</span>
+      {/* Month and Date Selector */}
+      <div className="ms-selector-container">
+        <div className="ms-year-selector">
+          <div className="ms-year-label">
+            <Calendar size={16} />
+            <span>Month:</span>
+          </div>
+          <select 
+            value={selectedMonth}
+            onChange={(e) => setSelectedMonth(e.target.value)}
+            className="ms-year-input"
+          >
+            <option value="January">January</option>
+            <option value="February">February</option>
+            <option value="March">March</option>
+            <option value="April">April</option>
+            <option value="May">May</option>
+            <option value="June">June</option>
+            <option value="July">July</option>
+            <option value="August">August</option>
+            <option value="September">September</option>
+            <option value="October">October</option>
+            <option value="November">November</option>
+            <option value="December">December</option>
+          </select>
         </div>
-        <select 
-          value={selectedMonth}
-          onChange={(e) => setSelectedMonth(e.target.value)}
-          className="ms-year-input"
-        >
-          <option value="January">January</option>
-          <option value="February">February</option>
-          <option value="March">March</option>
-          <option value="April">April</option>
-          <option value="May">May</option>
-          <option value="June">June</option>
-          <option value="July">July</option>
-          <option value="August">August</option>
-          <option value="September">September</option>
-          <option value="October">October</option>
-          <option value="November">November</option>
-          <option value="December">December</option>
-        </select>
+
+        <div className="ms-date-selector">
+          <div className="ms-year-label">
+            <Calendar size={16} />
+            <span>Date:</span>
+          </div>
+          <input
+            type="date"
+            value={selectedDate}
+            onChange={(e) => setSelectedDate(e.target.value)}
+            className="ms-date-input"
+          />
+        </div>
       </div>
 
       {/* Metrics Cards */}

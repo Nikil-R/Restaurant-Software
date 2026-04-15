@@ -150,13 +150,6 @@ const QADeliveryIcon = () => (
     <circle cx="18.5" cy="18.5" r="2.5"/>
   </svg>
 )
-const QABillIcon = () => (
-  <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-    <rect x="2" y="3" width="20" height="14" rx="2"/>
-    <path d="M8 21h8M12 17v4"/>
-    <path d="M7 8h.01M11 8h.01M15 8h.01M7 12h.01M11 12h2"/>
-  </svg>
-)
 const CloseIcon = () => (
   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
     <line x1="18" y1="6" x2="6" y2="18"/>
@@ -204,7 +197,7 @@ const Dashboard: React.FC = () => {
   ])
 
   // UI States
-  const [tab, setTab] = useState<'All' | 'Dine-In' | 'Delivery'>('All')
+  const [tab, setTab] = useState<'All' | 'Dine-In' | 'Takeaway' | 'Delivery'>('All')
   const [dateStr, setDateStr] = useState('')
   const [notificationMsg, setNotificationMsg] = useState<string | null>(null)
   
@@ -233,6 +226,7 @@ const Dashboard: React.FC = () => {
   const filteredOrders = orders.filter(o => {
     if (tab === 'All') return true
     if (tab === 'Dine-In') return o.type === 'Dine-In'
+    if (tab === 'Takeaway') return o.type === 'Takeaway'
     if (tab === 'Delivery') return o.type === 'Delivery'
     return true
   })
@@ -243,10 +237,18 @@ const Dashboard: React.FC = () => {
   }
 
   const handleOpenOrderModal = (type: Order['type']) => {
-    setModalTypeOptions(type)
-    setCustomerName('')
-    setOrderAmount('')
-    setActiveModal('new_order')
+    if (type === 'Dine-In') {
+      navigate('/dashboard/billing-pos?mode=Dine-in')
+    } else if (type === 'Takeaway') {
+      navigate('/dashboard/billing-pos?mode=Takeaway')
+    } else if (type === 'Delivery') {
+      navigate('/dashboard/billing-pos?mode=Delivery')
+    } else {
+      setModalTypeOptions(type)
+      setCustomerName('')
+      setOrderAmount('')
+      setActiveModal('new_order')
+    }
   }
 
   const handleAddOrder = () => {
@@ -480,89 +482,8 @@ const Dashboard: React.FC = () => {
 
       {/* ── Main grid ── */}
       <div className="db-main-grid">
-        {/* Left – Orders */}
-        <div className="db-orders-card">
-          <div className="db-orders-head">
-            <h2 className="db-section-title">Active &amp; Recent Orders</h2>
-            <div className="db-tab-group">
-              {(['All', 'Dine-In', 'Delivery'] as const).map(t => (
-                <button
-                  key={t}
-                  type="button"
-                  className={`db-tab-btn${tab === t ? ' db-tab-btn--active' : ''}`}
-                  onClick={() => setTab(t)}
-                >
-                  {t}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <table className="db-orders-table">
-            <thead>
-              <tr>
-                <th>Order ID</th>
-                <th>Type</th>
-                <th>Customer / Table</th>
-                <th>Amount</th>
-                <th>Status</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filteredOrders.map(o => (
-                <tr key={o.id} className="db-order-row">
-                  <td className="db-order-id">{o.id}</td>
-                  <td><OrderTypeCell order={o} /></td>
-                  <td className="db-order-customer">{o.customer}</td>
-                  <td className="db-order-amount">{o.amount}</td>
-                  <td><StatusBadge status={o.status} /></td>
-                </tr>
-              ))}
-              {filteredOrders.length === 0 && (
-                <tr>
-                  <td colSpan={5} className="db-empty-row" style={{ textAlign: 'center', padding: '30px', color: '#64748b' }}>No orders found</td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-
-        {/* Right column */}
-        <div className="db-right-col">
-          {/* Quick Actions */}
-          <div className="db-qa-card">
-            <h2 className="db-section-title">Quick Actions</h2>
-            <div className="db-qa-grid">
-              <button className="db-qa-btn" type="button" onClick={() => handleOpenOrderModal('Dine-In')}>
-                <QADineInIcon />
-                <span>New Dine-In</span>
-              </button>
-              <button className="db-qa-btn" type="button" onClick={() => handleOpenOrderModal('Takeaway')}>
-                <QATakeawayIcon />
-                <span>Takeaway</span>
-              </button>
-              <button className="db-qa-btn" type="button" onClick={() => handleOpenOrderModal('Delivery')}>
-                <QADeliveryIcon />
-                <span>Delivery</span>
-              </button>
-              <button 
-                className="db-qa-btn db-qa-btn--primary" 
-                type="button" 
-                onClick={() => {
-                  const billable = tables.find(t => t.state === 'occupied');
-                  if (billable) {
-                    handleOpenTableDetails(billable);
-                  } else {
-                    showNotification('No occupied tables to bill');
-                  }
-                }}
-              >
-                <QABillIcon />
-                <span>Quick Bill</span>
-              </button>
-            </div>
-          </div>
-
+        {/* Left column – Table Status + Orders */}
+        <div>
           {/* Table Status */}
           <div className="db-ts-card">
             <div className="db-ts-head">
@@ -571,10 +492,15 @@ const Dashboard: React.FC = () => {
                 <ExpandIcon />
               </button>
             </div>
-            <div className="db-ts-legend">
-              <span className="db-ts-leg-item"><span className="db-ts-dot db-ts-dot--avail" />Available</span>
-              <span className="db-ts-leg-item"><span className="db-ts-dot db-ts-dot--occ" />Occupied</span>
-              <span className="db-ts-leg-item"><span className="db-ts-dot db-ts-dot--bill" />Billing</span>
+            <div style={{ padding: '12px 16px', backgroundColor: '#f8fafc', borderRadius: '6px', marginBottom: '12px', display: 'flex', gap: '16px', fontSize: '13px', lineHeight: '1.5' }}>
+              <div style={{ flex: 1 }}>
+                <div style={{ color: '#64748b', marginBottom: '4px' }}>Occupied Tables</div>
+                <div style={{ fontSize: '20px', fontWeight: '600', color: '#1e293b' }}>{tables.filter(t => t.state === 'occupied' || t.state === 'billing').length}</div>
+              </div>
+              <div style={{ flex: 1 }}>
+                <div style={{ color: '#64748b', marginBottom: '4px' }}>Occupied (Not Served)</div>
+                <div style={{ fontSize: '20px', fontWeight: '600', color: '#1e293b' }}>{tables.filter(t => t.state === 'occupied').length}</div>
+              </div>
             </div>
             <div className="db-ts-grid">
               {tables.map(t => (
@@ -602,6 +528,75 @@ const Dashboard: React.FC = () => {
                   </div>
                 </div>
               ))}
+            </div>
+          </div>
+
+          {/* Orders */}
+          <div className="db-orders-card">
+            <div className="db-orders-head">
+              <h2 className="db-section-title">Active &amp; Recent Orders</h2>
+              <div className="db-tab-group">
+                {(['All', 'Dine-In', 'Takeaway', 'Delivery'] as const).map(t => (
+                  <button
+                    key={t}
+                    type="button"
+                    className={`db-tab-btn${tab === t ? ' db-tab-btn--active' : ''}`}
+                    onClick={() => setTab(t)}
+                  >
+                    {t}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <table className="db-orders-table">
+              <thead>
+                <tr>
+                  <th>Order ID</th>
+                  <th>Type</th>
+                  <th>Customer / Table</th>
+                  <th>Amount</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filteredOrders.map(o => (
+                  <tr key={o.id} className="db-order-row">
+                    <td className="db-order-id">{o.id}</td>
+                    <td><OrderTypeCell order={o} /></td>
+                    <td className="db-order-customer">{o.customer}</td>
+                    <td className="db-order-amount">{o.amount}</td>
+                    <td><StatusBadge status={o.status} /></td>
+                  </tr>
+                ))}
+                {filteredOrders.length === 0 && (
+                  <tr>
+                    <td colSpan={5} className="db-empty-row" style={{ textAlign: 'center', padding: '30px', color: '#64748b' }}>No orders found</td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        {/* Right column – Quick Actions */}
+        <div className="db-right-col">
+          {/* Quick Actions */}
+          <div className="db-qa-card">
+            <h2 className="db-section-title">Quick Actions</h2>
+            <div className="db-qa-grid">
+              <button className="db-qa-btn" type="button" onClick={() => handleOpenOrderModal('Dine-In')}>
+                <QADineInIcon />
+                <span>New Dine-In</span>
+              </button>
+              <button className="db-qa-btn" type="button" onClick={() => handleOpenOrderModal('Takeaway')}>
+                <QATakeawayIcon />
+                <span>Takeaway</span>
+              </button>
+              <button className="db-qa-btn" type="button" onClick={() => handleOpenOrderModal('Delivery')}>
+                <QADeliveryIcon />
+                <span>Delivery</span>
+              </button>
             </div>
           </div>
         </div>

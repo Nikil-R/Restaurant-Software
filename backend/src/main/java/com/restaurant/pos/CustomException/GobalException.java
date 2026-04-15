@@ -1,0 +1,64 @@
+package com.restaurant.pos.CustomException;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
+
+import com.restaurant.pos.ResponseDto.CategoryResponseWithMessDto;
+import com.restaurant.pos.ResponseDto.DineInResponseWithMessDto;
+import com.restaurant.pos.ResponseDto.FoodItemResponseWithMessDto;
+import com.restaurant.pos.ResponseDto.ImageUploadResponseExceptionWithMessDto;
+
+@RestControllerAdvice
+public class GobalException {
+
+	@ExceptionHandler(DineInTableIsNotFoundException.class)
+	public ResponseEntity<DineInResponseWithMessDto> handleDineInTableException(DineInTableIsNotFoundException ex) {
+		DineInResponseWithMessDto response = new DineInResponseWithMessDto();
+		response.setMessage(ex.getMessage());
+		response.setStatus(404);
+		return new ResponseEntity<DineInResponseWithMessDto>(response, HttpStatus.NOT_FOUND);
+	}
+
+	@ExceptionHandler(CategoryNotFoundException.class)
+	public ResponseEntity<CategoryResponseWithMessDto> handleCategoryNotFoundException(CategoryNotFoundException ex) {
+		CategoryResponseWithMessDto response = new CategoryResponseWithMessDto();
+		response.setMessage(ex.getMessage());
+		response.setStatus(404);
+		return new ResponseEntity<CategoryResponseWithMessDto>(response, HttpStatus.NOT_FOUND);
+	}
+
+	@ExceptionHandler(FoodItemNotFoundException.class)
+	public ResponseEntity<FoodItemResponseWithMessDto> handleFoodItemNotFoundException(FoodItemNotFoundException ex) {
+		FoodItemResponseWithMessDto response = new FoodItemResponseWithMessDto();
+		response.setMessage(ex.getMessage());
+		response.setStatus(404);
+		return new ResponseEntity<FoodItemResponseWithMessDto>(response,HttpStatus.NOT_FOUND);
+	}
+
+	@ExceptionHandler(ImageDeleteException.class)
+	public ResponseEntity<FoodItemResponseWithMessDto> handleInvalidImageFormatException(InvalidImageFormatException ex) {
+		FoodItemResponseWithMessDto response = new FoodItemResponseWithMessDto();
+		response.setMessage(ex.getMessage());
+		response.setStatus(404);
+		return new ResponseEntity<FoodItemResponseWithMessDto>(response, HttpStatus.BAD_REQUEST);
+	}
+		
+	@ExceptionHandler(FoodItemAlreadyExistsException.class)	
+	public ResponseEntity<FoodItemResponseWithMessDto> handleFoodItemAlreadyExistsException (FoodItemAlreadyExistsException ex) {
+		FoodItemResponseWithMessDto foodItemResponseWithMessDto = new FoodItemResponseWithMessDto();
+		foodItemResponseWithMessDto.setMessage(ex.getMessage());
+		foodItemResponseWithMessDto.setStatus(404);
+		return new ResponseEntity<FoodItemResponseWithMessDto>(foodItemResponseWithMessDto,HttpStatus.NOT_FOUND);
+	}
+	
+	@ExceptionHandler(ImageUploadException.class)	
+	public ResponseEntity<ImageUploadResponseExceptionWithMessDto> handleImageUploadException (ImageUploadException ex) {
+		ImageUploadResponseExceptionWithMessDto imageUploadResponsedto = new ImageUploadResponseExceptionWithMessDto();
+		imageUploadResponsedto.setMessage(ex.getMessage());
+		imageUploadResponsedto .setStatus(404);
+		return new ResponseEntity<ImageUploadResponseExceptionWithMessDto>(imageUploadResponsedto,HttpStatus.NOT_FOUND);
+	}
+	
+}
