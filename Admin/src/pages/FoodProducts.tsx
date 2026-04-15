@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { useTheme } from '../layouts/DashboardLayout'
 import { useNavigate } from 'react-router-dom'
+import { categoryService } from '../services/categoryService'
 
 type ProductStatus = 'ACTIVE' | 'INACTIVE'
 
@@ -24,9 +25,9 @@ interface ProductFormState {
   image: string | null
 }
 
-const TOTAL_PRODUCTS_BASE = 85
 const LOW_STOCK_THRESHOLD = 10
 const PAGE_SIZE = 8
+const FOOD_ITEMS_URL = 'http://localhost:8083/api/v1/food-items'
 
 const toFoodImageUrl = (name: string) => {
   const normalized = name.toLowerCase().replace(/[^a-z0-9\s]/g, ' ').trim() || 'food'
@@ -146,10 +147,13 @@ const FoodProducts: React.FC = () => {
   const [showModal, setShowModal] = useState(false)
   const [editingProduct, setEditingProduct] = useState<FoodProduct | null>(null)
   const [form, setForm] = useState<ProductFormState>(defaultForm)
+  const [isLoading, setIsLoading] = useState(false)
+  const [isSaving, setIsSaving] = useState(false)
+  const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
   const filterMenuRef = useRef<HTMLDivElement>(null)
 
-  const totalProducts = TOTAL_PRODUCTS_BASE + (products.length - INITIAL_PRODUCTS.length)
+  const totalProducts = products.length
 
   const filteredProducts = useMemo(() => {
     const q = search.trim().toLowerCase()
@@ -232,19 +236,26 @@ const FoodProducts: React.FC = () => {
     formData.append('availableDelivery', String(isAvailable))
     
     try {
-      const res = await fetch('http://localhost:8083/api/v1/food-items', {
+      setIsSaving(true)
+      const res = await fetch(FOOD_ITEMS_URL, {
         method: 'POST',
-        body: formData
+        body: formData,
       })
+
       if (!res.ok) {
-        throw new Error('API Request Failed')
+        const errorText = await res.text()
+        throw new Error(errorText || 'API Request Failed')
       }
+
       alert('Food Item Added Successfully!')
       closeModal()
-      fetchFoods() // Refresh
-    } catch (err) {
+      fetchFoods()
+      window.dispatchEvent(new Event('foodItemAdded'))
+    } catch (err: any) {
       console.error(err)
-      alert('Failed to add food item.')
+      alert(err?.message || 'Failed to add food item.')
+    } finally {
+      setIsSaving(false)
     }
   }
 
@@ -258,41 +269,70 @@ const FoodProducts: React.FC = () => {
   }
 
   const fetchFoods = async () => {
+    setIsLoading(true)
+    setErrorMessage(null)
+
     try {
-      const res = await fetch('http://localhost:8083/api/v1/food-items')
+      const res = await fetch(FOOD_ITEMS_URL)
       const json = await res.json()
-      if (json && json.data) {
-        setProducts(json.data.map((i: any) => ({
-          id: i.foodItemId,
-          code: i.sku || `SKU-${i.foodItemId}`,
-          name: i.name,
-          category: i.category?.categoryName || 'Unknown',
-          price: i.price,
-          status: i.availableDineIn ? 'ACTIVE' : 'INACTIVE',
-          stock: 10,
-          image: i.imageUrl || null
-        })))
+
+      if (!res.ok) {
+        throw new Error(json?.message || `Failed to load food items (${res.status})`)
       }
-    } catch (e) {
-      console.error("Fetch items error", e)
+
+      const items = Array.isArray(json?.data) ? json.data : []
+      if (!Array.isArray(items)) {
+        throw new Error('Unexpected response format from food items API.')
+      }
+
+      setProducts(
+        items.map((item: any) => ({
+          id: item.foodItemId,
+          code: item.sku || `SKU-${item.foodItemId}`,
+          name: item.name || 'Untitled',
+          category: item.category?.categoryName || 'Unknown',
+          price: typeof item.price === 'number' ? item.price : Number(item.price) || 0,
+          status: item.availableDineIn || item.availableTakeaway || item.availableDelivery ? 'ACTIVE' : 'INACTIVE',
+          stock: item.availableDineIn || item.availableTakeaway || item.availableDelivery ? 20 : 0,
+          image: item.imageUrl || null,
+        }))
+      )
+    } catch (err: any) {
+      console.error('Fetch items error', err)
+      setErrorMessage(err?.message || 'Unable to load food items. Please try again.')
+      setProducts([])
+    } finally {
+      setIsLoading(false)
     }
   }
 
   const fetchCats = async () => {
     try {
-      const res = await fetch('http://localhost:8083/api/v1/categories')
-      const json = await res.json()
-      if (json && json.data) {
-        setCategories(json.data.map((c: any) => ({ id: c.categoryId, name: c.name })))
+      const response = await categoryService.getAllCategories()
+      if (response.success && Array.isArray(response.data?.categoryResponse)) {
+        setCategories(
+          response.data.categoryResponse.map((c: any) => ({ id: c.categoryId, name: c.name }))
+        )
+      } else {
+        console.warn('Category fetch returned unexpected payload', response)
       }
-    } catch(e) {
-      console.error("Fetch cats error", e)
+    } catch (e) {
+      console.error('Fetch cats error', e)
     }
   }
 
   useEffect(() => {
     fetchFoods()
     fetchCats()
+
+    const handleNewFoodItem = () => {
+      fetchFoods()
+    }
+
+    window.addEventListener('foodItemAdded', handleNewFoodItem)
+    return () => {
+      window.removeEventListener('foodItemAdded', handleNewFoodItem)
+    }
   }, [])
 
   useEffect(() => {
@@ -446,7 +486,31 @@ const FoodProducts: React.FC = () => {
               </tr>
             </thead>
             <tbody>
-              {paginatedProducts.length === 0 && (
+              {isLoading && (
+                <tr>
+                  <td colSpan={6}>
+                    <div className="food-empty">Loading food items…</div>
+                  </td>
+                </tr>
+              )}
+
+              {!isLoading && errorMessage && (
+                <tr>
+                  <td colSpan={6}>
+                    <div className="food-empty food-error">{errorMessage}</div>
+                  </td>
+                </tr>
+              )}
+
+              {!isLoading && !errorMessage && products.length === 0 && (
+                <tr>
+                  <td colSpan={6}>
+                    <div className="food-empty">No food items available. Please add a new item.</div>
+                  </td>
+                </tr>
+              )}
+
+              {!isLoading && !errorMessage && products.length > 0 && paginatedProducts.length === 0 && (
                 <tr>
                   <td colSpan={6}>
                     <div className="food-empty">No products matched your search or filter.</div>
@@ -614,11 +678,11 @@ const FoodProducts: React.FC = () => {
               </div>
             </div>
             <div className="modal-footer">
-              <button className="btn-cancel" onClick={closeModal}>
+              <button className="btn-cancel" onClick={closeModal} disabled={isSaving}>
                 Cancel
               </button>
-              <button className="btn-save" onClick={handleSave}>
-                {editingProduct ? 'Save Changes' : 'Add Product'}
+              <button className="btn-save" onClick={handleSave} disabled={isSaving}>
+                {isSaving ? 'Saving...' : editingProduct ? 'Save Changes' : 'Add Product'}
               </button>
             </div>
           </div>
