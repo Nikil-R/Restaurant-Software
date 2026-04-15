@@ -197,7 +197,7 @@ const Dashboard: React.FC = () => {
   ])
 
   // UI States
-  const [tab, setTab] = useState<'All' | 'Dine-In' | 'Delivery'>('All')
+  const [tab, setTab] = useState<'All' | 'Dine-In' | 'Takeaway' | 'Delivery'>('All')
   const [dateStr, setDateStr] = useState('')
   const [notificationMsg, setNotificationMsg] = useState<string | null>(null)
   
@@ -226,6 +226,7 @@ const Dashboard: React.FC = () => {
   const filteredOrders = orders.filter(o => {
     if (tab === 'All') return true
     if (tab === 'Dine-In') return o.type === 'Dine-In'
+    if (tab === 'Takeaway') return o.type === 'Takeaway'
     if (tab === 'Delivery') return o.type === 'Delivery'
     return true
   })
@@ -491,10 +492,15 @@ const Dashboard: React.FC = () => {
                 <ExpandIcon />
               </button>
             </div>
-            <div className="db-ts-legend">
-              <span className="db-ts-leg-item"><span className="db-ts-dot db-ts-dot--avail" />Available</span>
-              <span className="db-ts-leg-item"><span className="db-ts-dot db-ts-dot--occ" />Occupied</span>
-              <span className="db-ts-leg-item"><span className="db-ts-dot db-ts-dot--bill" />Billing</span>
+            <div style={{ padding: '12px 16px', backgroundColor: '#f8fafc', borderRadius: '6px', marginBottom: '12px', display: 'flex', gap: '16px', fontSize: '13px', lineHeight: '1.5' }}>
+              <div style={{ flex: 1 }}>
+                <div style={{ color: '#64748b', marginBottom: '4px' }}>Occupied Tables</div>
+                <div style={{ fontSize: '20px', fontWeight: '600', color: '#1e293b' }}>{tables.filter(t => t.state === 'occupied' || t.state === 'billing').length}</div>
+              </div>
+              <div style={{ flex: 1 }}>
+                <div style={{ color: '#64748b', marginBottom: '4px' }}>Occupied (Not Served)</div>
+                <div style={{ fontSize: '20px', fontWeight: '600', color: '#1e293b' }}>{tables.filter(t => t.state === 'occupied').length}</div>
+              </div>
             </div>
             <div className="db-ts-grid">
               {tables.map(t => (
@@ -530,7 +536,7 @@ const Dashboard: React.FC = () => {
             <div className="db-orders-head">
               <h2 className="db-section-title">Active &amp; Recent Orders</h2>
               <div className="db-tab-group">
-                {(['All', 'Dine-In', 'Delivery'] as const).map(t => (
+                {(['All', 'Dine-In', 'Takeaway', 'Delivery'] as const).map(t => (
                   <button
                     key={t}
                     type="button"

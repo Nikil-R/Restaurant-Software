@@ -31,7 +31,7 @@ public class UserController {
 	}
 
 	// ✅ 1. GET ALL USERS
-	@GetMapping("/all")
+	@GetMapping()
 	public ResponseEntity<List<SignupResponseDto>> getAllUsers() {
 		return new ResponseEntity<List<SignupResponseDto>>(signUpUserservice.getAllSignUpUsers(), HttpStatus.OK);
 	}
@@ -43,7 +43,7 @@ public class UserController {
 	}
 
 	// ✅ 3. UPDATE USER BY ID
-	@PutMapping("/update/{id}")
+	@PutMapping("/{id}")
 	public ResponseEntity<SignupResponseDto> updateUserByID(@PathVariable Integer id,
 			@Valid @RequestBody SignupRequestDto signupRequestDto) {
 		return new ResponseEntity<SignupResponseDto>(signUpUserservice.UpdSignUpUserById(id, signupRequestDto),
@@ -51,7 +51,7 @@ public class UserController {
 	}
 
 	// ✅ 4. DELETE USER BY ID
-	@DeleteMapping("/delete/{id}")
+	@DeleteMapping("/{id}")
 	public ResponseEntity<String> deleteUserByID(@PathVariable Integer id) {
 		return new ResponseEntity<String>(signUpUserservice.deleteSignUpUserById(id), HttpStatus.OK);
 	}
