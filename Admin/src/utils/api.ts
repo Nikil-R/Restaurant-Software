@@ -20,6 +20,7 @@ export const API_ENDPOINTS = {
   },
   CATEGORIES: `${BASE_URL}${API_PREFIX}${API_VERSION}/categories`,
   FOOD_ITEMS: `${BASE_URL}${API_PREFIX}${API_VERSION}/food-items`,
+  TABLES: `http://15.206.117.213:8083/nanoApp/dineIn`,
 }
 
 // ========================================
@@ -218,6 +219,30 @@ export const foodItemAPI = {
 
   delete: async (id: number | string) => {
     return apiCall(`${API_ENDPOINTS.FOOD_ITEMS}/${id}`, {
+      method: 'DELETE',
+    })
+  },
+}
+
+// ========================================
+// Table API Functions (DineInTable)
+// ========================================
+export const tableAPI = {
+  create: async (table: { name: string }) => {
+    return apiCall(API_ENDPOINTS.TABLES, {
+      method: 'POST',
+      body: table,
+    })
+  },
+
+  getAll: async () => {
+    return apiCall(API_ENDPOINTS.TABLES, {
+      method: 'GET',
+    })
+  },
+
+  delete: async (id: number | string) => {
+    return apiCall(`${API_ENDPOINTS.TABLES}/${id}`, {
       method: 'DELETE',
     })
   },

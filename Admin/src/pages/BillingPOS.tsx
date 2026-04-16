@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { foodItemService } from '../services/foodItemService'
 import { categoryService } from '../services/categoryService'
+import { tableService, TableItem } from '../services/tableService'
 
 type ServiceMode = 'Dine-in' | 'Takeaway' | 'Delivery'
 type PaymentMethod = 'Cash' | 'UPI' | 'Card'
@@ -70,8 +71,8 @@ interface HeldBill {
 }
 
 const START_ORDER_NUMBER = 1042
-const DEFAULT_TABLE = 'Table T04'
-const INITIAL_TABLE_OPTIONS = ['Table T01', 'Table T02', 'Table T03', 'Table T04', 'Table T05', 'Table T06']
+const DEFAULT_TABLE = ''
+const INITIAL_TABLE_OPTIONS: string[] = []
 const EMPTY_TABLE_ORDER: TableOrderState = {
   cart: [],
   discountPercent: 0,
@@ -230,6 +231,7 @@ const BillingPOS: React.FC = () => {
   const [categories, setCategories] = useState<string[]>(['All Items'])
   const [loading, setLoading] = useState(true)
   const [tableToDelete, setTableToDelete] = useState<string | null>(null)
+  const [tableIdMap, setTableIdMap] = useState<Record<string, number>>({})
   const [tableMeta, setTableMeta] = useState<Record<string, TableMeta>>(
     INITIAL_TABLE_OPTIONS.reduce<Record<string, TableMeta>>((acc, table) => {
       acc[table] = {
@@ -248,13 +250,13 @@ const BillingPOS: React.FC = () => {
   useEffect(() => {
     const fetchData = async () => {
       try {
-        const [foodItemsResponse, categoriesResponse] = await Promise.all([
+        const [foodItemsResponse, categoriesResponse, tablesResponse] = await Promise.all([
           foodItemService.getAllFoodItems(),
-          categoryService.getAllCategories()
+          categoryService.getAllCategories(),
+          tableService.getAllTables(),
         ])
 
         if (foodItemsResponse.success && categoriesResponse.success) {
-          // Map food items to MenuItem format
           const mappedFoodItems: MenuItem[] = foodItemsResponse.data.data.map((item: any) => ({
             id: item.foodItemId,
             name: item.name,
@@ -262,17 +264,45 @@ const BillingPOS: React.FC = () => {
             descriptor: item.description || item.type,
             price: item.price,
             mrp: item.mrp || item.price * 1.2,
-            taxPercent: 5, // Default tax, adjust as needed
+            taxPercent: 5,
             image: item.imageUrl || 'https://images.unsplash.com/photo-1540420773420-3366772f4999?auto=format&fit=crop&w=800&q=80'
           }))
 
-          // Extract unique category names from categories API
           const categoryNames = ['All Items', ...(categoriesResponse as any).categoryResponse?.map((cat: any) => cat.name) || []]
 
           setFoodItems(mappedFoodItems)
           setCategories(categoryNames)
         } else {
           showToast('Failed to load menu data')
+        }
+
+        if (tablesResponse.success) {
+          const tables: TableItem[] = tablesResponse.data?.details || tablesResponse.data?.data || []
+          if (tables.length > 0) {
+            const tableNames = tables.map((t: TableItem) => t.tableName)
+            const idMap: Record<string, number> = {}
+            tables.forEach((t: TableItem) => {
+              idMap[t.tableName] = t.tableID
+            })
+            setTableOptions(tableNames)
+            setTableIdMap(idMap)
+            setSelectedTable(tableNames[0])
+            setTableMeta(
+              tableNames.reduce<Record<string, TableMeta>>((acc, name) => {
+                acc[name] = { seats: 4, status: 'available', zone: 'Main Hall', features: [], note: '' }
+                return acc
+              }, {})
+            )
+            setTableOrders((prev) => {
+              const next: Record<string, TableOrderState> = {}
+              tableNames.forEach((name) => {
+                next[name] = prev[name] ?? { ...EMPTY_TABLE_ORDER, cart: [] }
+              })
+              return next
+            })
+          }
+        } else {
+          showToast('Failed to load tables')
         }
       } catch (error) {
         console.error('Error fetching data:', error)
@@ -453,7 +483,7 @@ const BillingPOS: React.FC = () => {
     setShowAddTableModal(true)
   }
 
-  const confirmAddTable = () => {
+  const confirmAddTable = async () => {
     const normalizedName = tableFormName.trim()
 
     if (!normalizedName) {
@@ -461,33 +491,48 @@ const BillingPOS: React.FC = () => {
       return
     }
 
-    const nextMeta: TableMeta = {
-      seats: 4,
-      status: 'available',
-      zone: 'Main Hall',
-      features: [],
-      note: '',
-    }
-
     if (tableOptions.includes(normalizedName)) {
       showToast('Table name already exists')
       return
     }
 
-    setTableOptions((prev) => {
+    try {
+      const response = await tableService.createTable({ name: normalizedName })
+
+      if (!response.success) {
+        showToast(response.error || 'Failed to create table')
+        return
+      }
+
+      const newTable = response.data
+      const newTableName = newTable.tableName || newTable.name || normalizedName
+      const newTableId = newTable.tableID || newTable.id
+
+      const nextMeta: TableMeta = {
+        seats: 4,
+        status: 'available',
+        zone: 'Main Hall',
+        features: [],
+        note: '',
+      }
+
       const currentOrder = buildCurrentTableOrder()
+      setTableOptions((prev) => [...prev, newTableName])
+      setTableIdMap((prev) => ({ ...prev, [newTableName]: newTableId }))
       setTableOrders((prevOrders) => ({
         ...prevOrders,
         [selectedTable]: currentOrder,
-        [normalizedName]: { ...EMPTY_TABLE_ORDER, cart: [] },
+        [newTableName]: { ...EMPTY_TABLE_ORDER, cart: [] },
       }))
-      setTableMeta((prevMeta) => ({ ...prevMeta, [normalizedName]: nextMeta }))
+      setTableMeta((prevMeta) => ({ ...prevMeta, [newTableName]: nextMeta }))
       applyTableOrder({ ...EMPTY_TABLE_ORDER, cart: [] })
-      setSelectedTable(normalizedName)
-      showToast(`${normalizedName} added`)
+      setSelectedTable(newTableName)
+      showToast(`${newTableName} added`)
       setShowAddTableModal(false)
-      return [...prev, normalizedName]
-    })
+    } catch (error) {
+      console.error('Error creating table:', error)
+      showToast('Error creating table')
+    }
   }
 
   const handleRemoveTable = () => {
@@ -495,39 +540,63 @@ const BillingPOS: React.FC = () => {
     setShowDeleteTableModal(true)
   }
 
-  const confirmDeleteTable = () => {
+  const confirmDeleteTable = async () => {
     if (!tableToDelete) return
 
-    setTableOptions((prev) => {
-      if (prev.length <= 1) {
-        showToast('At least one table is required')
-        return prev
+    const tableId = tableIdMap[tableToDelete]
+    if (!tableId) {
+      showToast('Cannot find table ID')
+      return
+    }
+
+    try {
+      const response = await tableService.deleteTable(tableId)
+
+      if (!response.success) {
+        showToast(response.error || 'Failed to delete table')
+        return
       }
 
-      const nextOptions = prev.filter((table) => table !== tableToDelete)
-      const selectedIndex = prev.indexOf(selectedTable)
-      const nextSelectedIndex = Math.max(selectedIndex - 1, 0)
-      const fallbackTable = nextOptions[nextSelectedIndex] ?? nextOptions[0]
+      setTableOptions((prev) => {
+        if (prev.length <= 1) {
+          showToast('At least one table is required')
+          return prev
+        }
 
-      setTableOrders((prevOrders) => {
-        const nextOrders = { ...prevOrders }
-        delete nextOrders[tableToDelete]
-        return nextOrders
+        const nextOptions = prev.filter((table) => table !== tableToDelete)
+        const selectedIndex = prev.indexOf(selectedTable)
+        const nextSelectedIndex = Math.max(selectedIndex - 1, 0)
+        const fallbackTable = nextOptions[nextSelectedIndex] ?? nextOptions[0]
+
+        setTableOrders((prevOrders) => {
+          const nextOrders = { ...prevOrders }
+          delete nextOrders[tableToDelete]
+          return nextOrders
+        })
+
+        setTableMeta((prevMeta) => {
+          const nextMeta = { ...prevMeta }
+          delete nextMeta[tableToDelete]
+          return nextMeta
+        })
+
+        setTableIdMap((prev) => {
+          const next = { ...prev }
+          delete next[tableToDelete]
+          return next
+        })
+
+        const fallbackOrder = tableOrders[fallbackTable] ?? { ...EMPTY_TABLE_ORDER, cart: [] }
+        applyTableOrder(fallbackOrder)
+        setSelectedTable(fallbackTable)
+        showToast(`${tableToDelete} removed`)
+        setShowDeleteTableModal(false)
+        return nextOptions
       })
-
-      setTableMeta((prevMeta) => {
-        const nextMeta = { ...prevMeta }
-        delete nextMeta[tableToDelete]
-        return nextMeta
-      })
-
-      const fallbackOrder = tableOrders[fallbackTable] ?? { ...EMPTY_TABLE_ORDER, cart: [] }
-      applyTableOrder(fallbackOrder)
-      setSelectedTable(fallbackTable)
-      showToast(`${tableToDelete} removed`)
-      setShowDeleteTableModal(false)
-      return nextOptions
-    })
+    } catch (error) {
+      console.error('Error deleting table:', error)
+      showToast('Error deleting table')
+    }
   }
 
   const addToCart = (item: MenuItem) => {
