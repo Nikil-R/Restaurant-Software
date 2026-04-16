@@ -19,6 +19,7 @@ export const API_ENDPOINTS = {
     VERIFY_TOKEN: `${BASE_URL}${API_PREFIX}/auth${API_VERSION}/admin/verify`,
   },
   CATEGORIES: `${BASE_URL}${API_PREFIX}${API_VERSION}/categories`,
+  FOOD_ITEMS: `${BASE_URL}${API_PREFIX}${API_VERSION}/food-items`,
 }
 
 // ========================================
@@ -164,6 +165,43 @@ export const categoryAPI = {
   updateDisplayOrder: async (id: number | string, displayOrder: number) => {
     return apiCall(`${API_ENDPOINTS.CATEGORIES}/${id}/${displayOrder}`, {
       method: 'PATCH',
+    })
+  },
+}
+
+// ========================================
+// Food Item API Functions
+// ========================================
+export const foodItemAPI = {
+  create: async (foodItem: any) => {
+    return apiCall(API_ENDPOINTS.FOOD_ITEMS, {
+      method: 'POST',
+      body: foodItem,
+    })
+  },
+
+  getAll: async () => {
+    return apiCall(API_ENDPOINTS.FOOD_ITEMS, {
+      method: 'GET',
+    })
+  },
+
+  getById: async (id: number | string) => {
+    return apiCall(`${API_ENDPOINTS.FOOD_ITEMS}/${id}`, {
+      method: 'GET',
+    })
+  },
+
+  update: async (id: number | string, foodItem: any) => {
+    return apiCall(`${API_ENDPOINTS.FOOD_ITEMS}/${id}`, {
+      method: 'PUT',
+      body: foodItem,
+    })
+  },
+
+  delete: async (id: number | string) => {
+    return apiCall(`${API_ENDPOINTS.FOOD_ITEMS}/${id}`, {
+      method: 'DELETE',
     })
   },
 }

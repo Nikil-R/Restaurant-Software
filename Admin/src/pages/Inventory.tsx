@@ -9,6 +9,7 @@ import {
 import '../styles/inventory.css';
 import '../styles/dashboard-new.css'; // Import dashboard styles for the header
 import { categoryService, CategoryType } from '../services/categoryService';
+import { foodItemService } from '../services/foodItemService';
 
 /* ───────────── Types ───────────── */
 interface InventoryItem {
@@ -177,6 +178,7 @@ const Inventory: React.FC = () => {
   const [imagePreview, setImagePreview] = useState<string>('');
   const [isDragging, setIsDragging] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
 
   /* ── Refs ── */
   const actionMenuRef = useRef<HTMLDivElement>(null);
@@ -214,6 +216,50 @@ const Inventory: React.FC = () => {
       } catch (err) { console.error('Error fetching categories:', err); }
     };
     fetchCategories();
+  }, []);
+
+  /* ── Fetch Food Items from Backend ── */
+  useEffect(() => {
+    const fetchFoodItems = async () => {
+      setIsLoading(true);
+      try {
+        const response = await foodItemService.getAllFoodItems();
+        if (response.success && response.data?.foodItemResponseList) {
+          const apiFoodItems = response.data.foodItemResponseList;
+          // Map API food items to InventoryItem format
+          const mappedItems: InventoryItem[] = apiFoodItems.map((item: any) => ({
+            id: item.foodItemId,
+            name: item.name,
+            category: item.categoryName || 'Food Items',
+            sku: item.sku || `SKU-${item.foodItemId}`,
+            stock: item.stock || 0,
+            unit: 'Units',
+            status: computeStatus(item.stock || 0, 10),
+            vendor: 'Main Kitchen',
+            minStock: 10,
+            price: item.price,
+            active: item.status === 'ACTIVE',
+            imageUrl: item.imageUrl || undefined,
+            type: 'food' as const,
+            shelfLife: '7 Days',
+            dietary: 'Veg',
+            mrp: item.price ? item.price * 1.05 : undefined,
+            taxRate: '5% (Default Food Tax)',
+          }));
+          // Keep kitchen items from seed data, replace food items with API data
+          setItems(prev => {
+            const kitchenItems = prev.filter(i => i.type === 'kitchen');
+            return [...kitchenItems, ...mappedItems];
+          });
+        }
+      } catch (err) {
+        console.error('Error fetching food items:', err);
+        addToast('error', 'Failed to fetch food items from server');
+      } finally {
+        setIsLoading(false);
+      }
+    };
+    fetchFoodItems();
   }, []);
 
   /* ── Toast helper ── */
@@ -1168,7 +1214,12 @@ const Inventory: React.FC = () => {
                       </div>
                     </div>
 
-                    {filteredItems.length === 0 ? (
+                    {isLoading ? (
+                      <div className="table-empty-state">
+                        <RefreshCw size={40} color="#3b82f6" className="spin-icon" />
+                        <p>Loading inventory items...</p>
+                      </div>
+                    ) : filteredItems.length === 0 ? (
                       <div className="table-empty-state">
                         <Package size={40} color="#e2e8f0" />
                         <p>No items match your filters.</p>
