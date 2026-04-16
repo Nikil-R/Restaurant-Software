@@ -998,6 +998,16 @@
   align-content: end;
 }
 
+.pos-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 40px;
+  color: #64748b;
+  font-size: 14px;
+  font-weight: 500;
+}
+
 .pos-action-row button {
   border-radius: 8px;
   border: none;
@@ -1055,9 +1065,9 @@
 
 .pos-payment-mode-btn {
   width: 100%;
-  appearance: none;
   -webkit-appearance: none;
   -moz-appearance: none;
+  appearance: none;
   border: 1px solid #dce4f2;
   border-radius: 8px;
   background: #ffffff;
@@ -1235,6 +1245,7 @@
   align-items: center;
   justify-content: center;
   z-index: 1000;
+  -webkit-backdrop-filter: blur(6px);
   backdrop-filter: blur(6px);
   animation: fadeIn 0.2s ease;
 }

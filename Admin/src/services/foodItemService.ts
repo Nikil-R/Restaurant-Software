@@ -36,14 +36,14 @@ export interface FoodItemResponseDto {
 
 export interface FoodItemResponseWithMessDto {
   message: string
-  status: number
-  foodItem?: FoodItemResponseDto
+  statusCode: number
+  data?: FoodItemResponseDto
 }
 
 export interface FoodItemListResponseDto {
   message: string
-  status: number
-  foodItemResponseList: FoodItemResponseDto[]
+  statusCode: number
+  data: FoodItemResponseDto[]
 }
 
 // ========================================

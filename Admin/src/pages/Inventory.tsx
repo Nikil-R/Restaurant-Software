@@ -222,15 +222,23 @@ const Inventory: React.FC = () => {
   useEffect(() => {
     const fetchFoodItems = async () => {
       setIsLoading(true);
+      console.log('[Food Items] Starting fetch...');
       try {
         const response = await foodItemService.getAllFoodItems();
-        if (response.success && response.data?.foodItemResponseList) {
-          const apiFoodItems = response.data.foodItemResponseList;
+        console.log('[Food Items] API Response:', response);
+
+        // The API returns the list in response.data.data.data
+        // response.data is the JSON result: { success, data: { message, statusCode, data: [...] }, status }
+        const apiFoodItems = response.data?.data?.data;
+
+        if (response.success && Array.isArray(apiFoodItems)) {
+          console.log('[Food Items] Items fetched:', apiFoodItems.length, apiFoodItems);
+
           // Map API food items to InventoryItem format
           const mappedItems: InventoryItem[] = apiFoodItems.map((item: any) => ({
             id: item.foodItemId,
             name: item.name,
-            category: item.categoryName || 'Food Items',
+            category: item.category?.categoryName || 'Food Items',
             sku: item.sku || `SKU-${item.foodItemId}`,
             stock: item.stock || 0,
             unit: 'Units',
@@ -238,22 +246,30 @@ const Inventory: React.FC = () => {
             vendor: 'Main Kitchen',
             minStock: 10,
             price: item.price,
-            active: item.status === 'ACTIVE',
+            active: true, // API doesn't have status field, default to active
             imageUrl: item.imageUrl || undefined,
             type: 'food' as const,
             shelfLife: '7 Days',
-            dietary: 'Veg',
-            mrp: item.price ? item.price * 1.05 : undefined,
+            dietary: item.type === 'NON_VEG' ? 'Non-Veg' : item.type === 'EGG' ? 'Egg' : 'Veg',
+            mrp: item.mrp || (item.price ? item.price * 1.05 : undefined),
             taxRate: '5% (Default Food Tax)',
           }));
+
           // Keep kitchen items from seed data, replace food items with API data
           setItems(prev => {
             const kitchenItems = prev.filter(i => i.type === 'kitchen');
-            return [...kitchenItems, ...mappedItems];
+            const newItems = [...kitchenItems, ...mappedItems];
+            console.log('[Food Items] Setting items:', newItems.length, 'total (', mappedItems.length, 'from API +', kitchenItems.length, 'kitchen items)');
+            return newItems;
           });
+        } else {
+          console.error('[Food Items] No data found or unexpected format. response.data:', response.data);
+          if (!response.success) {
+            addToast('error', response.error || 'Failed to fetch food items');
+          }
         }
       } catch (err) {
-        console.error('Error fetching food items:', err);
+        console.error('[Food Items] Error fetching food items:', err);
         addToast('error', 'Failed to fetch food items from server');
       } finally {
         setIsLoading(false);

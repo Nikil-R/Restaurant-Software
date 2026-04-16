@@ -1,17 +1,19 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
+import { foodItemService } from '../services/foodItemService'
+import { categoryService } from '../services/categoryService'
 
 type ServiceMode = 'Dine-in' | 'Takeaway' | 'Delivery'
 type PaymentMethod = 'Cash' | 'UPI' | 'Card'
 type TableStatus = 'available' | 'occupied' | 'billing'
 type TableZone = 'Main Hall' | 'Window Side' | 'Private Booth' | 'Outdoor'
-type CategoryKey = 'All Items' | 'Combos' | 'Burgers' | 'Pizzas' | 'Beverages' | 'Desserts'
+type CategoryKey = string
 type AddressLabel = 'Home' | 'Work' | 'Other'
 
 interface MenuItem {
   id: number
   name: string
-  category: Exclude<CategoryKey, 'All Items'>
+  category: string
   descriptor: string
   price: number
   mrp: number
@@ -80,20 +82,6 @@ const EMPTY_TABLE_ORDER: TableOrderState = {
   splitPrimaryAmountDraft: '0',
   paymentMethod: 'Cash',
 }
-
-const MENU_ITEMS: MenuItem[] = [
-  { id: 1, name: 'Classic Cheeseburger', category: 'Burgers', descriptor: 'Fast moving', price: 249, mrp: 379, taxPercent: 5, image: 'https://images.unsplash.com/photo-1568901346375-23c9450c58cd?auto=format&fit=crop&w=800&q=80' },
-  { id: 2, name: 'Pepperoni Pizza (8")', category: 'Pizzas', descriptor: 'Popular', price: 399, mrp: 549, taxPercent: 5, image: 'https://images.unsplash.com/photo-1513104890138-7c749659a591?auto=format&fit=crop&w=800&q=80' },
-  { id: 3, name: 'Crispy French Fries', category: 'Combos', descriptor: 'Side', price: 129, mrp: 189, taxPercent: 5, image: 'https://images.unsplash.com/photo-1576107232684-1279f390859f?auto=format&fit=crop&w=800&q=80' },
-  { id: 4, name: 'Spicy Chicken Wrap', category: 'Combos', descriptor: 'Combo', price: 199, mrp: 289, taxPercent: 5, image: 'https://images.unsplash.com/photo-1551782450-a2132b4ba21d?auto=format&fit=crop&w=800&q=80' },
-  { id: 5, name: 'Iced Caramel Latte', category: 'Beverages', descriptor: 'Beverage', price: 159, mrp: 229, taxPercent: 12, image: 'https://images.unsplash.com/photo-1461023058943-07fcbe16d735?auto=format&fit=crop&w=800&q=80' },
-  { id: 6, name: 'Chocolate Lava Cake', category: 'Desserts', descriptor: 'Dessert', price: 179, mrp: 259, taxPercent: 5, image: 'https://images.unsplash.com/photo-1617305855058-336d24456869?auto=format&fit=crop&w=800&q=80' },
-  { id: 7, name: 'Fresh Greek Salad', category: 'Combos', descriptor: 'Healthy', price: 189, mrp: 269, taxPercent: 5, image: 'https://images.unsplash.com/photo-1540420773420-3366772f4999?auto=format&fit=crop&w=800&q=80' },
-  { id: 8, name: 'Classic Mojito', category: 'Beverages', descriptor: 'Bar', price: 219, mrp: 319, taxPercent: 18, image: 'https://images.unsplash.com/photo-1470337458703-46ad1756a187?auto=format&fit=crop&w=800&q=80' },
-  { id: 9, name: 'Butter Croissant', category: 'Desserts', descriptor: 'Bakery', price: 99, mrp: 149, taxPercent: 5, image: 'https://images.unsplash.com/photo-1509440159596-0249088772ff?auto=format&fit=crop&w=800&q=80' },
-]
-
-const CATEGORIES: CategoryKey[] = ['All Items', 'Combos', 'Burgers', 'Pizzas', 'Beverages', 'Desserts']
 
 const SERVICE_MODES: ServiceMode[] = ['Dine-in', 'Takeaway', 'Delivery']
 const PAYMENT_METHODS: PaymentMethod[] = ['Cash', 'UPI', 'Card']
@@ -210,13 +198,9 @@ const BillingPOS: React.FC = () => {
   const [deliveryLocality, setDeliveryLocality] = useState('')
   const [search, setSearch] = useState('')
   const [activeCategory, setActiveCategory] = useState<CategoryKey>('All Items')
-  const [cart, setCart] = useState<CartItem[]>([
-    { item: MENU_ITEMS[0], qty: 2 },
-    { item: MENU_ITEMS[2], qty: 1 },
-    { item: MENU_ITEMS[4], qty: 2 },
-  ])
-  const [discountPercent, setDiscountPercent] = useState(10)
-  const [discountDraft, setDiscountDraft] = useState('10')
+  const [cart, setCart] = useState<CartItem[]>([])
+  const [discountPercent, setDiscountPercent] = useState(0)
+  const [discountDraft, setDiscountDraft] = useState('0')
   const [showDiscountEditor, setShowDiscountEditor] = useState(false)
   const [splitPrimaryMethod, setSplitPrimaryMethod] = useState<PaymentMethod>('UPI')
   const [splitSecondaryMethod, setSplitSecondaryMethod] = useState<PaymentMethod>('Cash')
@@ -225,13 +209,9 @@ const BillingPOS: React.FC = () => {
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('Cash')
   const [tableOrders, setTableOrders] = useState<Record<string, TableOrderState>>({
     [DEFAULT_TABLE]: {
-      cart: [
-        { item: MENU_ITEMS[0], qty: 2 },
-        { item: MENU_ITEMS[2], qty: 1 },
-        { item: MENU_ITEMS[4], qty: 2 },
-      ],
-      discountPercent: 10,
-      discountDraft: '10',
+      cart: [],
+      discountPercent: 0,
+      discountDraft: '0',
       showSplitPanel: false,
       splitPrimaryMethod: 'UPI',
       splitSecondaryMethod: 'Cash',
@@ -246,6 +226,9 @@ const BillingPOS: React.FC = () => {
   const [showAddTableModal, setShowAddTableModal] = useState(false)
   const [showDeleteTableModal, setShowDeleteTableModal] = useState(false)
   const [tableFormName, setTableFormName] = useState('')
+  const [foodItems, setFoodItems] = useState<MenuItem[]>([])
+  const [categories, setCategories] = useState<string[]>(['All Items'])
+  const [loading, setLoading] = useState(true)
   const [tableToDelete, setTableToDelete] = useState<string | null>(null)
   const [tableMeta, setTableMeta] = useState<Record<string, TableMeta>>(
     INITIAL_TABLE_OPTIONS.reduce<Record<string, TableMeta>>((acc, table) => {
@@ -262,32 +245,65 @@ const BillingPOS: React.FC = () => {
 
   const currentOrderId = `#${orderNumber}`
 
-  const categoryCounts = useMemo(() => {
-    return CATEGORIES.reduce<Record<CategoryKey, number>>((acc, category) => {
-      acc[category] = category === 'All Items'
-        ? MENU_ITEMS.length
-        : MENU_ITEMS.filter((item) => item.category === category).length
-      return acc
-    }, {
-      'All Items': 0,
-      Combos: 0,
-      Burgers: 0,
-      Pizzas: 0,
-      Beverages: 0,
-      Desserts: 0,
-    })
+  useEffect(() => {
+    const fetchData = async () => {
+      try {
+        const [foodItemsResponse, categoriesResponse] = await Promise.all([
+          foodItemService.getAllFoodItems(),
+          categoryService.getAllCategories()
+        ])
+
+        if (foodItemsResponse.success && categoriesResponse.success) {
+          // Map food items to MenuItem format
+          const mappedFoodItems: MenuItem[] = foodItemsResponse.data.data.map((item: any) => ({
+            id: item.foodItemId,
+            name: item.name,
+            category: item.category?.categoryName || 'Uncategorized',
+            descriptor: item.description || item.type,
+            price: item.price,
+            mrp: item.mrp || item.price * 1.2,
+            taxPercent: 5, // Default tax, adjust as needed
+            image: item.imageUrl || 'https://images.unsplash.com/photo-1540420773420-3366772f4999?auto=format&fit=crop&w=800&q=80'
+          }))
+
+          // Extract unique category names from categories API
+          const categoryNames = ['All Items', ...(categoriesResponse as any).categoryResponse?.map((cat: any) => cat.name) || []]
+
+          setFoodItems(mappedFoodItems)
+          setCategories(categoryNames)
+        } else {
+          showToast('Failed to load menu data')
+        }
+      } catch (error) {
+        console.error('Error fetching data:', error)
+        showToast('Error loading menu data')
+      } finally {
+        setLoading(false)
+      }
+    }
+
+    fetchData()
   }, [])
+
+  const categoryCounts = useMemo(() => {
+    return categories.reduce<Record<string, number>>((acc, category) => {
+      acc[category] = category === 'All Items'
+        ? foodItems.length
+        : foodItems.filter((item) => item.category === category).length
+      return acc
+    }, {})
+  }, [categories, foodItems])
 
   const filteredMenu = useMemo(() => {
     const q = search.trim().toLowerCase()
-    return MENU_ITEMS.filter((item) => {
+    return foodItems.filter((item) => {
       const inCategory = activeCategory === 'All Items' || item.category === activeCategory
       const inSearch =
         item.name.toLowerCase().includes(q) ||
         item.category.toLowerCase().includes(q)
       return inCategory && inSearch
     })
-  }, [activeCategory, search])
+  }, [activeCategory, search, foodItems])
 
   const subtotal = useMemo(
     () => cart.reduce((sum, cartItem) => sum + cartItem.item.price * cartItem.qty, 0),
@@ -729,7 +745,7 @@ const BillingPOS: React.FC = () => {
               className={`pos-mode-tab${serviceMode === mode ? ' active' : ''}`}
               onClick={() => setServiceMode(mode)}
               role="tab"
-              aria-selected={serviceMode === mode}
+              aria-selected={serviceMode === mode ? "true" : "false"}
             >
               {mode}
             </button>
@@ -744,7 +760,7 @@ const BillingPOS: React.FC = () => {
               className="pos-user-pill"
               type="button"
               onClick={() => setShowUserMenu((prev) => !prev)}
-              aria-expanded={showUserMenu}
+              aria-expanded={showUserMenu ? "true" : "false"}
               aria-haspopup="menu"
             >
               <div className="pos-user-avatar">SJ</div>
@@ -785,13 +801,13 @@ const BillingPOS: React.FC = () => {
           </div>
 
           <div className="pos-category-row" role="tablist" aria-label="Menu category tabs">
-            {CATEGORIES.map((category) => (
+            {categories.map((category) => (
               <button
                 key={category}
                 className={`pos-category-tab${activeCategory === category ? ' active' : ''}`}
                 onClick={() => setActiveCategory(category)}
                 role="tab"
-                aria-selected={activeCategory === category}
+                aria-selected={activeCategory === category ? "true" : "false"}
               >
                 {category}
                 <span>{categoryCounts[category]}</span>
@@ -800,9 +816,12 @@ const BillingPOS: React.FC = () => {
           </div>
 
           <div className="pos-items-grid">
-            {filteredMenu.map((menuItem) => (
-              <article className="pos-item-card" key={menuItem.id}>
-                <button
+            {loading ? (
+              <div className="pos-loading">Loading menu items...</div>
+            ) : (
+              filteredMenu.map((menuItem) => (
+                <article className="pos-item-card" key={menuItem.id}>
+                  <button
                   type="button"
                   className="pos-item-image-btn"
                   onClick={() => addToCart(menuItem)}
@@ -823,7 +842,8 @@ const BillingPOS: React.FC = () => {
                   </div>
                 </div>
               </article>
-            ))}
+            )))
+            }
           </div>
         </section>
 
@@ -905,7 +925,7 @@ const BillingPOS: React.FC = () => {
                         className={deliveryLabel === label ? 'active' : ''}
                         onClick={() => setDeliveryLabel(label)}
                         role="tab"
-                        aria-selected={deliveryLabel === label}
+                        aria-selected={deliveryLabel === label ? "true" : "false"}
                       >
                         {label}
                       </button>
@@ -954,7 +974,7 @@ const BillingPOS: React.FC = () => {
             <button
               type="button"
               className={showDiscountEditor ? 'active' : ''}
-              aria-expanded={showDiscountEditor}
+              aria-expanded={showDiscountEditor ? "true" : "false"}
               onClick={() => {
                 setDiscountDraft(String(discountPercent))
                 setShowDiscountEditor((prev) => !prev)
@@ -966,7 +986,7 @@ const BillingPOS: React.FC = () => {
             <button
               type="button"
               className={showSplitPanel ? 'active' : ''}
-              aria-expanded={showSplitPanel}
+              aria-expanded={showSplitPanel ? "true" : "false"}
               onClick={() => setShowSplitPanel((prev) => !prev)}
             >
               <SplitIcon />
@@ -1081,6 +1101,7 @@ const BillingPOS: React.FC = () => {
                 max={Math.max(grandTotal, 0)}
                 value={splitPrimaryAmountDraft}
                 onChange={(e) => setSplitPrimaryAmountDraft(e.target.value)}
+                aria-label={`Amount via ${splitPrimaryMethod}`}
               />
             </div>
 
@@ -1117,7 +1138,7 @@ const BillingPOS: React.FC = () => {
                 className="pos-payment-mode-btn"
                 onClick={() => !showSplitPanel && setShowPaymentDropdown((prev) => !prev)}
                 disabled={showSplitPanel}
-                aria-expanded={showPaymentDropdown}
+                aria-expanded={showPaymentDropdown ? "true" : "false"}
                 aria-haspopup="menu"
               >
                 <span className="pos-payment-mode-text">{paymentMethod}</span>
