@@ -52,12 +52,14 @@ interface AddFormData {
   autoReorder: boolean;
   sellingPrice: string;
   taxRate: string;
-  dietaryPref: 'Veg' | 'Egg' | 'Non-Veg';
-  dineIn: boolean;
-  takeaway: boolean;
-  delivery: boolean;
+  type: 'VEG' | 'NON_VEG' | 'EGG';
+  availableDineIn: boolean;
+  availableTakeaway: boolean;
+  availableDelivery: boolean;
   ingredients: Ingredient[];
+  imageFile: File | null;
   imageUrl: string;
+  clearImage: boolean;
   shelfLifeValue: string;
   shelfLifeUnit: string;
   mrp: string;
@@ -73,9 +75,11 @@ const defaultForm: AddFormData = {
   openingStock: '', lowStockAlert: '',
   storageType: 'Fridge', autoDeduct: true, trackWastage: true, autoReorder: false,
   sellingPrice: '', taxRate: '5% (Default Food Tax)',
-  dietaryPref: 'Veg', dineIn: true, takeaway: true, delivery: false,
+  type: 'VEG', availableDineIn: true, availableTakeaway: true, availableDelivery: false,
   ingredients: [],
+  imageFile: null,
   imageUrl: '',
+  clearImage: false,
   shelfLifeValue: '',
   shelfLifeUnit: 'Days',
   mrp: '',
@@ -326,11 +330,12 @@ const Inventory: React.FC = () => {
   const processImageFile = useCallback((file: File) => {
     if (!file.type.startsWith('image/')) { addToast('error', 'Please upload an image file (PNG, JPG, SVG).'); return; }
     if (file.size > 5 * 1024 * 1024) { addToast('error', 'Image must be under 5MB.'); return; }
+    // Store the file for FormData and create preview
     const reader = new FileReader();
     reader.onload = e => {
       const url = e.target?.result as string;
       setImagePreview(url);
-      setForm(f => ({ ...f, imageUrl: url }));
+      setForm(f => ({ ...f, imageFile: file, imageUrl: url, clearImage: false }));
     };
     reader.readAsDataURL(file);
   }, [addToast, setImagePreview, setForm]);
@@ -367,11 +372,17 @@ const Inventory: React.FC = () => {
   /* ── Save item ── */
   const handleSave = async (saveAndAdd = false) => {
     if (!validate()) { addToast('error', 'Please fix the errors before saving.'); return; }
-    
+
+    // Validate image file is present for new items
+    if (!editingId && !form.imageFile) {
+      addToast('error', 'Please upload an image file');
+      return;
+    }
+
     // Find category ID
     const allCats = [...kitchenCats, ...foodCats];
     const catObj = allCats.find(c => c.name === form.category);
-    
+
     if (!catObj) {
       addToast('error', 'Selected category is invalid.');
       return;
@@ -382,30 +393,47 @@ const Inventory: React.FC = () => {
       const stock = parseFloat(form.openingStock || '0');
       const minStock = parseFloat(form.lowStockAlert || '0');
       const price = parseFloat(form.costPerUnit || form.sellingPrice || '0');
-      
-      // Construct a robust payload
-      // Some backends require a nested category object or an ID
-      const payload: any = {
-        name: form.name.trim(),
-        categoryId: catObj.categoryId,
-        category: {
-          categoryId: catObj.categoryId,
-        },
-        price: price, // sending float as per DTO
-        status: 'ACTIVE',
-        stock: stock,
-        description: form.description || (form.itemType === 'food' ? `Shelf Life: ${form.shelfLifeValue} ${form.shelfLifeUnit}` : ''),
-        imageUrl: form.imageUrl || '',
-        sku: form.sku || `SKU-${Date.now()}`
-      };
+      const mrp = parseFloat(form.mrp || '0');
 
-      console.log('Sending Inventory Payload:', payload);
+      // Build FormData to match backend @ModelAttribute expectations
+      const formData = new FormData();
+      formData.append('name', form.name.trim());
+      formData.append('categoryId', catObj.categoryId.toString());
+      formData.append('price', price.toString());
+      formData.append('mrp', mrp.toString());
+      formData.append('sku', form.sku || `SKU-${Date.now()}`);
+      formData.append('description', form.description || (form.itemType === 'food' ? `Shelf Life: ${form.shelfLifeValue} ${form.shelfLifeUnit}` : ''));
+
+      // Add availability flags (required by backend)
+      formData.append('availableDineIn', form.availableDineIn.toString());
+      formData.append('availableTakeaway', form.availableTakeaway.toString());
+      formData.append('availableDelivery', form.availableDelivery.toString());
+
+      // Add type enum for food items
+      if (form.itemType === 'food') {
+        formData.append('type', form.type);
+      } else {
+        formData.append('type', 'VEG'); // default for kitchen items
+      }
+
+      // Add image file if present
+      if (form.imageFile) {
+        formData.append('imageFile', form.imageFile);
+      } else if (form.clearImage) {
+        // Only send clearImage: true if explicitly removed by user
+        formData.append('clearImage', 'true');
+      }
+
+      console.log('Sending FormData with fields:');
+      for (const [key, value] of formData.entries()) {
+        console.log(`  ${key}:`, value instanceof File ? `File(${value.name})` : value);
+      }
 
       let response;
       if (editingId) {
-        response = await foodItemService.updateFoodItem(editingId, payload);
+        response = await foodItemService.updateFoodItem(editingId, formData);
       } else {
-        response = await foodItemService.createFoodItem(payload);
+        response = await foodItemService.createFoodItem(formData);
       }
 
       console.log('Backend Response:', response);
@@ -413,12 +441,12 @@ const Inventory: React.FC = () => {
       if (response.success) {
         const resultData = response.data?.data;
         const newItemId = resultData?.foodItemId || editingId;
-        
+
         const item: InventoryItem = {
           id: newItemId,
           name: form.name.trim(),
           category: form.category,
-          sku: payload.sku,
+          sku: form.sku || `SKU-${Date.now()}`,
           stock,
           unit: form.unit,
           minStock,
@@ -426,10 +454,10 @@ const Inventory: React.FC = () => {
           price,
           status: computeStatus(stock, minStock),
           active: true,
-          imageUrl: form.imageUrl || undefined,
+          imageUrl: resultData?.imageUrl || form.imageUrl || undefined,
           type: form.itemType,
           shelfLife: form.shelfLifeValue ? `${form.shelfLifeValue} ${form.shelfLifeUnit}` : undefined,
-          dietary: form.itemType === 'food' ? form.dietaryPref : undefined,
+          dietary: form.itemType === 'food' ? (form.type === 'VEG' ? 'Veg' : form.type === 'EGG' ? 'Egg' : 'Non-Veg') : undefined,
           mrp: form.itemType === 'food' && form.mrp ? parseFloat(form.mrp) : undefined,
           taxRate: form.itemType === 'food' ? form.taxRate : undefined,
           ingredients: form.itemType === 'food' ? form.ingredients : undefined,
@@ -467,6 +495,8 @@ const Inventory: React.FC = () => {
   /* ── Edit ── */
   const handleEdit = (item: InventoryItem) => {
     setEditingId(item.id);
+    // Map dietary back to type enum
+    const typeValue = item.dietary === 'Veg' ? 'VEG' : item.dietary === 'Egg' ? 'EGG' : 'NON_VEG';
     setForm({
       ...defaultForm,
       itemType: item.type,
@@ -478,14 +508,19 @@ const Inventory: React.FC = () => {
       openingStock: String(item.stock),
       lowStockAlert: String(item.minStock),
       imageUrl: item.imageUrl ?? '',
+      imageFile: null,
+      clearImage: false,
       shelfLifeValue: item.shelfLife ? item.shelfLife.split(' ')[0] : '',
       shelfLifeUnit: (item.shelfLife ? item.shelfLife.split(' ')[1] : 'Days') as any,
-      dietaryPref: item.dietary || 'Veg',
+      type: typeValue as 'VEG' | 'EGG' | 'NON_VEG',
       mrp: String(item.mrp ?? ''),
       taxRate: item.taxRate || '5% (Default Food Tax)',
       ingredients: item.ingredients ? [...item.ingredients] : [],
     });
-    setImagePreview(item.imageUrl ?? '');
+    const itemImageUrl = item.imageUrl || '';
+    setImagePreview(itemImageUrl);
+    // Sync the form's imageUrl with the item's current URL to prevent loss during save
+    setForm(f => ({ ...f, imageUrl: itemImageUrl }));
     setErrors({});
     setOpenActionId(null);
     setView('add');
@@ -539,16 +574,22 @@ const Inventory: React.FC = () => {
     }
 
     try {
-      const payload: any = {
-        name: captured.name,
-        categoryId: catObj.categoryId,
-        price: captured.price || 0,
-        status: 'ACTIVE',
-        stock: num,
-        sku: captured.sku || ''
-      };
-      
-      const response = await foodItemService.updateFoodItem(captured.id, payload);
+      // Build FormData for stock update
+      const formData = new FormData();
+      formData.append('name', captured.name);
+      formData.append('categoryId', catObj.categoryId.toString());
+      formData.append('price', String(captured.price || 0));
+      formData.append('mrp', String(captured.mrp || 0));
+      formData.append('status', 'ACTIVE');
+      formData.append('stock', num.toString());
+      formData.append('sku', captured.sku || '');
+      formData.append('availableDineIn', 'true');
+      formData.append('availableTakeaway', 'true');
+      formData.append('availableDelivery', 'false');
+      formData.append('type', 'VEG');
+      formData.append('description', `Stock updated to ${num}`);
+
+      const response = await foodItemService.updateFoodItem(captured.id, formData);
       if (response.success) {
         setItems(prev => prev.map(i => i.id === captured.id
           ? { ...i, stock: num, status: computeStatus(num, i.minStock) }
@@ -1040,7 +1081,10 @@ const Inventory: React.FC = () => {
                 <img src={imagePreview} alt="Item preview" className="image-preview-img" />
                 <div className="image-preview-actions">
                   <button className="img-action-btn" onClick={() => fileInputRef.current?.click()}>Change</button>
-                  <button className="img-action-btn danger" onClick={() => { setImagePreview(''); setF('imageUrl', ''); }}>Remove</button>
+                  <button className="img-action-btn danger" onClick={() => { 
+                    setImagePreview(''); 
+                    setForm(f => ({ ...f, imageUrl: '', imageFile: null, clearImage: true })); 
+                  }}>Remove</button>
                 </div>
               </div>
             ) : (
@@ -1085,21 +1129,21 @@ const Inventory: React.FC = () => {
             </div>
           </div>
 
-          {/* Dietary Preference (Only for Food) */}
+          {/* Dietary Preference (Only for Food) - maps to backend 'type' enum */}
           {form.itemType === 'food' && (
             <div className="add-form-card">
               <span className="add-form-card-title">Dietary Preference</span>
               <span className="add-form-card-subtitle" style={{ display: 'block', marginBottom: 16 }}>Specify food classification.</span>
               <div className="dietary-selector">
                 {[
-                  { id: 'Veg', label: 'Veg', color: '#10b981' },
-                  { id: 'Egg', label: 'Egg', color: '#f59e0b' },
-                  { id: 'Non-Veg', label: 'Non-Veg', color: '#ef4444' }
+                  { id: 'VEG', label: 'Veg', color: '#10b981' },
+                  { id: 'EGG', label: 'Egg', color: '#f59e0b' },
+                  { id: 'NON_VEG', label: 'Non-Veg', color: '#ef4444' }
                 ].map(opt => (
-                  <button 
+                  <button
                     key={opt.id}
-                    className={`dietary-btn ${form.dietaryPref === opt.id ? 'active' : ''}`}
-                    onClick={() => setF('dietaryPref', opt.id as any)}
+                    className={`dietary-btn ${form.type === opt.id ? 'active' : ''}`}
+                    onClick={() => setF('type', opt.id as 'VEG' | 'EGG' | 'NON_VEG')}
                   >
                     <div className="dietary-box" style={{ borderColor: opt.color }}>
                       <div className="dietary-dot" style={{ backgroundColor: opt.color }} />
@@ -1151,9 +1195,9 @@ const Inventory: React.FC = () => {
               <span className="add-form-card-subtitle" style={{ display: 'block', marginBottom: 16 }}>Where can customers order this?</span>
               <div className="settings-toggle-list">
                 {[
-                  { key: 'dineIn' as const, label: 'Dine-in', desc: 'Available for table orders' },
-                  { key: 'takeaway' as const, label: 'Takeaway', desc: 'Available for pickup' },
-                  { key: 'delivery' as const, label: 'Delivery', desc: 'Available on delivery apps' },
+                  { key: 'availableDineIn' as const, label: 'Dine-in', desc: 'Available for table orders' },
+                  { key: 'availableTakeaway' as const, label: 'Takeaway', desc: 'Available for pickup' },
+                  { key: 'availableDelivery' as const, label: 'Delivery', desc: 'Available on delivery apps' },
                 ].map(({ key, label, desc }) => (
                   <div key={key} className={`settings-toggle-item${form[key] ? ' active' : ''}`} onClick={() => setF(key, !form[key])}>
                     <div className="settings-toggle-info">

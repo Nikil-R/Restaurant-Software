@@ -52,9 +52,9 @@ export interface FoodItemListResponseDto {
 
 class FoodItemService {
   /**
-   * Create a new food item
+   * Create a new food item (accepts FormData for file upload)
    */
-  async createFoodItem(foodItem: FoodItemRequestDto) {
+  async createFoodItem(foodItem: FoodItemRequestDto | FormData) {
     return foodItemAPI.create(foodItem)
   }
 
@@ -73,9 +73,9 @@ class FoodItemService {
   }
 
   /**
-   * Update food item
+   * Update food item (accepts FormData for file upload)
    */
-  async updateFoodItem(id: number, foodItem: FoodItemRequestDto) {
+  async updateFoodItem(id: number, foodItem: FoodItemRequestDto | FormData) {
     return foodItemAPI.update(id, foodItem)
   }
 

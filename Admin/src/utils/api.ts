@@ -46,7 +46,7 @@ const getHeaders = (includeAuth = true) => {
 // ========================================
 interface ApiRequestOptions {
   method?: 'GET' | 'POST' | 'PUT' | 'DELETE' | 'PATCH'
-  body?: Record<string, any>
+  body?: Record<string, any> | FormData | null
   includeAuth?: boolean
 }
 
@@ -61,10 +61,27 @@ export const apiCall = async (
   } = options
 
   try {
+    // Determine if body is FormData
+    const isFormData = body instanceof FormData
+
+    // Prepare headers - don't set Content-Type for FormData (browser sets it with boundary)
+    const headers: Record<string, string> = {}
+    if (!isFormData) {
+      headers['Content-Type'] = 'application/json'
+    }
+
+    // Add auth token if available
+    if (includeAuth) {
+      const token = localStorage.getItem('authToken')
+      if (token) {
+        headers['Authorization'] = `Bearer ${token}`
+      }
+    }
+
     const response = await fetch(url, {
       method,
-      headers: getHeaders(includeAuth),
-      body: body ? JSON.stringify(body) : undefined,
+      headers,
+      body: isFormData ? body : (body ? JSON.stringify(body) : undefined),
     })
 
     const data = await response.json()
@@ -173,7 +190,7 @@ export const categoryAPI = {
 // Food Item API Functions
 // ========================================
 export const foodItemAPI = {
-  create: async (foodItem: any) => {
+  create: async (foodItem: Record<string, any> | FormData) => {
     return apiCall(API_ENDPOINTS.FOOD_ITEMS, {
       method: 'POST',
       body: foodItem,
@@ -192,7 +209,7 @@ export const foodItemAPI = {
     })
   },
 
-  update: async (id: number | string, foodItem: any) => {
+  update: async (id: number | string, foodItem: Record<string, any> | FormData) => {
     return apiCall(`${API_ENDPOINTS.FOOD_ITEMS}/${id}`, {
       method: 'PUT',
       body: foodItem,
