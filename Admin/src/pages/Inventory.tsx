@@ -188,6 +188,13 @@ const Inventory: React.FC = () => {
   const userMenuRef   = useRef<HTMLDivElement>(null);
   const fileInputRef  = useRef<HTMLInputElement>(null);
 
+  /* ── Toast helper ── */
+  const addToast = useCallback((type: Toast['type'], message: string) => {
+    const id = Date.now();
+    setToasts(t => [...t, { id, type, message }]);
+    setTimeout(() => setToasts(t => t.filter(x => x.id !== id)), 3500);
+  }, [setToasts]);
+
   /* ── Click outside ── */
   useEffect(() => {
     const h = (e: MouseEvent) => {
@@ -222,68 +229,64 @@ const Inventory: React.FC = () => {
   useEffect(() => {
     const fetchFoodItems = async () => {
       setIsLoading(true);
-      console.log('[Food Items] Starting fetch...');
+      console.log('[Food Items] Initiating background fetch...');
       try {
         const response = await foodItemService.getAllFoodItems();
-        console.log('[Food Items] API Response:', response);
+        console.log('[Food Items] Raw response:', response);
 
-        // The API returns the list in response.data.data.data
-        // response.data is the JSON result: { success, data: { message, statusCode, data: [...] }, status }
-        const apiFoodItems = response.data?.data?.data;
+        if (!response.success) {
+          console.error('[Food Items] API error:', response.error);
+          addToast('error', response.error || 'Failed to connect to backend');
+          return;
+        }
 
-        if (response.success && Array.isArray(apiFoodItems)) {
-          console.log('[Food Items] Items fetched:', apiFoodItems.length, apiFoodItems);
+        // Logic to extract the list from various possible response formats
+        // Format A: { data: { data: [...] } }
+        // Format B: { data: [...] }
+        // Format C: { foodItemResponseList: [...] }
+        const rawItems = response.data?.data?.data || 
+                         response.data?.data || 
+                         response.data?.foodItemResponseList || 
+                         response.data;
 
-          // Map API food items to InventoryItem format
-          const mappedItems: InventoryItem[] = apiFoodItems.map((item: any) => ({
-            id: item.foodItemId,
-            name: item.name,
-            category: item.category?.categoryName || 'Food Items',
-            sku: item.sku || `SKU-${item.foodItemId}`,
+        const foodItemsArray = Array.isArray(rawItems) ? rawItems : [];
+        console.log('[Food Items] Extracted array:', foodItemsArray);
+
+        if (foodItemsArray.length > 0) {
+          const mappedItems: InventoryItem[] = foodItemsArray.map((item: any) => ({
+            id: item.foodItemId || Math.random(),
+            name: item.name || 'Unnamed Item',
+            category: item.category?.categoryName || item.categoryName || 'General',
+            sku: item.sku || `SKU-${item.foodItemId || 'NEW'}`,
             stock: item.stock || 0,
             unit: 'Units',
             status: computeStatus(item.stock || 0, 10),
-            vendor: 'Main Kitchen',
+            vendor: 'Central Kitchen',
             minStock: 10,
-            price: item.price,
-            active: true, // API doesn't have status field, default to active
+            price: item.price || 0,
+            active: true,
             imageUrl: item.imageUrl || undefined,
             type: 'food' as const,
             shelfLife: '7 Days',
             dietary: item.type === 'NON_VEG' ? 'Non-Veg' : item.type === 'EGG' ? 'Egg' : 'Veg',
-            mrp: item.mrp || (item.price ? item.price * 1.05 : undefined),
-            taxRate: '5% (Default Food Tax)',
+            mrp: item.mrp || (item.price ? item.price * 1.05 : 0),
+            taxRate: '5% (GST)',
           }));
 
-          // Keep kitchen items from seed data, replace food items with API data
           setItems(prev => {
-            const kitchenItems = prev.filter(i => i.type === 'kitchen');
-            const newItems = [...kitchenItems, ...mappedItems];
-            console.log('[Food Items] Setting items:', newItems.length, 'total (', mappedItems.length, 'from API +', kitchenItems.length, 'kitchen items)');
-            return newItems;
+            const kitchenOnly = prev.filter(i => i.type === 'kitchen');
+            return [...kitchenOnly, ...mappedItems];
           });
-        } else {
-          console.error('[Food Items] No data found or unexpected format. response.data:', response.data);
-          if (!response.success) {
-            addToast('error', response.error || 'Failed to fetch food items');
-          }
         }
-      } catch (err) {
-        console.error('[Food Items] Error fetching food items:', err);
-        addToast('error', 'Failed to fetch food items from server');
+      } catch (err: any) {
+        console.error('[Food Items] Critical fetch error:', err);
+        addToast('error', 'Inventory sync failed');
       } finally {
         setIsLoading(false);
       }
     };
     fetchFoodItems();
-  }, []);
-
-  /* ── Toast helper ── */
-  const addToast = useCallback((type: Toast['type'], message: string) => {
-    const id = Date.now();
-    setToasts(t => [...t, { id, type, message }]);
-    setTimeout(() => setToasts(t => t.filter(x => x.id !== id)), 3500);
-  }, []);
+  }, [addToast]);
 
   /* ── Filtered items ── */
   const subtabItems = useMemo(() => {
@@ -330,7 +333,8 @@ const Inventory: React.FC = () => {
       setForm(f => ({ ...f, imageUrl: url }));
     };
     reader.readAsDataURL(file);
-  }, [addToast]);
+  }, [addToast, setImagePreview, setForm]);
+
 
   const handleFileInput = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -363,45 +367,100 @@ const Inventory: React.FC = () => {
   /* ── Save item ── */
   const handleSave = async (saveAndAdd = false) => {
     if (!validate()) { addToast('error', 'Please fix the errors before saving.'); return; }
-    setIsSaving(true);
-    await new Promise(r => setTimeout(r, 600)); // simulate API
-    const stock = parseFloat(form.openingStock || '0');
-    const minStock = parseFloat(form.lowStockAlert || '0');
-    const item: InventoryItem = {
-      id: editingId ?? (Math.max(0, ...items.map(i => i.id)) + 1),
-      name: form.name.trim(),
-      category: form.category,
-      sku: form.sku,
-      stock,
-      unit: form.unit,
-      minStock,
-      vendor: form.vendor,
-      price: parseFloat(form.costPerUnit || form.sellingPrice || '0'),
-      status: computeStatus(stock, minStock),
-      active: true,
-      imageUrl: form.imageUrl || undefined,
-      type: form.itemType,
-      shelfLife: form.shelfLifeValue ? `${form.shelfLifeValue} ${form.shelfLifeUnit}` : undefined,
-      dietary: form.itemType === 'food' ? form.dietaryPref : undefined,
-      mrp: form.itemType === 'food' && form.mrp ? parseFloat(form.mrp) : undefined,
-      taxRate: form.itemType === 'food' ? form.taxRate : undefined,
-      ingredients: form.itemType === 'food' ? form.ingredients : undefined,
-    };
-    if (editingId) {
-      setItems(prev => prev.map(i => i.id === editingId ? item : i));
-      addToast('success', `"${item.name}" updated successfully.`);
-    } else {
-      setItems(prev => [item, ...prev]);
-      addToast('success', `"${item.name}" added to inventory.`);
+    
+    // Find category ID
+    const allCats = [...kitchenCats, ...foodCats];
+    const catObj = allCats.find(c => c.name === form.category);
+    
+    if (!catObj) {
+      addToast('error', 'Selected category is invalid.');
+      return;
     }
-    setIsSaving(false);
-    if (saveAndAdd) {
-      setForm(defaultForm);
-      setImagePreview('');
-      setErrors({});
-      setEditingId(null);
-    } else {
-      handleDiscard();
+
+    setIsSaving(true);
+    try {
+      const stock = parseFloat(form.openingStock || '0');
+      const minStock = parseFloat(form.lowStockAlert || '0');
+      const price = parseFloat(form.costPerUnit || form.sellingPrice || '0');
+      
+      // Construct a robust payload
+      // Some backends require a nested category object or an ID
+      const payload: any = {
+        name: form.name.trim(),
+        categoryId: catObj.categoryId,
+        category: {
+          categoryId: catObj.categoryId,
+        },
+        price: price, // sending float as per DTO
+        status: 'ACTIVE',
+        stock: stock,
+        description: form.description || (form.itemType === 'food' ? `Shelf Life: ${form.shelfLifeValue} ${form.shelfLifeUnit}` : ''),
+        imageUrl: form.imageUrl || '',
+        sku: form.sku || `SKU-${Date.now()}`
+      };
+
+      console.log('Sending Inventory Payload:', payload);
+
+      let response;
+      if (editingId) {
+        response = await foodItemService.updateFoodItem(editingId, payload);
+      } else {
+        response = await foodItemService.createFoodItem(payload);
+      }
+
+      console.log('Backend Response:', response);
+
+      if (response.success) {
+        const resultData = response.data?.data;
+        const newItemId = resultData?.foodItemId || editingId;
+        
+        const item: InventoryItem = {
+          id: newItemId,
+          name: form.name.trim(),
+          category: form.category,
+          sku: payload.sku,
+          stock,
+          unit: form.unit,
+          minStock,
+          vendor: form.vendor,
+          price,
+          status: computeStatus(stock, minStock),
+          active: true,
+          imageUrl: form.imageUrl || undefined,
+          type: form.itemType,
+          shelfLife: form.shelfLifeValue ? `${form.shelfLifeValue} ${form.shelfLifeUnit}` : undefined,
+          dietary: form.itemType === 'food' ? form.dietaryPref : undefined,
+          mrp: form.itemType === 'food' && form.mrp ? parseFloat(form.mrp) : undefined,
+          taxRate: form.itemType === 'food' ? form.taxRate : undefined,
+          ingredients: form.itemType === 'food' ? form.ingredients : undefined,
+        };
+
+        if (editingId) {
+          setItems(prev => prev.map(i => i.id === editingId ? item : i));
+          addToast('success', `"${item.name}" updated successfully.`);
+        } else {
+          setItems(prev => [item, ...prev]);
+          addToast('success', `"${item.name}" added to inventory.`);
+        }
+
+        if (saveAndAdd) {
+          setForm(defaultForm);
+          setImagePreview('');
+          setErrors({});
+          setEditingId(null);
+        } else {
+          handleDiscard();
+        }
+      } else {
+        console.error('API Save Error Details:', response);
+        const errorMsg = response.data?.message || response.error || 'Server error (500)';
+        addToast('error', `API Fail: ${errorMsg}`);
+      }
+    } catch (error: any) {
+      console.error('Save Exception:', error);
+      addToast('error', `Error: ${error.message || 'Unknown error'}`);
+    } finally {
+      setIsSaving(false);
     }
   };
 
@@ -433,12 +492,23 @@ const Inventory: React.FC = () => {
   };
 
   /* ── Delete ── */
-  const handleDelete = (id: number) => {
-    const name = items.find(i => i.id === id)?.name;
-    if (window.confirm(`Delete "${name}"? This cannot be undone.`)) {
-      setItems(prev => prev.filter(i => i.id !== id));
-      setOpenActionId(null);
-      addToast('success', `"${name}" deleted.`);
+  const handleDelete = async (id: number) => {
+    const item = items.find(i => i.id === id);
+    if (!item) return;
+    
+    if (window.confirm(`Delete "${item.name}"? This cannot be undone.`)) {
+      try {
+        const response = await foodItemService.deleteFoodItem(id);
+        if (response.success) {
+          setItems(prev => prev.filter(i => i.id !== id));
+          setOpenActionId(null);
+          addToast('success', `"${item.name}" deleted.`);
+        } else {
+          addToast('error', response.error || 'Failed to delete item.');
+        }
+      } catch (error: any) {
+        addToast('error', error.message || 'Error occurred while deleting.');
+      }
     }
   };
 
@@ -452,18 +522,47 @@ const Inventory: React.FC = () => {
   };
 
   /* ── Stock update ── */
-  const confirmStockUpdate = () => {
+  const confirmStockUpdate = async () => {
     if (!stockUpdateItem) return;
     const num = parseFloat(newStockCount);
     if (isNaN(num) || num < 0) { addToast('error', 'Please enter a valid positive number.'); return; }
+    
     const captured = stockUpdateItem;
-    setItems(prev => prev.map(i => i.id === captured.id
-      ? { ...i, stock: num, status: computeStatus(num, i.minStock) }
-      : i
-    ));
-    addToast('success', `Stock for "${captured.name}" updated to ${num} ${captured.unit}.`);
-    setStockUpdateItem(null);
-    setNewStockCount('');
+    
+    // Find category ID
+    const allCats = [...kitchenCats, ...foodCats];
+    const catObj = allCats.find(c => c.name === captured.category);
+    
+    if (!catObj) {
+      addToast('error', 'Item category data is missing. Please refresh.');
+      return;
+    }
+
+    try {
+      const payload: any = {
+        name: captured.name,
+        categoryId: catObj.categoryId,
+        price: captured.price || 0,
+        status: 'ACTIVE',
+        stock: num,
+        sku: captured.sku || ''
+      };
+      
+      const response = await foodItemService.updateFoodItem(captured.id, payload);
+      if (response.success) {
+        setItems(prev => prev.map(i => i.id === captured.id
+          ? { ...i, stock: num, status: computeStatus(num, i.minStock) }
+          : i
+        ));
+        addToast('success', `Stock for "${captured.name}" updated to ${num} ${captured.unit}.`);
+        setStockUpdateItem(null);
+        setNewStockCount('');
+      } else {
+        addToast('error', response.error || 'Failed to update stock.');
+      }
+    } catch (error: any) {
+      addToast('error', error.message || 'Error occurred while updating stock.');
+    }
   };
 
   /* ── Export CSV ── */
