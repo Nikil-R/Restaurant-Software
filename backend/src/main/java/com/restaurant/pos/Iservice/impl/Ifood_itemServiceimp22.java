@@ -146,28 +146,34 @@ public class Ifood_itemServiceimp22 implements Ifood_itemService22 {
 					" pls specify Enter the getAvailableDineIn : " + foodItemDto.getAvailableDineIn());
 		}
 
-		foodEntity.setAvailableDineIn(foodItemDto.getAvailableDineIn());
-		foodEntity.setAvailableDelivery(foodItemDto.getAvailableDelivery());
-		foodEntity.setAvailableTakeaway(foodItemDto.getAvailableTakeaway());
-		foodEntity.setCategory(categoryEntity);
-		foodEntity.setDescription(foodItemDto.getDescription());
-		foodEntity.setMrp(foodItemDto.getMrp());
-		foodEntity.setPrice(foodItemDto.getPrice());
-		foodEntity.setName(foodItemDto.getName());
-		foodEntity.setSku(foodItemDto.getSku());
-		foodEntity.setType(foodItemDto.getType());
+		// Null-safe basic field updates
+		if (foodItemDto.getAvailableDineIn() != null) foodEntity.setAvailableDineIn(foodItemDto.getAvailableDineIn());
+		if (foodItemDto.getAvailableDelivery() != null) foodEntity.setAvailableDelivery(foodItemDto.getAvailableDelivery());
+		if (foodItemDto.getAvailableTakeaway() != null) foodEntity.setAvailableTakeaway(foodItemDto.getAvailableTakeaway());
+		if (categoryEntity != null) foodEntity.setCategory(categoryEntity);
+		if (foodItemDto.getDescription() != null) foodEntity.setDescription(foodItemDto.getDescription());
+		if (foodItemDto.getMrp() != null) foodEntity.setMrp(foodItemDto.getMrp());
+		if (foodItemDto.getPrice() != null) foodEntity.setPrice(foodItemDto.getPrice());
+		if (foodItemDto.getName() != null) foodEntity.setName(foodItemDto.getName());
+		if (foodItemDto.getSku() != null) foodEntity.setSku(foodItemDto.getSku());
+		if (foodItemDto.getType() != null) foodEntity.setType(foodItemDto.getType());
 
-		// Update image if new file is provided
+		// Fixed Image Logic: Only delete/update if necessary
 		if (foodItemDto.getImageFile() != null && !foodItemDto.getImageFile().isEmpty()) {
-		    // New file uploaded → replace old one
-		    s3Service.deleteFile(foodEntity.getImageUrl());
+		    // New file provided -> replace existing
+		    if (foodEntity.getImageUrl() != null) {
+		        s3Service.deleteFile(foodEntity.getImageUrl());
+		    }
 		    String updatedImageUrl = s3Service.uploadFile(foodItemDto.getImageFile());
 		    foodEntity.setImageUrl(updatedImageUrl);
-		} else if (foodEntity.getImageUrl() != null) {
-		    // No file provided → delete existing image
-		    s3Service.deleteFile(foodEntity.getImageUrl());
+		} else if (Boolean.TRUE.equals(foodItemDto.getClearImage())) {
+		    // Explicit request to clear image
+		    if (foodEntity.getImageUrl() != null) {
+		        s3Service.deleteFile(foodEntity.getImageUrl());
+		    }
 		    foodEntity.setImageUrl(null);
 		}
+		// Otherwise, keep foodEntity.getImageUrl() as is.
 
 		foodItemRepo.save(foodEntity);
 

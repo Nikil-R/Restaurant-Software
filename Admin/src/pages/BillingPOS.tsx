@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { foodItemService } from '../services/foodItemService'
-import { categoryService } from '../services/categoryService'
+import { categoryService, CategoryType } from '../services/categoryService'
 import { tableService, TableItem } from '../services/tableService'
 
 type ServiceMode = 'Dine-in' | 'Takeaway' | 'Delivery'
@@ -20,6 +20,7 @@ interface MenuItem {
   mrp: number
   taxPercent: number
   image: string
+  stock: number
 }
 
 interface CartItem {
@@ -257,18 +258,37 @@ const BillingPOS: React.FC = () => {
         ])
 
         if (foodItemsResponse.success && categoriesResponse.success) {
-          const mappedFoodItems: MenuItem[] = foodItemsResponse.data.data.map((item: any) => ({
-            id: item.foodItemId,
-            name: item.name,
-            category: item.category?.categoryName || 'Uncategorized',
-            descriptor: item.description || item.type,
-            price: item.price,
-            mrp: item.mrp || item.price * 1.2,
-            taxPercent: 5,
-            image: item.imageUrl || 'https://images.unsplash.com/photo-1540420773420-3366772f4999?auto=format&fit=crop&w=800&q=80'
-          }))
+          const allCategories = categoriesResponse.data?.categoryResponse || []
+          const foodCategories = allCategories
+            .filter((cat: any) => cat.type === 'FOOD_ITEM' || cat.type === CategoryType.FOOD_ITEM)
+            .map((cat: any) => cat.name)
 
-          const categoryNames = ['All Items', ...(categoriesResponse as any).categoryResponse?.map((cat: any) => cat.name) || []]
+          const rawItems = foodItemsResponse.data?.data?.data || 
+                          foodItemsResponse.data?.data || 
+                          foodItemsResponse.data?.foodItemResponseList || 
+                          foodItemsResponse.data || [];
+          
+          const foodItemsArray = Array.isArray(rawItems) ? rawItems : [];
+
+          const mappedFoodItems: MenuItem[] = foodItemsArray
+            .filter((item: any) => {
+              // Ensure we only show items that belong to a food category
+              const itemCat = item.category?.categoryName || item.categoryName;
+              return foodCategories.includes(itemCat);
+            })
+            .map((item: any) => ({
+              id: item.foodItemId,
+              name: item.name,
+              category: item.category?.categoryName || item.categoryName || 'Uncategorized',
+              descriptor: item.description || item.type,
+              price: item.price,
+              mrp: item.mrp || item.price * 1.2,
+              taxPercent: 5,
+              image: item.imageUrl || 'https://images.unsplash.com/photo-1540420773420-3366772f4999?auto=format&fit=crop&w=800&q=80',
+              stock: item.stock || 0
+            }))
+
+          const categoryNames = ['All Items', ...foodCategories]
 
           setFoodItems(mappedFoodItems)
           setCategories(categoryNames)
@@ -889,28 +909,39 @@ const BillingPOS: React.FC = () => {
               <div className="pos-loading">Loading menu items...</div>
             ) : (
               filteredMenu.map((menuItem) => (
-                <article className="pos-item-card" key={menuItem.id}>
+                <article className={`pos-item-card${menuItem.stock <= 0 ? ' out-of-stock' : ''}`} key={menuItem.id}>
                   <button
-                  type="button"
-                  className="pos-item-image-btn"
-                  onClick={() => addToCart(menuItem)}
-                  aria-label={`Add ${menuItem.name}`}
-                >
-                  <img src={menuItem.image} alt={menuItem.name} />
-                </button>
-                <div className="pos-item-body">
-                  <h3>{menuItem.name}</h3>
-                  <div className="pos-item-footer">
-                    <div className="pos-item-price-line">
-                      <span className="pos-item-mrp">MRP {currency(menuItem.mrp)}</span>
-                      <strong className="pos-item-price">{currency(menuItem.price)}</strong>
+                    type="button"
+                    className="pos-item-image-btn"
+                    onClick={() => menuItem.stock > 0 && addToCart(menuItem)}
+                    disabled={menuItem.stock <= 0}
+                    aria-label={menuItem.stock <= 0 ? `${menuItem.name} (Out of Stock)` : `Add ${menuItem.name}`}
+                  >
+                    <img src={menuItem.image} alt={menuItem.name} />
+                    {menuItem.stock <= 0 && (
+                      <div className="out-of-stock-overlay">
+                        <span>OUT OF STOCK</span>
+                      </div>
+                    )}
+                  </button>
+                  <div className="pos-item-body">
+                    <h3>{menuItem.name}</h3>
+                    <div className="pos-item-footer">
+                      <div className="pos-item-price-line">
+                        <span className="pos-item-mrp">MRP {currency(menuItem.mrp)}</span>
+                        <strong className="pos-item-price">{currency(menuItem.price)}</strong>
+                      </div>
+                      <button 
+                        onClick={() => menuItem.stock > 0 && addToCart(menuItem)} 
+                        disabled={menuItem.stock <= 0}
+                        aria-label={`Add ${menuItem.name}`}
+                        className={menuItem.stock <= 0 ? 'disabled' : ''}
+                      >
+                        {menuItem.stock <= 0 ? '✕' : '+'}
+                      </button>
                     </div>
-                    <button onClick={() => addToCart(menuItem)} aria-label={`Add ${menuItem.name}`}>
-                      +
-                    </button>
                   </div>
-                </div>
-              </article>
+                </article>
             )))
             }
           </div>
