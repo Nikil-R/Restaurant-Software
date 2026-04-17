@@ -10,6 +10,7 @@ public class StaffUpdateRequestDto {
 	private Staffroles role;
 	private StaffStatus status;
 	private Boolean isActive;
+	private String phoneNumber;
 
 	// Getters and Setters
 	public String getName() {
@@ -50,5 +51,13 @@ public class StaffUpdateRequestDto {
 
 	public void setIsActive(Boolean isActive) {
 		this.isActive = isActive;
+	}
+
+	public String getPhoneNumber() {
+		return phoneNumber;
+	}
+
+	public void setPhoneNumber(String phoneNumber) {
+		this.phoneNumber = phoneNumber;
 	}
 }

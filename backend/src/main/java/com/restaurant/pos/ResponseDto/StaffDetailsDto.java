@@ -13,6 +13,7 @@ public class StaffDetailsDto {
 	private StaffStatus status;
 	private String avatarUrl;
 	private Boolean isActive;
+	private String phoneNumber;
 
 	// Getters and Setters
 	public Integer getStaffId() {
@@ -69,5 +70,13 @@ public class StaffDetailsDto {
 
 	public void setIsActive(Boolean isActive) {
 		this.isActive = isActive;
+	}
+
+	public String getPhoneNumber() {
+		return phoneNumber;
+	}
+
+	public void setPhoneNumber(String phoneNumber) {
+		this.phoneNumber = phoneNumber;
 	}
 }

@@ -1,5 +1,7 @@
 package com.restaurant.pos.ResponseDto;
 
+import java.util.List;
+
 import com.restaurant.pos.Enum.StaffStatus;
 import com.restaurant.pos.Enum.Staffroles;
 
@@ -15,6 +17,8 @@ public class StaffSingleResponseDto {
 	private StaffStatus staffStatus;
 	private String avatarUrl;
 	private Boolean isActive;
+	private String phoneNumber;
+	private List<ShiftDetailsDto> shifts;
 
 	// Getters and Setters
 	public String getMessage() {
@@ -87,5 +91,21 @@ public class StaffSingleResponseDto {
 
 	public void setIsActive(Boolean isActive) {
 		this.isActive = isActive;
+	}
+
+	public String getPhoneNumber() {
+		return phoneNumber;
+	}
+
+	public void setPhoneNumber(String phoneNumber) {
+		this.phoneNumber = phoneNumber;
+	}
+
+	public List<ShiftDetailsDto> getShifts() {
+		return shifts;
+	}
+
+	public void setShifts(List<ShiftDetailsDto> shifts) {
+		this.shifts = shifts;
 	}
 }

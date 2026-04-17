@@ -42,6 +42,9 @@ public class Staff {
 	@Column(nullable = false)
 	private StaffStatus status; // ON_SHIFT, OFF_SHIFT, ON_LEAVE
 
+	@Column(nullable = false)
+	private String phoneNumber;
+
 	private String avatarUrl;
 	private Boolean isActive = true; // soft delete
 
@@ -140,4 +143,19 @@ public class Staff {
 		this.role = role;
 	}
 
+	public String getPhoneNumber() {
+		return phoneNumber;
+	}
+
+	public void setPhoneNumber(String phoneNumber) {
+		this.phoneNumber = phoneNumber;
+	}
+
+	public List<Shift> getLisOfShift() {
+		return lisOfShift;
+	}
+
+	public void setLisOfShift(List<Shift> lisOfShift) {
+		this.lisOfShift = lisOfShift;
+	}
 }
