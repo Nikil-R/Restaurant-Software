@@ -20,7 +20,7 @@ import jakarta.persistence.Table;
 
 @Entity
 @Table(name = "food_item_table")
-@JsonPropertyOrder({"foodItemId" ,"category", "name", "description", "sku", "mrp", "price", "taxRate", "imageUrl", "type", "availableDineIn", "availableTakeaway", "availableDelivery", "created_at", "updated_at" })
+@JsonPropertyOrder({"foodItemId" ,"category", "name", "description", "sku", "mrp", "price", "taxRate", "imageUrl", "type", "availableDineIn", "availableTakeaway", "availableDelivery", "stockQuantity", "lowStockAlertQuantity", "isLowStock", "created_at", "updated_at" })
 public class FoodItem {
 
 	@Id
@@ -62,6 +62,12 @@ public class FoodItem {
 
 	@Column(name = "available_delivery", nullable = false)
 	private Boolean availableDelivery = true;
+
+	@Column(name = "stock_quantity")
+	private Double stockQuantity = 0.0;
+
+	@Column(name = "low_stock_alert_quantity")
+	private Double lowStockAlertQuantity = 0.0;
 
 	@Column(nullable = false, updatable = false)
 	private LocalDateTime created_at;
@@ -183,6 +189,30 @@ public class FoodItem {
 
 	public void setAvailableDelivery(Boolean availableDelivery) {
 		this.availableDelivery = availableDelivery;
+	}
+
+	public Double getStockQuantity() {
+		return stockQuantity;
+	}
+
+	public void setStockQuantity(Double stockQuantity) {
+		this.stockQuantity = stockQuantity;
+	}
+
+	public Double getLowStockAlertQuantity() {
+		return lowStockAlertQuantity;
+	}
+
+	public void setLowStockAlertQuantity(Double lowStockAlertQuantity) {
+		this.lowStockAlertQuantity = lowStockAlertQuantity;
+	}
+
+	@jakarta.persistence.Transient
+	public Boolean getIsLowStock() {
+		if (stockQuantity != null && lowStockAlertQuantity != null) {
+			return stockQuantity <= lowStockAlertQuantity;
+		}
+		return false;
 	}
 
 	public LocalDateTime getCreated_at() {
