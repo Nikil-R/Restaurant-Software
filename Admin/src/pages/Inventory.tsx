@@ -248,11 +248,11 @@ const Inventory: React.FC = () => {
           name: item.name || 'Unnamed Item',
           category: item.category?.categoryName || item.categoryName || 'General',
           sku: item.sku || `SKU-${item.foodItemId || 'NEW'}`,
-          stock: item.stock || 0,
+          stock: item.stockQuantity || item.stock || 0,
           unit: 'Units',
-          status: computeStatus(item.stock || 0, 10),
+          status: computeStatus(item.stockQuantity || item.stock || 0, item.lowStockAlertQuantity || 10),
           vendor: 'Central Kitchen',
-          minStock: 10,
+          minStock: item.lowStockAlertQuantity || 10,
           price: item.price || 0,
           active: true,
           imageUrl: item.imageUrl || undefined,
@@ -417,8 +417,8 @@ const Inventory: React.FC = () => {
       }
 
       // Add stock and alert levels
-      formData.append('stock', stock.toString());
-      formData.append('lowStockAlert', minStock.toString());
+      formData.append('stockQuantity', stock.toString());
+      formData.append('lowStockAlertQuantity', minStock.toString());
 
       console.log('Sending FormData...');
       let response;
@@ -550,8 +550,8 @@ const Inventory: React.FC = () => {
       formData.append('price', String(captured.price || 0));
       formData.append('mrp', String(captured.mrp || 0));
       formData.append('status', 'ACTIVE');
-      formData.append('stock', num.toString());
-      formData.append('lowStockAlert', String(captured.minStock || 10)); // Use existing minStock
+      formData.append('stockQuantity', num.toString());
+      formData.append('lowStockAlertQuantity', String(captured.minStock || 10)); // Use existing minStock
       formData.append('sku', captured.sku || `SKU-${captured.id}`);
       formData.append('description', captured.description || '');
       

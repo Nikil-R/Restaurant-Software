@@ -285,7 +285,7 @@ const BillingPOS: React.FC = () => {
               mrp: item.mrp || item.price * 1.2,
               taxPercent: 5,
               image: item.imageUrl || 'https://images.unsplash.com/photo-1540420773420-3366772f4999?auto=format&fit=crop&w=800&q=80',
-              stock: item.stock || 0
+              stock: item.stockQuantity || item.stock || 0
             }))
 
           const categoryNames = ['All Items', ...foodCategories]
