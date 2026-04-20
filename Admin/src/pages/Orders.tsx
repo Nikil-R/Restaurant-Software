@@ -640,6 +640,13 @@ const Orders: React.FC = () => {
                       </svg>
                     </div>
                     <h2>Restaurant Name</h2>
+                    <div style={{ fontSize: '12px', color: '#333', marginBottom: '8px', fontWeight: '500' }}>
+                      No. 12, 80 Feet Road, Koramangala 4th Block, Bengaluru, Karnataka, 560034
+                    </div>
+                    <div style={{ fontSize: '13px', color: '#000', marginBottom: '10px', lineHeight: '1.5', fontWeight: '600' }}>
+                      <div>GSTIN: 29AAQFB1312C1ZU</div>
+                      <div>License No: 21223227000326</div>
+                    </div>
                     <p className="kot-title">KITCHEN ORDER TICKET</p>
                     <div className="kot-meta-grid">
                       <div><strong>Order:</strong> {selectedOrder.id}</div>
@@ -770,20 +777,6 @@ const Orders: React.FC = () => {
                     <option value="Dine-In">Dine-In</option>
                     <option value="Takeaway">Takeaway</option>
                     <option value="Delivery">Delivery</option>
-                  </select>
-                </div>
-
-                <div className="db-form-group" style={{ marginBottom: '16px' }}>
-                  <label className="db-form-label">Payment Method</label>
-                  <select
-                    className="db-form-input"
-                    value={formData.paymentMethod}
-                    onChange={e => setFormData({ ...formData, paymentMethod: e.target.value as Order['paymentMethod'] })}
-                  >
-                    <option value="Cash">Cash</option>
-                    <option value="UPI">UPI</option>
-                    <option value="Card">Card</option>
-                    <option value="Split">Split</option>
                   </select>
                 </div>
 

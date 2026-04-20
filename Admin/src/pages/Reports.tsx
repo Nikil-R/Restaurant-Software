@@ -162,17 +162,18 @@ const Reports: React.FC = () => {
       {/* Daily Sales Sub-Module */}
       {activeTab === 'sales' && (
         <>
-          {/* Sales Sub-tabs */}
-          <div className="rep-sales-subtabs">
-            {salesSubTabs.map(tab => (
-              <button
-                key={tab.id}
-                className={`rep-sales-subtab ${activeSalesSubTab === tab.id ? 'rep-sales-subtab--active' : ''}`}
-                onClick={() => setActiveSalesSubTab(tab.id)}
-              >
-                {tab.label}
-              </button>
-            ))}
+          {/* Sales Dropdown */}
+          <div className="rep-sales-dropdown-container">
+            <label className="rep-sales-dropdown-label">Sales Period:</label>
+            <select 
+              value={activeSalesSubTab}
+              onChange={(e) => setActiveSalesSubTab(e.target.value as any)}
+              className="rep-sales-dropdown"
+            >
+              {salesSubTabs.map(tab => (
+                <option key={tab.id} value={tab.id}>{tab.label}</option>
+              ))}
+            </select>
           </div>
 
           {/* Daily Sales */}

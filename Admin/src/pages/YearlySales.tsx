@@ -100,6 +100,7 @@ const YearlySales: React.FC = () => {
           onChange={(e) => setSelectedYear(e.target.value)}
           className="ys-year-input"
         >
+          <option value="all">All Years</option>
           <option value="2024">2024</option>
           <option value="2025">2025</option>
           <option value="2026">2026</option>

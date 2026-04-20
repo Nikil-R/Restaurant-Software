@@ -1,24 +1,50 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
+import { foodItemService } from '../services/foodItemService'
+import { categoryService, CategoryType } from '../services/categoryService'
+import { tableService, TableItem } from '../services/tableService'
 
 type ServiceMode = 'Dine-in' | 'Takeaway' | 'Delivery'
 type PaymentMethod = 'Cash' | 'UPI' | 'Card'
-type CategoryKey = 'All Items' | 'Combos' | 'Burgers' | 'Pizzas' | 'Beverages' | 'Desserts'
+type TableStatus = 'available' | 'occupied' | 'billing'
+type TableZone = 'Main Hall' | 'Window Side' | 'Private Booth' | 'Outdoor'
+type CategoryKey = string
 type AddressLabel = 'Home' | 'Work' | 'Other'
 
 interface MenuItem {
   id: number
   name: string
-  category: Exclude<CategoryKey, 'All Items'>
+  category: string
   descriptor: string
   price: number
+  mrp: number
   taxPercent: number
   image: string
+  stock: number
 }
 
 interface CartItem {
   item: MenuItem
   qty: number
+}
+
+interface TableOrderState {
+  cart: CartItem[]
+  discountPercent: number
+  discountDraft: string
+  showSplitPanel: boolean
+  splitPrimaryMethod: PaymentMethod
+  splitSecondaryMethod: PaymentMethod
+  splitPrimaryAmountDraft: string
+  paymentMethod: PaymentMethod
+}
+
+interface TableMeta {
+  seats: number
+  status: TableStatus
+  zone: TableZone
+  features: string[]
+  note: string
 }
 
 interface HeldBill {
@@ -46,22 +72,18 @@ interface HeldBill {
 }
 
 const START_ORDER_NUMBER = 1042
-const DEFAULT_TABLE = 'Table T04'
-const TABLE_OPTIONS = ['Table T01', 'Table T02', 'Table T03', 'Table T04', 'Table T05', 'Table T06']
-
-const MENU_ITEMS: MenuItem[] = [
-  { id: 1, name: 'Classic Cheeseburger', category: 'Burgers', descriptor: 'Fast moving', price: 249, taxPercent: 5, image: 'https://images.unsplash.com/photo-1568901346375-23c9450c58cd?auto=format&fit=crop&w=800&q=80' },
-  { id: 2, name: 'Pepperoni Pizza (8")', category: 'Pizzas', descriptor: 'Popular', price: 399, taxPercent: 5, image: 'https://images.unsplash.com/photo-1513104890138-7c749659a591?auto=format&fit=crop&w=800&q=80' },
-  { id: 3, name: 'Crispy French Fries', category: 'Combos', descriptor: 'Side', price: 129, taxPercent: 5, image: 'https://images.unsplash.com/photo-1576107232684-1279f390859f?auto=format&fit=crop&w=800&q=80' },
-  { id: 4, name: 'Spicy Chicken Wrap', category: 'Combos', descriptor: 'Combo', price: 199, taxPercent: 5, image: 'https://images.unsplash.com/photo-1551782450-a2132b4ba21d?auto=format&fit=crop&w=800&q=80' },
-  { id: 5, name: 'Iced Caramel Latte', category: 'Beverages', descriptor: 'Beverage', price: 159, taxPercent: 12, image: 'https://images.unsplash.com/photo-1461023058943-07fcbe16d735?auto=format&fit=crop&w=800&q=80' },
-  { id: 6, name: 'Chocolate Lava Cake', category: 'Desserts', descriptor: 'Dessert', price: 179, taxPercent: 5, image: 'https://images.unsplash.com/photo-1617305855058-336d24456869?auto=format&fit=crop&w=800&q=80' },
-  { id: 7, name: 'Fresh Greek Salad', category: 'Combos', descriptor: 'Healthy', price: 189, taxPercent: 5, image: 'https://images.unsplash.com/photo-1540420773420-3366772f4999?auto=format&fit=crop&w=800&q=80' },
-  { id: 8, name: 'Classic Mojito', category: 'Beverages', descriptor: 'Bar', price: 219, taxPercent: 18, image: 'https://images.unsplash.com/photo-1470337458703-46ad1756a187?auto=format&fit=crop&w=800&q=80' },
-  { id: 9, name: 'Butter Croissant', category: 'Desserts', descriptor: 'Bakery', price: 99, taxPercent: 5, image: 'https://images.unsplash.com/photo-1509440159596-0249088772ff?auto=format&fit=crop&w=800&q=80' },
-]
-
-const CATEGORIES: CategoryKey[] = ['All Items', 'Combos', 'Burgers', 'Pizzas', 'Beverages', 'Desserts']
+const DEFAULT_TABLE = ''
+const INITIAL_TABLE_OPTIONS: string[] = []
+const EMPTY_TABLE_ORDER: TableOrderState = {
+  cart: [],
+  discountPercent: 0,
+  discountDraft: '0',
+  showSplitPanel: false,
+  splitPrimaryMethod: 'UPI',
+  splitSecondaryMethod: 'Cash',
+  splitPrimaryAmountDraft: '0',
+  paymentMethod: 'Cash',
+}
 
 const SERVICE_MODES: ServiceMode[] = ['Dine-in', 'Takeaway', 'Delivery']
 const PAYMENT_METHODS: PaymentMethod[] = ['Cash', 'UPI', 'Card']
@@ -157,10 +179,16 @@ const pickSecondaryMethod = (primary: PaymentMethod): PaymentMethod => {
 
 const BillingPOS: React.FC = () => {
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
   const userMenuRef = useRef<HTMLDivElement>(null)
+  const paymentDropdownRef = useRef<HTMLDivElement>(null)
   const [orderNumber, setOrderNumber] = useState(START_ORDER_NUMBER)
-  const [serviceMode, setServiceMode] = useState<ServiceMode>('Dine-in')
+  const [serviceMode, setServiceMode] = useState<ServiceMode>(() => {
+    const mode = searchParams.get('mode')
+    return (mode as ServiceMode) || 'Dine-in'
+  })
   const [selectedTable, setSelectedTable] = useState<string>(DEFAULT_TABLE)
+  const [tableOptions, setTableOptions] = useState<string[]>(INITIAL_TABLE_OPTIONS)
   const [takeawayName, setTakeawayName] = useState('')
   const [deliveryCustomerName, setDeliveryCustomerName] = useState('')
   const [deliveryCustomerNumber, setDeliveryCustomerNumber] = useState('')
@@ -172,54 +200,168 @@ const BillingPOS: React.FC = () => {
   const [deliveryLocality, setDeliveryLocality] = useState('')
   const [search, setSearch] = useState('')
   const [activeCategory, setActiveCategory] = useState<CategoryKey>('All Items')
-  const [cart, setCart] = useState<CartItem[]>([
-    { item: MENU_ITEMS[0], qty: 2 },
-    { item: MENU_ITEMS[2], qty: 1 },
-    { item: MENU_ITEMS[4], qty: 2 },
-  ])
-  const [discountPercent, setDiscountPercent] = useState(10)
-  const [discountDraft, setDiscountDraft] = useState('10')
+  const [cart, setCart] = useState<CartItem[]>([])
+  const [discountPercent, setDiscountPercent] = useState(0)
+  const [discountDraft, setDiscountDraft] = useState('0')
   const [showDiscountEditor, setShowDiscountEditor] = useState(false)
   const [splitPrimaryMethod, setSplitPrimaryMethod] = useState<PaymentMethod>('UPI')
   const [splitSecondaryMethod, setSplitSecondaryMethod] = useState<PaymentMethod>('Cash')
   const [splitPrimaryAmountDraft, setSplitPrimaryAmountDraft] = useState('0')
   const [showSplitPanel, setShowSplitPanel] = useState(false)
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('Cash')
+  const [tableOrders, setTableOrders] = useState<Record<string, TableOrderState>>({
+    [DEFAULT_TABLE]: {
+      cart: [],
+      discountPercent: 0,
+      discountDraft: '0',
+      showSplitPanel: false,
+      splitPrimaryMethod: 'UPI',
+      splitSecondaryMethod: 'Cash',
+      splitPrimaryAmountDraft: '0',
+      paymentMethod: 'Cash',
+    },
+  })
   const [heldBills, setHeldBills] = useState<HeldBill[]>([])
   const [toast, setToast] = useState('')
   const [showUserMenu, setShowUserMenu] = useState(false)
+  const [showPaymentDropdown, setShowPaymentDropdown] = useState(false)
+  const [showAddTableModal, setShowAddTableModal] = useState(false)
+  const [showDeleteTableModal, setShowDeleteTableModal] = useState(false)
+  const [tableFormName, setTableFormName] = useState('')
+  const [foodItems, setFoodItems] = useState<MenuItem[]>([])
+  const [categories, setCategories] = useState<string[]>(['All Items'])
+  const [loading, setLoading] = useState(true)
+  const [tableToDelete, setTableToDelete] = useState<string | null>(null)
+  const [tableIdMap, setTableIdMap] = useState<Record<string, number>>({})
+  const [tableMeta, setTableMeta] = useState<Record<string, TableMeta>>(
+    INITIAL_TABLE_OPTIONS.reduce<Record<string, TableMeta>>((acc, table) => {
+      acc[table] = {
+        seats: 4,
+        status: 'available',
+        zone: 'Main Hall',
+        features: [],
+        note: '',
+      }
+      return acc
+    }, {}),
+  )
 
   const currentOrderId = `#${orderNumber}`
 
-  const categoryCounts = useMemo(() => {
-    return CATEGORIES.reduce<Record<CategoryKey, number>>((acc, category) => {
-      acc[category] = category === 'All Items'
-        ? MENU_ITEMS.length
-        : MENU_ITEMS.filter((item) => item.category === category).length
-      return acc
-    }, {
-      'All Items': 0,
-      Combos: 0,
-      Burgers: 0,
-      Pizzas: 0,
-      Beverages: 0,
-      Desserts: 0,
-    })
+  useEffect(() => {
+    const fetchData = async () => {
+      try {
+        const [foodItemsResponse, categoriesResponse, tablesResponse] = await Promise.all([
+          foodItemService.getAllFoodItems(),
+          categoryService.getAllCategories(),
+          tableService.getAllTables(),
+        ])
+
+        if (foodItemsResponse.success && categoriesResponse.success) {
+          const allCategories = categoriesResponse.data?.categoryResponse || []
+          const foodCategories = allCategories
+            .filter((cat: any) => cat.type === 'FOOD_ITEM' || cat.type === CategoryType.FOOD_ITEM)
+            .map((cat: any) => cat.name)
+
+          const rawItems = foodItemsResponse.data?.data?.data || 
+                          foodItemsResponse.data?.data || 
+                          foodItemsResponse.data?.foodItemResponseList || 
+                          foodItemsResponse.data || [];
+          
+          const foodItemsArray = Array.isArray(rawItems) ? rawItems : [];
+
+          const mappedFoodItems: MenuItem[] = foodItemsArray
+            .filter((item: any) => {
+              // Ensure we only show items that belong to a food category
+              const itemCat = item.category?.categoryName || item.categoryName;
+              return foodCategories.includes(itemCat);
+            })
+            .map((item: any) => ({
+              id: item.foodItemId,
+              name: item.name,
+              category: item.category?.categoryName || item.categoryName || 'Uncategorized',
+              descriptor: item.description || item.type,
+              price: item.price,
+              mrp: item.mrp || item.price * 1.2,
+              taxPercent: 5,
+              image: item.imageUrl || 'https://images.unsplash.com/photo-1540420773420-3366772f4999?auto=format&fit=crop&w=800&q=80',
+              stock: item.stockQuantity || item.stock || 0
+            }))
+
+          const categoryNames = ['All Items', ...foodCategories]
+
+          setFoodItems(mappedFoodItems)
+          setCategories(categoryNames)
+        } else {
+          showToast('Failed to load menu data')
+        }
+
+        if (tablesResponse.success) {
+          const tables: TableItem[] = tablesResponse.data?.details || tablesResponse.data?.data || []
+          if (tables.length > 0) {
+            const tableNames = tables.map((t: TableItem) => t.tableName)
+            const idMap: Record<string, number> = {}
+            tables.forEach((t: TableItem) => {
+              idMap[t.tableName] = t.tableID
+            })
+            setTableOptions(tableNames)
+            setTableIdMap(idMap)
+            setSelectedTable(tableNames[0])
+            setTableMeta(
+              tableNames.reduce<Record<string, TableMeta>>((acc, name) => {
+                acc[name] = { seats: 4, status: 'available', zone: 'Main Hall', features: [], note: '' }
+                return acc
+              }, {})
+            )
+            setTableOrders((prev) => {
+              const next: Record<string, TableOrderState> = {}
+              tableNames.forEach((name) => {
+                next[name] = prev[name] ?? { ...EMPTY_TABLE_ORDER, cart: [] }
+              })
+              return next
+            })
+          }
+        } else {
+          showToast('Failed to load tables')
+        }
+      } catch (error) {
+        console.error('Error fetching data:', error)
+        showToast('Error loading menu data')
+      } finally {
+        setLoading(false)
+      }
+    }
+
+    fetchData()
   }, [])
+
+  const categoryCounts = useMemo(() => {
+    return categories.reduce<Record<string, number>>((acc, category) => {
+      acc[category] = category === 'All Items'
+        ? foodItems.length
+        : foodItems.filter((item) => item.category === category).length
+      return acc
+    }, {})
+  }, [categories, foodItems])
 
   const filteredMenu = useMemo(() => {
     const q = search.trim().toLowerCase()
-    return MENU_ITEMS.filter((item) => {
+    return foodItems.filter((item) => {
       const inCategory = activeCategory === 'All Items' || item.category === activeCategory
       const inSearch =
         item.name.toLowerCase().includes(q) ||
         item.category.toLowerCase().includes(q)
       return inCategory && inSearch
     })
-  }, [activeCategory, search])
+  }, [activeCategory, search, foodItems])
 
   const subtotal = useMemo(
     () => cart.reduce((sum, cartItem) => sum + cartItem.item.price * cartItem.qty, 0),
+    [cart],
+  )
+
+  const mrpTotal = useMemo(
+    () => cart.reduce((sum, cartItem) => sum + cartItem.item.mrp * cartItem.qty, 0),
     [cart],
   )
 
@@ -278,6 +420,45 @@ const BillingPOS: React.FC = () => {
     window.setTimeout(() => setToast(''), 2000)
   }
 
+  const buildCurrentTableOrder = (): TableOrderState => ({
+    cart: cart.map((item) => ({ ...item })),
+    discountPercent,
+    discountDraft,
+    showSplitPanel,
+    splitPrimaryMethod,
+    splitSecondaryMethod,
+    splitPrimaryAmountDraft,
+    paymentMethod,
+  })
+
+  const applyTableOrder = (order: TableOrderState) => {
+    setCart(order.cart.map((item) => ({ ...item })))
+    setDiscountPercent(order.discountPercent)
+    setDiscountDraft(order.discountDraft)
+    setShowSplitPanel(order.showSplitPanel)
+    setSplitPrimaryMethod(order.splitPrimaryMethod)
+    setSplitSecondaryMethod(order.splitSecondaryMethod)
+    setSplitPrimaryAmountDraft(order.splitPrimaryAmountDraft)
+    setPaymentMethod(order.paymentMethod)
+    setShowDiscountEditor(false)
+  }
+
+  const handleSelectTable = (nextTable: string) => {
+    if (nextTable === selectedTable) return
+
+    const currentOrder = buildCurrentTableOrder()
+    const nextOrder = tableOrders[nextTable] ?? { ...EMPTY_TABLE_ORDER, cart: [] }
+
+    setTableOrders((prev) => ({
+      ...prev,
+      [selectedTable]: currentOrder,
+      [nextTable]: prev[nextTable] ?? nextOrder,
+    }))
+
+    applyTableOrder(nextOrder)
+    setSelectedTable(nextTable)
+  }
+
   useEffect(() => {
     const onOutsideClick = (event: MouseEvent) => {
       if (!userMenuRef.current) return
@@ -295,110 +476,147 @@ const BillingPOS: React.FC = () => {
     }
   }, [showUserMenu])
 
-
-
-  const printReceiptDocument = (markAsPaid: boolean) => {
-    if (cart.length === 0) {
-      showToast('Cart is empty')
-      return false
+  useEffect(() => {
+    const onOutsideClick = (event: MouseEvent) => {
+      if (!paymentDropdownRef.current) return
+      if (!paymentDropdownRef.current.contains(event.target as Node)) {
+        setShowPaymentDropdown(false)
+      }
     }
 
-    const itemRows = cart
-      .map(
-        (cartItem) =>
-          `<tr>
-             <td>${cartItem.item.name}</td>
-             <td class="center">${cartItem.qty}</td>
-             <td class="right">${currency(cartItem.item.price)}</td>
-             <td class="right">${currency(cartItem.item.price * cartItem.qty)}</td>
-           </tr>`,
-      )
-      .join('')
-
-    const paymentRows = paymentBreakdown
-      .map((row) => `<div class="line"><span>${row.method}</span><strong>${currency(row.amount)}</strong></div>`)
-      .join('')
-
-    const serviceMeta =
-      serviceMode === 'Dine-in'
-        ? selectedTable
-        : serviceMode === 'Takeaway'
-          ? takeawayName || 'Walk-in Pickup'
-          : `${deliveryCustomerName || 'Customer pending'} (${deliveryCustomerNumber || 'No number'}) • ${deliveryLabel} • ${deliveryAddress || 'Address pending'} • PIN ${deliveryCityPinCode || 'N/A'}`
-
-    const receiptWindow = window.open('', '_blank', 'width=520,height=760')
-    if (!receiptWindow) {
-      showToast('Popup blocked. Allow popups to print receipt.')
-      return false
+    if (showPaymentDropdown) {
+      document.addEventListener('mousedown', onOutsideClick)
     }
 
-    const status = markAsPaid ? 'PAID' : 'UNPAID PREVIEW'
-    const content = `
-      <html>
-        <head>
-          <title>Receipt ${currentOrderId}</title>
-          <style>
-            @import url('https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap');
-            @page { size: auto; margin: 10mm; }
-            body { font-family: 'Manrope', 'Segoe UI', Tahoma, sans-serif; padding: 8px; color: #111; }
-            .receipt { width: 100%; }
-            h2 { margin: 0 0 8px; font-size: 28px; line-height: 1.1; }
-            .meta { font-size: 16px; color: #555; margin-bottom: 14px; }
-            .badge { display: inline-block; margin-bottom: 14px; padding: 7px 12px; border-radius: 999px; background: #eef2f7; font-size: 14px; font-weight: 700; }
-            table { width: 100%; border-collapse: collapse; margin-bottom: 16px; }
-            th, td { border-bottom: 1px solid #ddd; padding: 10px 6px; font-size: 16px; }
-            th { text-align: left; font-size: 14px; color: #555; }
-            .center { text-align: center; }
-            .right { text-align: right; }
-            .summary { border-top: 1px dashed #bbb; padding-top: 12px; }
-            .line { display: flex; justify-content: space-between; font-size: 16px; margin: 7px 0; }
-            .line.total { font-size: 30px; font-weight: 800; margin-top: 12px; }
-            .section { margin-top: 14px; }
-            .section-title { font-size: 14px; color: #555; margin-bottom: 6px; }
-          </style>
-        </head>
-        <body>
-          <div class="receipt">
-            <h2>Restaurant POS Receipt</h2>
-            <div class="meta">Order: ${currentOrderId} | ${serviceMode} | ${serviceMeta}</div>
-            <div class="badge">${status}</div>
+    return () => {
+      document.removeEventListener('mousedown', onOutsideClick)
+    }
+  }, [showPaymentDropdown])
+  const handleAddTable = () => {
+    const maxTableNumber = tableOptions.reduce((max, table) => {
+      const match = table.match(/T(\d+)$/)
+      const tableNumber = match ? Number.parseInt(match[1], 10) : 0
+      return Number.isNaN(tableNumber) ? max : Math.max(max, tableNumber)
+    }, 0)
 
-            <table>
-              <thead>
-                <tr>
-                  <th>Item</th>
-                  <th class="center">Qty</th>
-                  <th class="right">Price</th>
-                  <th class="right">Amount</th>
-                </tr>
-              </thead>
-              <tbody>${itemRows}</tbody>
-            </table>
+    setTableFormName(`Table T${String(maxTableNumber + 1).padStart(2, '0')}`)
+    setShowAddTableModal(true)
+  }
 
-            <div class="summary">
-              <div class="line"><span>Subtotal</span><strong>${currency(subtotal)}</strong></div>
-              <div class="line"><span>Discount (${discountPercent}%)</span><strong>- ${currency(discountAmount)}</strong></div>
-              <div class="line"><span>GST</span><strong>${currency(gstAmount)}</strong></div>
-              <div class="line total"><span>Total</span><strong>${currency(grandTotal)}</strong></div>
-            </div>
+  const confirmAddTable = async () => {
+    const normalizedName = tableFormName.trim()
 
-            <div class="section">
-              <div class="section-title">Payment Breakdown</div>
-              ${paymentRows}
-            </div>
-          </div>
-        </body>
-      </html>
-    `
+    if (!normalizedName) {
+      showToast('Please enter a table name')
+      return
+    }
 
-    receiptWindow.document.write(content)
-    receiptWindow.document.close()
-    receiptWindow.focus()
-    receiptWindow.print()
-    receiptWindow.close()
+    if (tableOptions.includes(normalizedName)) {
+      showToast('Table name already exists')
+      return
+    }
 
-    showToast(markAsPaid ? 'Payment completed and receipt printed' : 'Receipt printed')
-    return true
+    try {
+      const response = await tableService.createTable({ name: normalizedName })
+
+      if (!response.success) {
+        showToast(response.error || 'Failed to create table')
+        return
+      }
+
+      const newTable = response.data
+      const newTableName = newTable.tableName || newTable.name || normalizedName
+      const newTableId = newTable.tableID || newTable.id
+
+      const nextMeta: TableMeta = {
+        seats: 4,
+        status: 'available',
+        zone: 'Main Hall',
+        features: [],
+        note: '',
+      }
+
+      const currentOrder = buildCurrentTableOrder()
+      setTableOptions((prev) => [...prev, newTableName])
+      setTableIdMap((prev) => ({ ...prev, [newTableName]: newTableId }))
+      setTableOrders((prevOrders) => ({
+        ...prevOrders,
+        [selectedTable]: currentOrder,
+        [newTableName]: { ...EMPTY_TABLE_ORDER, cart: [] },
+      }))
+      setTableMeta((prevMeta) => ({ ...prevMeta, [newTableName]: nextMeta }))
+      applyTableOrder({ ...EMPTY_TABLE_ORDER, cart: [] })
+      setSelectedTable(newTableName)
+      showToast(`${newTableName} added`)
+      setShowAddTableModal(false)
+    } catch (error) {
+      console.error('Error creating table:', error)
+      showToast('Error creating table')
+    }
+  }
+
+  const handleRemoveTable = () => {
+    setTableToDelete(null)
+    setShowDeleteTableModal(true)
+  }
+
+  const confirmDeleteTable = async () => {
+    if (!tableToDelete) return
+
+    const tableId = tableIdMap[tableToDelete]
+    if (!tableId) {
+      showToast('Cannot find table ID')
+      return
+    }
+
+    try {
+      const response = await tableService.deleteTable(tableId)
+
+      if (!response.success) {
+        showToast(response.error || 'Failed to delete table')
+        return
+      }
+
+      setTableOptions((prev) => {
+        if (prev.length <= 1) {
+          showToast('At least one table is required')
+          return prev
+        }
+
+        const nextOptions = prev.filter((table) => table !== tableToDelete)
+        const selectedIndex = prev.indexOf(selectedTable)
+        const nextSelectedIndex = Math.max(selectedIndex - 1, 0)
+        const fallbackTable = nextOptions[nextSelectedIndex] ?? nextOptions[0]
+
+        setTableOrders((prevOrders) => {
+          const nextOrders = { ...prevOrders }
+          delete nextOrders[tableToDelete]
+          return nextOrders
+        })
+
+        setTableMeta((prevMeta) => {
+          const nextMeta = { ...prevMeta }
+          delete nextMeta[tableToDelete]
+          return nextMeta
+        })
+
+        setTableIdMap((prev) => {
+          const next = { ...prev }
+          delete next[tableToDelete]
+          return next
+        })
+
+        const fallbackOrder = tableOrders[fallbackTable] ?? { ...EMPTY_TABLE_ORDER, cart: [] }
+        applyTableOrder(fallbackOrder)
+        setSelectedTable(fallbackTable)
+        showToast(`${tableToDelete} removed`)
+        setShowDeleteTableModal(false)
+        return nextOptions
+      })
+    } catch (error) {
+      console.error('Error deleting table:', error)
+      showToast('Error deleting table')
+    }
   }
 
   const addToCart = (item: MenuItem) => {
@@ -474,16 +692,16 @@ const BillingPOS: React.FC = () => {
     setDeliveryLandmark('')
     setDeliveryStreet('')
     setDeliveryLocality('')
-    setSelectedTable(DEFAULT_TABLE)
+    setTableOrders((prev) => ({
+      ...prev,
+      [selectedTable]: { ...EMPTY_TABLE_ORDER, cart: [] },
+    }))
     setOrderNumber((prev) => prev + 1)
     showToast(`Bill ${currentOrderId} moved to hold`)
   }
 
-  const handlePrint = () => {
-    printReceiptDocument(false)
-  }
-
   const restoreHeldBill = (held: HeldBill) => {
+    const currentOrder = buildCurrentTableOrder()
     setCart(held.cart)
     setDiscountPercent(held.discountPercent)
     setDiscountDraft(String(held.discountPercent))
@@ -502,6 +720,20 @@ const BillingPOS: React.FC = () => {
     setDeliveryLandmark(held.deliveryLandmark || '')
     setDeliveryStreet(held.deliveryStreet || '')
     setDeliveryLocality(held.deliveryLocality || '')
+    setTableOrders((prev) => ({
+      ...prev,
+      [selectedTable]: currentOrder,
+      [held.selectedTable]: {
+        cart: held.cart.map((item) => ({ ...item })),
+        discountPercent: held.discountPercent,
+        discountDraft: String(held.discountPercent),
+        showSplitPanel: held.splitEnabled,
+        splitPrimaryMethod: held.splitPrimaryMethod,
+        splitSecondaryMethod: held.splitSecondaryMethod,
+        splitPrimaryAmountDraft: String(held.splitPrimaryAmount),
+        paymentMethod: paymentMethod,
+      },
+    }))
     setHeldBills((prev) => prev.filter((item) => item.id !== held.id))
     showToast(`Restored ${held.orderId}`)
   }
@@ -521,7 +753,7 @@ const BillingPOS: React.FC = () => {
     navigate('/', { replace: true })
   }
 
-  const handlePayAndPrint = () => {
+  const handlePay = () => {
     if (cart.length === 0) {
       showToast('Cart is empty')
       return
@@ -560,10 +792,7 @@ const BillingPOS: React.FC = () => {
       return
     }
 
-    const printed = printReceiptDocument(true)
-    if (!printed) {
-      return
-    }
+    showToast('Payment completed')
 
     setCart([])
     setDiscountPercent(0)
@@ -581,7 +810,10 @@ const BillingPOS: React.FC = () => {
     setDeliveryLandmark('')
     setDeliveryStreet('')
     setDeliveryLocality('')
-    setSelectedTable(DEFAULT_TABLE)
+    setTableOrders((prev) => ({
+      ...prev,
+      [selectedTable]: { ...EMPTY_TABLE_ORDER, cart: [] },
+    }))
     setOrderNumber((prev) => prev + 1)
   }
 
@@ -602,7 +834,7 @@ const BillingPOS: React.FC = () => {
               className={`pos-mode-tab${serviceMode === mode ? ' active' : ''}`}
               onClick={() => setServiceMode(mode)}
               role="tab"
-              aria-selected={serviceMode === mode}
+              aria-selected={serviceMode === mode ? "true" : "false"}
             >
               {mode}
             </button>
@@ -617,7 +849,7 @@ const BillingPOS: React.FC = () => {
               className="pos-user-pill"
               type="button"
               onClick={() => setShowUserMenu((prev) => !prev)}
-              aria-expanded={showUserMenu}
+              aria-expanded={showUserMenu ? "true" : "false"}
               aria-haspopup="menu"
             >
               <div className="pos-user-avatar">SJ</div>
@@ -658,13 +890,13 @@ const BillingPOS: React.FC = () => {
           </div>
 
           <div className="pos-category-row" role="tablist" aria-label="Menu category tabs">
-            {CATEGORIES.map((category) => (
+            {categories.map((category) => (
               <button
                 key={category}
                 className={`pos-category-tab${activeCategory === category ? ' active' : ''}`}
                 onClick={() => setActiveCategory(category)}
                 role="tab"
-                aria-selected={activeCategory === category}
+                aria-selected={activeCategory === category ? "true" : "false"}
               >
                 {category}
                 <span>{categoryCounts[category]}</span>
@@ -673,31 +905,45 @@ const BillingPOS: React.FC = () => {
           </div>
 
           <div className="pos-items-grid">
-            {filteredMenu.map((menuItem) => (
-              <article className="pos-item-card" key={menuItem.id}>
-                <button
-                  type="button"
-                  className="pos-item-image-btn"
-                  onClick={() => addToCart(menuItem)}
-                  aria-label={`Add ${menuItem.name}`}
-                >
-                  <img src={menuItem.image} alt={menuItem.name} />
-                </button>
-                <div className="pos-item-body">
-                  <h3>{menuItem.name}</h3>
-                  <div className="pos-item-meta">
-                    <span>{menuItem.descriptor}</span>
-                    <span>GST {menuItem.taxPercent}%</span>
+            {loading ? (
+              <div className="pos-loading">Loading menu items...</div>
+            ) : (
+              filteredMenu.map((menuItem) => (
+                <article className={`pos-item-card${menuItem.stock <= 0 ? ' out-of-stock' : ''}`} key={menuItem.id}>
+                  <button
+                    type="button"
+                    className="pos-item-image-btn"
+                    onClick={() => menuItem.stock > 0 && addToCart(menuItem)}
+                    disabled={menuItem.stock <= 0}
+                    aria-label={menuItem.stock <= 0 ? `${menuItem.name} (Out of Stock)` : `Add ${menuItem.name}`}
+                  >
+                    <img src={menuItem.image} alt={menuItem.name} />
+                    {menuItem.stock <= 0 && (
+                      <div className="out-of-stock-overlay">
+                        <span>OUT OF STOCK</span>
+                      </div>
+                    )}
+                  </button>
+                  <div className="pos-item-body">
+                    <h3>{menuItem.name}</h3>
+                    <div className="pos-item-footer">
+                      <div className="pos-item-price-line">
+                        <span className="pos-item-mrp">MRP {currency(menuItem.mrp)}</span>
+                        <strong className="pos-item-price">{currency(menuItem.price)}</strong>
+                      </div>
+                      <button 
+                        onClick={() => menuItem.stock > 0 && addToCart(menuItem)} 
+                        disabled={menuItem.stock <= 0}
+                        aria-label={`Add ${menuItem.name}`}
+                        className={menuItem.stock <= 0 ? 'disabled' : ''}
+                      >
+                        {menuItem.stock <= 0 ? '✕' : '+'}
+                      </button>
+                    </div>
                   </div>
-                  <div className="pos-item-footer">
-                    <strong>{currency(menuItem.price)}</strong>
-                    <button onClick={() => addToCart(menuItem)} aria-label={`Add ${menuItem.name}`}>
-                      +
-                    </button>
-                  </div>
-                </div>
-              </article>
-            ))}
+                </article>
+            )))
+            }
           </div>
         </section>
 
@@ -722,15 +968,21 @@ const BillingPOS: React.FC = () => {
               <>
                 <p>Select Table</p>
                 <div className="pos-service-options">
-                  {TABLE_OPTIONS.map((table) => (
+                  {tableOptions.map((table) => (
                     <button
                       key={table}
                       className={selectedTable === table ? 'active' : ''}
-                      onClick={() => setSelectedTable(table)}
+                      onClick={() => handleSelectTable(table)}
                     >
                       {table.replace('Table ', '')}
                     </button>
                   ))}
+                  <button type="button" className="pos-add-table-btn" onClick={handleAddTable}>
+                    + Add Table
+                  </button>
+                  <button type="button" className="pos-remove-table-btn" onClick={handleRemoveTable}>
+                    - Remove Table
+                  </button>
                 </div>
               </>
             )}
@@ -773,7 +1025,7 @@ const BillingPOS: React.FC = () => {
                         className={deliveryLabel === label ? 'active' : ''}
                         onClick={() => setDeliveryLabel(label)}
                         role="tab"
-                        aria-selected={deliveryLabel === label}
+                        aria-selected={deliveryLabel === label ? "true" : "false"}
                       >
                         {label}
                       </button>
@@ -822,7 +1074,7 @@ const BillingPOS: React.FC = () => {
             <button
               type="button"
               className={showDiscountEditor ? 'active' : ''}
-              aria-expanded={showDiscountEditor}
+              aria-expanded={showDiscountEditor ? "true" : "false"}
               onClick={() => {
                 setDiscountDraft(String(discountPercent))
                 setShowDiscountEditor((prev) => !prev)
@@ -834,7 +1086,7 @@ const BillingPOS: React.FC = () => {
             <button
               type="button"
               className={showSplitPanel ? 'active' : ''}
-              aria-expanded={showSplitPanel}
+              aria-expanded={showSplitPanel ? "true" : "false"}
               onClick={() => setShowSplitPanel((prev) => !prev)}
             >
               <SplitIcon />
@@ -895,6 +1147,10 @@ const BillingPOS: React.FC = () => {
 
           <div className="pos-bill-summary">
             <div>
+              <span>Total MRP</span>
+              <strong>{currency(mrpTotal)}</strong>
+            </div>
+            <div>
               <span>Subtotal</span>
               <strong>{currency(subtotal)}</strong>
             </div>
@@ -945,6 +1201,7 @@ const BillingPOS: React.FC = () => {
                 max={Math.max(grandTotal, 0)}
                 value={splitPrimaryAmountDraft}
                 onChange={(e) => setSplitPrimaryAmountDraft(e.target.value)}
+                aria-label={`Amount via ${splitPrimaryMethod}`}
               />
             </div>
 
@@ -974,11 +1231,43 @@ const BillingPOS: React.FC = () => {
               </div>
             </div>
           </div>}
+          <div className="pos-payment-pay-row">
+            <div className="pos-payment-mode-row" ref={paymentDropdownRef}>
+              <label>Payment Mode</label>
+              <button
+                className="pos-payment-mode-btn"
+                onClick={() => !showSplitPanel && setShowPaymentDropdown((prev) => !prev)}
+                disabled={showSplitPanel}
+                aria-expanded={showPaymentDropdown ? "true" : "false"}
+                aria-haspopup="menu"
+              >
+                <span className="pos-payment-mode-text">{paymentMethod}</span>
+                <ChevronDownIcon />
+              </button>
 
+              {showPaymentDropdown && !showSplitPanel && (
+                <div className="pos-payment-dropdown-menu" role="menu" aria-label="Payment methods">
+                  {PAYMENT_METHODS.map((method) => (
+                    <button
+                      key={method}
+                      type="button"
+                      className={`pos-payment-dropdown-item ${paymentMethod === method ? 'active' : ''}`}
+                      onClick={() => {
+                        setPaymentMethod(method)
+                        setShowPaymentDropdown(false)
+                      }}
+                      role="menuitem"
+                    >
+                      <span>{method}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
 
-          <div className="pos-action-row">
-            <button className="pos-secondary" onClick={handlePrint}>Print Receipt</button>
-            <button className="pos-primary" onClick={handlePayAndPrint}>Pay & Print Bill</button>
+            <div className="pos-action-row">
+              <button className="pos-primary" onClick={handlePay}>Pay</button>
+            </div>
           </div>
 
           {heldBills.length > 0 && (
@@ -1001,7 +1290,91 @@ const BillingPOS: React.FC = () => {
         </aside>
       </div>
 
-      {toast && <div className="pos-toast">{toast}</div>}
+      {toast && <div className="billing-pos-toast">{toast}</div>}
+
+      {/* Add Table Modal */}
+      {showAddTableModal && (
+        <div className="pos-modal-overlay" onClick={() => setShowAddTableModal(false)}>
+          <div className="pos-modal pos-modal--table-editor" onClick={(e) => e.stopPropagation()}>
+            <div className="pos-modal-header">
+              <h2>Create Table</h2>
+              <button className="pos-modal-close" onClick={() => setShowAddTableModal(false)}>×</button>
+            </div>
+            <div className="pos-modal-body">
+              <div className="pos-modal-form-group">
+                <label htmlFor="table-name">Table Name *</label>
+                <input
+                  id="table-name"
+                  type="text"
+                  placeholder="e.g., Table T07, Corner Table, VIP Table"
+                  value={tableFormName}
+                  onChange={(e) => setTableFormName(e.target.value)}
+                  autoFocus
+                />
+              </div>
+            </div>
+            <div className="pos-modal-footer">
+              <button className="pos-modal-btn-cancel" onClick={() => setShowAddTableModal(false)}>
+                Cancel
+              </button>
+              <button className="pos-modal-btn-primary" onClick={confirmAddTable}>
+                Create Table
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Delete Table Modal */}
+      {showDeleteTableModal && (
+        <div className="pos-modal-overlay" onClick={() => setShowDeleteTableModal(false)}>
+          <div className="pos-modal pos-modal--danger" onClick={(e) => e.stopPropagation()}>
+            <div className="pos-modal-header">
+              <h2>Delete Table</h2>
+              <button className="pos-modal-close" onClick={() => setShowDeleteTableModal(false)}>×</button>
+            </div>
+            <div className="pos-modal-body">
+              <p className="pos-modal-description">Select a table to delete:</p>
+              <div className="pos-modal-table-list">
+                {tableOptions.map((table) => (
+                  <button
+                    key={table}
+                    type="button"
+                    className={`pos-modal-table-item ${tableToDelete === table ? 'active' : ''}`}
+                    onClick={() => setTableToDelete(table)}
+                  >
+                    <span className="pos-modal-table-name">{table}</span>
+                    <span className="pos-modal-table-item-meta">
+                      {tableMeta[table]?.seats ?? 4} seats • {tableMeta[table]?.zone ?? 'Main Hall'}
+                    </span>
+                    <span className={`pos-modal-status-chip status-${tableMeta[table]?.status ?? 'available'}`}>
+                      {(tableMeta[table]?.status ?? 'available').toUpperCase()}
+                    </span>
+                    {selectedTable === table && <span className="pos-modal-table-badge">Currently active</span>}
+                  </button>
+                ))}
+              </div>
+              {tableToDelete && (
+                <div className="pos-modal-warning">
+                  ⚠️ Deleting <strong>{tableToDelete}</strong> will permanently remove this table and its data.
+                </div>
+              )}
+            </div>
+            <div className="pos-modal-footer">
+              <button className="pos-modal-btn-cancel" onClick={() => setShowDeleteTableModal(false)}>
+                Cancel
+              </button>
+              <button
+                className="pos-modal-btn-danger"
+                onClick={confirmDeleteTable}
+                disabled={!tableToDelete || tableToDelete === selectedTable}
+              >
+                Delete Table
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

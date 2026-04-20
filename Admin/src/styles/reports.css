@@ -259,72 +259,69 @@
   border-bottom-color: #60a5fa;
 }
 
-/* ---- Sales Sub-tabs ---- */
-.rep-sales-subtabs {
+/* ---- Sales Dropdown ---- */
+.rep-sales-dropdown-container {
   display: flex;
-  gap: 24px;
-  border-bottom: 1px solid #e2e8f0;
+  align-items: center;
+  gap: 12px;
   margin-bottom: 24px;
-  overflow-x: auto;
-  padding-bottom: 12px;
-  scrollbar-width: none;
-  -ms-overflow-style: none;
+  padding: 12px 16px;
+  background: #fff;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  width: fit-content;
 }
 
-.rep-sales-subtabs::-webkit-scrollbar {
-  display: none;
+.rep-page.dark-theme .rep-sales-dropdown-container {
+  background: #1e293b;
+  border-color: #334155;
 }
 
-.rep-page.dark-theme .rep-sales-subtabs {
-  border-bottom-color: #334155;
-}
-
-.rep-sales-subtab {
-  padding: 8px 0;
-  background: none;
-  border: none;
-  color: #64748b;
+.rep-sales-dropdown-label {
   font-size: 13px;
-  font-weight: 500;
-  cursor: pointer;
-  border-bottom: 2px solid transparent;
-  transition: all 0.3s;
-  white-space: nowrap;
+  font-weight: 600;
+  color: #64748b;
 }
 
-.rep-page.dark-theme .rep-sales-subtab {
-  color: #94a3b8;
+.rep-page.dark-theme .rep-sales-dropdown-label {
+  color: #cbd5e1;
 }
 
-.rep-sales-subtab:hover {
+.rep-sales-dropdown {
+  padding: 8px 12px;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+  background: #f8fafc;
+  font-size: 13px;
+  font-weight: 600;
   color: #0f172a;
+  cursor: pointer;
+  transition: all 0.2s;
 }
 
-.rep-page.dark-theme .rep-sales-subtab:hover {
+.rep-page.dark-theme .rep-sales-dropdown {
+  background: #0f172a;
+  border-color: #334155;
   color: #f1f5f9;
 }
 
-.rep-sales-subtab--active {
-  color: #2563eb;
-  border-bottom-color: #2563eb;
+.rep-sales-dropdown:hover {
+  border-color: #cbd5e1;
 }
 
-.rep-page.dark-theme .rep-sales-subtab--active {
-  color: #60a5fa;
-  border-bottom-color: #60a5fa;
+.rep-page.dark-theme .rep-sales-dropdown:hover {
+  border-color: #475569;
 }
 
-.rep-yearly-placeholder {
-  padding: 40px;
-  text-align: center;
-  background: #f8fafc;
-  border-radius: 12px;
-  color: #64748b;
+.rep-sales-dropdown:focus {
+  outline: none;
+  border-color: #2563eb;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
 }
 
-.rep-page.dark-theme .rep-yearly-placeholder {
-  background: #1e293b;
-  color: #94a3b8;
+.rep-page.dark-theme .rep-sales-dropdown:focus {
+  border-color: #3b82f6;
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
 }
 
 /* ---- Metrics Grid ---- */

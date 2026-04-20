@@ -1,5 +1,6 @@
 import React, { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { loginService, authContextManager } from '../services/loginservice'
 
 const Login: React.FC = () => {
   const [email, setEmail]       = useState('')
@@ -9,21 +10,31 @@ const Login: React.FC = () => {
   const [showPass, setShowPass] = useState(false)
   const navigate                = useNavigate()
 
-  const handleLogin = (e: React.FormEvent) => {
+  const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault()
     setLoading(true)
     setError('')
     
-    setTimeout(() => {
-      // Credentials updated to match screenshot
-      if (email === 'admin@os' && password === 'admin') {
-        localStorage.setItem('isAdminLoggedIn', 'true')
+    try {
+      const result = await loginService.login({
+        identifier: email,
+        password: password,
+      })
+
+      if (result.success) {
+        // Notify auth context about successful login
+        authContextManager.onLoginSuccess()
+        // Redirect to dashboard
         navigate('/dashboard')
       } else {
-        setError('Invalid credentials. Use admin@os / admin')
+        setError(result.message || 'Login failed. Please try again.')
       }
+    } catch (err) {
+      setError('Unexpected error during login')
+      console.error('Login error:', err)
+    } finally {
       setLoading(false)
-    }, 600)
+    }
   }
 
   return (
@@ -54,11 +65,11 @@ const Login: React.FC = () => {
               {error && <div style={{ color: '#e11d48', fontSize: 13, fontWeight: 600, marginBottom: 12 }}>{error}</div>}
               
               <div className="field">
-                <label className="label">Email Address</label>
+                <label className="label">Email or Phone Number</label>
                 <input 
-                  type="email" 
+                  type="text" 
                   className="input" 
-                  placeholder="admin@os" 
+                  placeholder="Enter email or phone number" 
                   value={email} 
                   onChange={e => setEmail(e.target.value)} 
                   required 
