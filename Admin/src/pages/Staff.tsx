@@ -420,34 +420,42 @@ const Staff: React.FC = () => {
   }, []);
 
   return (
-    <div className="staff-page-container">
-      <div className="staff-content-wrapper">
-        <header className="staff-header-top">
-          <div className="header-title-area">
-            <h1>Staff Management</h1>
-            <span className="staff-active-count"><span className="dot">●</span> 12 Staff Active</span>
+    <div className="db-page">
+      <div className="db-header">
+        <div className="db-header-left">
+          <h1 className="db-title">Staff Management</h1>
+          <div className="db-online-badge">
+            <span className="db-online-dot"></span>
+            ONLINE & SYNCED
           </div>
-          <div className="header-controls-area">
-            <div className="notif-bell-container-btn"><Bell size={18} /></div>
-            <div className="user-profile-relative-wrapper" ref={userMenuRef}>
-              <div className={`user-profile-widget ${isUserMenuOpen ? 'active' : ''}`} onClick={() => setIsUserMenuOpen(!isUserMenuOpen)}>
-                <img src="https://i.pravatar.cc/150?u=sarah" alt="Sarah" className="user-avatar-img" />
-                <div className="user-meta-info">
-                  <span className="u-display-name">Sarah Jenkins</span>
-                  <span className="u-branch-name">Manager · Main Branch</span>
-                </div>
-                <ChevronDown size={14} className={`arrow-icon ${isUserMenuOpen ? 'rotate' : ''}`} />
+        </div>
+        <div className="db-header-right">
+          <button className="db-bell-btn" type="button" aria-label="Notifications">
+            <Bell size={18} />
+          </button>
+          <div className="db-dropdown-container" ref={userMenuRef}>
+            <button
+              className="db-user-pill"
+              type="button"
+              onClick={() => setIsUserMenuOpen(!isUserMenuOpen)}
+            >
+              <div className="db-user-avatar">SJ</div>
+              <div className="db-user-info">
+                <div className="db-user-name">Sarah Jenkins</div>
+                <div className="db-user-role">Manager · Main Branch</div>
               </div>
-              {isUserMenuOpen && (
-                <div className="user-dropdown-menu">
-                  <button className="dropdown-item" onClick={handleProfile}><User size={16} /><span>Profile</span></button>
-                  <div className="dropdown-divider"></div>
-                  <button className="dropdown-item logout" onClick={handleLogout}><LogOut size={16} /><span>Logout</span></button>
-                </div>
-              )}
-            </div>
+              <ChevronDown size={14} />
+            </button>
+            {isUserMenuOpen && (
+              <div className="pos-user-dropdown" role="menu">
+                <button type="button" onClick={handleProfile}>Profile</button>
+                <button type="button" onClick={handleLogout}>Logout</button>
+              </div>
+            )}
           </div>
-        </header>
+        </div>
+      </div>
+      <div className="db-main-content">
         <nav className="staff-nav-tabs">
           {['Directory', 'Roles & Access', 'Leave Request']
             .filter(tab => userRole === 'Admin' || tab === 'Leave Request')
@@ -1402,7 +1410,7 @@ const Staff: React.FC = () => {
           <button className="toast-close" onClick={() => setToast(null)}><X size={14} /></button>
         </div>
       )}
-    </div>
+      </div>
   );
 };
 

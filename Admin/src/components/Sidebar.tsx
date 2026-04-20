@@ -3,6 +3,18 @@ import { NavLink } from 'react-router-dom'
 import { useSettings } from '../pages/Settings'
 
 // ---- Icons ----
+const ChevronLeftIcon = () => (
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+    <path d="m15 18-6-6 6-6"/>
+  </svg>
+)
+
+const ChevronRightIcon = () => (
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+    <path d="m9 18 6-6-6-6"/>
+  </svg>
+)
+
 const LogoIcon = () => (
   <svg width="26" height="26" viewBox="0 0 28 28" fill="none">
     <path d="M14 4C14 4 8 8 8 14C8 14 8 18 12 20" stroke="#2563EB" strokeWidth="2.2" strokeLinecap="round"/>
@@ -81,55 +93,68 @@ const SettingsIcon = () => (
 )
 
 // ---- Sidebar Component ----
-const Sidebar: React.FC = () => {
+interface SidebarProps {
+  isCollapsed: boolean
+  onToggle: () => void
+}
+
+const Sidebar: React.FC<SidebarProps> = ({ isCollapsed, onToggle }) => {
   const { settings } = useSettings();
 
   return (
-    <aside className="sb-root">
+    <aside className={`sb-root ${isCollapsed ? 'sb-root--collapsed' : ''}`}>
       {/* Brand */}
-      <div className="sb-brand">
-        {settings.logoUrl ? (
-          <img src={settings.logoUrl} alt="Logo" style={{ width: '28px', height: '28px', borderRadius: '6px' }} />
-        ) : (
-          <LogoIcon />
-        )}
-        <span className="sb-brand-text">{settings.storeName.split(' ')[0]}</span>
+      <div className={`sb-brand ${isCollapsed ? 'sb-brand--collapsed' : ''}`}>
+        <div className="sb-brand-main">
+          {settings.logoUrl ? (
+            <img src={settings.logoUrl} alt="Logo" className="sb-logo-img" />
+          ) : (
+            <div className="sb-logo-icon-wrapper">
+              <LogoIcon />
+            </div>
+          )}
+          {!isCollapsed && <span className="sb-brand-text">OmniPOS</span>}
+        </div>
       </div>
 
+      <button className="sb-toggle-btn" onClick={onToggle} aria-label={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}>
+        {isCollapsed ? <ChevronRightIcon /> : <ChevronLeftIcon />}
+      </button>
+
+
       {/* MENU */}
-      <div className="sb-section-label">Menu</div>
+      {!isCollapsed && <div className="sb-section-label">Menu</div>}
       <nav className="sb-nav">
-        <NavLink to="/dashboard" end className={({ isActive }) => `sb-item${isActive ? ' sb-item--active' : ''}`}>
+        <NavLink to="/dashboard" end title="Dashboard" className={({ isActive }) => `sb-item${isActive ? ' sb-item--active' : ''}`}>
           <DashboardIcon />
-          <span>Dashboard</span>
+          {!isCollapsed && <span>Dashboard</span>}
         </NavLink>
-        <NavLink to="/dashboard/billing-pos" className={({ isActive }) => `sb-item${isActive ? ' sb-item--active' : ''}`}>
+        <NavLink to="/dashboard/billing-pos" title="POS / Billing" className={({ isActive }) => `sb-item${isActive ? ' sb-item--active' : ''}`}>
           <POSIcon />
-          <span>POS / Billing</span>
+          {!isCollapsed && <span>POS / Billing</span>}
         </NavLink>
-        <NavLink to="/dashboard/orders" className={({ isActive }) => `sb-item${isActive ? ' sb-item--active' : ''}`}>
+        <NavLink to="/dashboard/orders" title="Orders" className={({ isActive }) => `sb-item${isActive ? ' sb-item--active' : ''}`}>
           <OrdersIcon />
-          <span>Orders</span>
+          {!isCollapsed && <span>Orders</span>}
         </NavLink>
       </nav>
 
       {/* MANAGEMENT */}
-      <div className="sb-section-label">Management</div>
+      {!isCollapsed && <div className="sb-section-label">Management</div>}
       <nav className="sb-nav">
-        <NavLink to="/dashboard/inventory" className={({ isActive }) => `sb-item${isActive ? ' sb-item--active' : ''}`}>
+        <NavLink to="/dashboard/inventory" title="Inventory" className={({ isActive }) => `sb-item${isActive ? ' sb-item--active' : ''}`}>
           <InventoryIcon />
-          <span>Inventory</span>
+          {!isCollapsed && <span>Inventory</span>}
         </NavLink>
         
-        {/* CHANGED FROM BUTTON TO NAVLINK */}
-        <NavLink to="/dashboard/staff" className={({ isActive }) => `sb-item${isActive ? ' sb-item--active' : ''}`}>
+        <NavLink to="/dashboard/staff" title="Staff" className={({ isActive }) => `sb-item${isActive ? ' sb-item--active' : ''}`}>
           <StaffIcon />
-          <span>Staff</span>
+          {!isCollapsed && <span>Staff</span>}
         </NavLink>
 
-        <NavLink to="/dashboard/reports" className={({ isActive }) => `sb-item${isActive ? ' sb-item--active' : ''}`}>
+        <NavLink to="/dashboard/reports" title="Reports" className={({ isActive }) => `sb-item${isActive ? ' sb-item--active' : ''}`}>
           <ReportsIcon />
-          <span>Reports</span>
+          {!isCollapsed && <span>Reports</span>}
         </NavLink>
       </nav>
 
@@ -137,15 +162,15 @@ const Sidebar: React.FC = () => {
       <div style={{ flex: 1 }} />
 
       {/* SYSTEM */}
-      <div className="sb-section-label">System</div>
+      {!isCollapsed && <div className="sb-section-label">System</div>}
       <nav className="sb-nav sb-nav--bottom">
-        <NavLink to="/dashboard/integrations" className={({ isActive }) => `sb-item${isActive ? ' sb-item--active' : ''}`}>
+        <NavLink to="/dashboard/integrations" title="Integrations" className={({ isActive }) => `sb-item${isActive ? ' sb-item--active' : ''}`}>
           <IntegrationsIcon />
-          <span>Integrations</span>
+          {!isCollapsed && <span>Integrations</span>}
         </NavLink>
-        <NavLink to="/dashboard/settings" className={({ isActive }) => `sb-item${isActive ? ' sb-item--active' : ''}`}>
+        <NavLink to="/dashboard/settings" title="Settings" className={({ isActive }) => `sb-item${isActive ? ' sb-item--active' : ''}`}>
           <SettingsIcon />
-          <span>Settings</span>
+          {!isCollapsed && <span>Settings</span>}
         </NavLink>
       </nav>
     </aside>
