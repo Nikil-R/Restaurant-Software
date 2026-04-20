@@ -119,6 +119,7 @@ public class ICategoryServiceimp implements ICategoryService {
 		}
 
 		category.setIsActive(false);
+		category.setDisplayOrder(null);
 		categoryRepository.save(category);
 
 		CategoryResponseWithMessDto response = new CategoryResponseWithMessDto();
@@ -128,18 +129,61 @@ public class ICategoryServiceimp implements ICategoryService {
 	}
 
 	@Override
-	public CategoryResponseWithMessDto updDisplayOrder(Integer categoryID, Integer displayOrder) {
-		Category existingCategory = categoryRepository.findById(categoryID)
+	public CategoryResponseWithMessDto updDisplayOrder(Integer categoryID, Integer newOrder) {
+		Category targetCategory = categoryRepository.findById(categoryID)
 				.orElseThrow(()-> new CategoryNotFoundException("Category not found with ID: " + categoryID));
-		existingCategory.setDisplayOrder(displayOrder);
 		
-		if(categoryRepository.existsByDisplayOrder(displayOrder)) {
-			throw new CategoryNotFoundException("Display order with " + displayOrder+"  already exists! Please Enter different displayOrder.");
+		Integer oldOrder = targetCategory.getDisplayOrder();
+		
+		if (oldOrder != null && oldOrder.equals(newOrder)) {
+			CategoryResponseWithMessDto response = new CategoryResponseWithMessDto();
+			response.setMessage("DisplayOrder successfully Updated");
+			response.setStatus(200);
+			return response;
+		}
+
+		List<Category> allDB = categoryRepository.findAll();
+		List<Category> allCategories = new ArrayList<>();
+		
+		boolean needsGhostCleanup = false;
+		for (Category c : allDB) {
+			if (Boolean.FALSE.equals(c.getIsActive())) {
+				if (c.getDisplayOrder() != null) {
+					c.setDisplayOrder(null);
+					needsGhostCleanup = true;
+				}
+			} else {
+				allCategories.add(c);
+			}
+		}
+
+		if (needsGhostCleanup) {
+			categoryRepository.saveAllAndFlush(allDB); // nullifies ghost entries
 		}
 		
-		categoryRepository.save(existingCategory);
+		allCategories.sort((c1, c2) -> {
+			int o1 = c1.getDisplayOrder() == null ? Integer.MAX_VALUE : c1.getDisplayOrder();
+			int o2 = c2.getDisplayOrder() == null ? Integer.MAX_VALUE : c2.getDisplayOrder();
+			return Integer.compare(o1, o2);
+		});
+
+		allCategories.removeIf(c -> c.getCategoryId().equals(categoryID));
+
+		int targetIndex = Math.max(0, Math.min(newOrder - 1, allCategories.size()));
+		allCategories.add(targetIndex, targetCategory);
+
+		for (int i = 0; i < allCategories.size(); i++) {
+			allCategories.get(i).setDisplayOrder(-(i + 1));
+		}
+		categoryRepository.saveAllAndFlush(allCategories);
+
+		for (int i = 0; i < allCategories.size(); i++) {
+			allCategories.get(i).setDisplayOrder(i + 1);
+		}
+		categoryRepository.saveAll(allCategories);
+		
 		CategoryResponseWithMessDto categoryResponseWithMessDto = new CategoryResponseWithMessDto();
-		categoryResponseWithMessDto.setMessage("DisplayOrder successfully Updated");
+		categoryResponseWithMessDto.setMessage("DisplayOrder successfully Updated and Auto-Shifted");
 		categoryResponseWithMessDto.setStatus(200);
 		return categoryResponseWithMessDto;
 	}
