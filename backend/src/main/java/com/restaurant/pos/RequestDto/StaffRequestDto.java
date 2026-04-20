@@ -13,8 +13,6 @@ public class StaffRequestDto {
 	private String email;
 	private Staffroles role;
 
-	@NotBlank(message = "Phone number is required")
-	@Pattern(regexp = "^\\d{10}$", message = "Phone number must be exactly 10 digits")
 	private String phoneNumber;
 
 	private String shifts; // JSON string of ShiftRequestDto array

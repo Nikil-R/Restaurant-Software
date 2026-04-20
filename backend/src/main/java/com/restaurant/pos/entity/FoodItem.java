@@ -32,6 +32,9 @@ public class FoodItem {
 	@JoinColumn(name = "category_id", nullable = false)
 	private Category category;
 
+	@Column(name = "is_active")
+	private Boolean isActive = true;
+
 	@Column(nullable = false)
 	private String name;
 
@@ -231,5 +234,12 @@ public class FoodItem {
 		this.updated_at = updated_at;
 	}
 
-	
+	public Boolean getIsActive() {
+		return isActive;
+	}
+
+	public void setIsActive(Boolean isActive) {
+		this.isActive = isActive;
+	}
+
 }

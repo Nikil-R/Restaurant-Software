@@ -32,6 +32,14 @@ public class GobalException {
 		return new ResponseEntity<CategoryResponseWithMessDto>(response, HttpStatus.NOT_FOUND);
 	}
 
+	@ExceptionHandler(CategoryHasFoodItemsException.class)
+	public ResponseEntity<CategoryResponseWithMessDto> handleCategoryHasFoodItemsException(CategoryHasFoodItemsException ex) {
+		CategoryResponseWithMessDto response = new CategoryResponseWithMessDto();
+		response.setMessage(ex.getMessage());
+		response.setStatus(400); // Bad Request or 409 Conflict as requested. The user didn't specify code, 400 is fine. Let's use 400.
+		return new ResponseEntity<CategoryResponseWithMessDto>(response, HttpStatus.BAD_REQUEST);
+	}
+
 	@ExceptionHandler(FoodItemNotFoundException.class)
 	public ResponseEntity<FoodItemResponseWithMessDto> handleFoodItemNotFoundException(FoodItemNotFoundException ex) {
 		FoodItemResponseWithMessDto response = new FoodItemResponseWithMessDto();
@@ -78,6 +86,22 @@ public class GobalException {
 		response.setMessage(ex.getMessage());
 		response.setStatus(409);
 		return new ResponseEntity<StaffResponseWithMessageDto>(response, HttpStatus.CONFLICT);
+	}
+
+	@ExceptionHandler(StaffPhoneNumberAlreadyExistsException.class)
+	public ResponseEntity<StaffResponseWithMessageDto> handleStaffPhoneNumberAlreadyExistsException(StaffPhoneNumberAlreadyExistsException ex) {
+		StaffResponseWithMessageDto response = new StaffResponseWithMessageDto();
+		response.setMessage(ex.getMessage());
+		response.setStatus(409);
+		return new ResponseEntity<StaffResponseWithMessageDto>(response, HttpStatus.CONFLICT);
+	}
+
+	@ExceptionHandler(PhoneWrongException.class)
+	public ResponseEntity<StaffResponseWithMessageDto> handlePhoneWrongException(PhoneWrongException ex) {
+		StaffResponseWithMessageDto response = new StaffResponseWithMessageDto();
+		response.setMessage(ex.getMessage());
+		response.setStatus(400);
+		return new ResponseEntity<StaffResponseWithMessageDto>(response, HttpStatus.BAD_REQUEST);
 	}
 
 	@ExceptionHandler(ShiftNotFoundException.class)
