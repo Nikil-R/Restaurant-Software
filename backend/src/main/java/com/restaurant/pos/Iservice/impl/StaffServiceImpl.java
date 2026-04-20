@@ -10,6 +10,8 @@ import org.springframework.web.multipart.MultipartFile;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.restaurant.pos.CustomException.StaffAlreadyExistsException;
+import com.restaurant.pos.CustomException.StaffPhoneNumberAlreadyExistsException;
+import com.restaurant.pos.CustomException.PhoneWrongException;
 import com.restaurant.pos.CustomException.StaffNotFoundException;
 import com.restaurant.pos.Enum.StaffStatus;
 import com.restaurant.pos.Iservice.IStaffService;
@@ -46,6 +48,17 @@ public class StaffServiceImpl implements IStaffService {
 		if (staffRepository.existsByEmail(staffRequestDto.getEmail())) {
 			throw new StaffAlreadyExistsException(
 					"Staff with email '" + staffRequestDto.getEmail() + "' already exists!");
+		}
+
+		// Phone number validation
+		if (staffRequestDto.getPhoneNumber() == null || !staffRequestDto.getPhoneNumber().matches("^\\d{10}$")) {
+			throw new PhoneWrongException("Phone number must be exactly 10 digits");
+		}
+
+		// Check if phone number already exists
+		if (staffRequestDto.getPhoneNumber() != null && staffRepository.existsByPhoneNumber(staffRequestDto.getPhoneNumber())) {
+			throw new StaffPhoneNumberAlreadyExistsException(
+					"This phone number already exists. Please add another phone number.");
 		}
 
 		Staff staff = new Staff();
@@ -186,8 +199,16 @@ public class StaffServiceImpl implements IStaffService {
 		if (staffUpdateRequestDto.getStatus() != null)
 			existingStaff.setStatus(staffUpdateRequestDto.getStatus());
 
-		if (staffUpdateRequestDto.getPhoneNumber() != null)
+		if (staffUpdateRequestDto.getPhoneNumber() != null && !staffUpdateRequestDto.getPhoneNumber().equals(existingStaff.getPhoneNumber())) {
+			if (!staffUpdateRequestDto.getPhoneNumber().matches("^\\d{10}$")) {
+				throw new PhoneWrongException("Phone number must be exactly 10 digits");
+			}
+			if (staffRepository.existsByPhoneNumber(staffUpdateRequestDto.getPhoneNumber())) {
+				throw new StaffPhoneNumberAlreadyExistsException(
+						"This phone number already exists. Please add another phone number.");
+			}
 			existingStaff.setPhoneNumber(staffUpdateRequestDto.getPhoneNumber());
+		}
 
 		if (staffUpdateRequestDto.getIsActive() != null)
 			existingStaff.setIsActive(staffUpdateRequestDto.getIsActive());
