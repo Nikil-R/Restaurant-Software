@@ -8,6 +8,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import com.restaurant.pos.CustomException.CategoryNotFoundException;
+import com.restaurant.pos.CustomException.CategoryHasFoodItemsException;
 import com.restaurant.pos.Iservice.ICategoryService;
 import com.restaurant.pos.RequestDto.CategoryRequestDto;
 import com.restaurant.pos.ResponseDto.CategoryListResponseDto;
@@ -15,6 +16,7 @@ import com.restaurant.pos.ResponseDto.CategoryResponseDto;
 import com.restaurant.pos.ResponseDto.CategoryResponseWithMessDto;
 import com.restaurant.pos.ResponseDto.CategorySingleResponseDto;
 import com.restaurant.pos.entity.Category;
+import com.restaurant.pos.entity.FoodItem;
 import com.restaurant.pos.repository.CategoryRepository;
 
 @Service
@@ -51,7 +53,7 @@ public class ICategoryServiceimp implements ICategoryService {
 	@Override
 	public CategoryListResponseDto getAllCategories() {
 
-		List<Category> categoryEntity = categoryRepository.findAll();
+		List<Category> categoryEntity = categoryRepository.findByIsActiveTrueOrIsActiveIsNull();
 
 		List<CategorySingleResponseDto> listDto = new ArrayList<>();
 		for (Category cat : categoryEntity) {
@@ -90,13 +92,14 @@ public class ICategoryServiceimp implements ICategoryService {
 		if (categoryDto.getIsActive() != null)
 			existingCategory.setIsActive(categoryDto.getIsActive());
 
-//		// Check DB — does this displayOrder already exist?
-//		if (categoryRepository.existsByDisplayOrder(categoryDto.getDisplayOrder())) {
-//			throw new CategoryNotFoundException("Display order " + categoryDto.getDisplayOrder()
-//					+ " already exists! Please use a different display order.");
-//		}
-//
-//		existingCategory.setDisplayOrder(categoryDto.getDisplayOrder());
+		if (categoryDto.getDisplayOrder() != null && !categoryDto.getDisplayOrder().equals(existingCategory.getDisplayOrder())) {
+			// Check DB — does this new displayOrder already exist?
+			if (categoryRepository.existsByDisplayOrder(categoryDto.getDisplayOrder())) {
+				throw new CategoryNotFoundException("Display order " + categoryDto.getDisplayOrder()
+						+ " already exists! Please use a different display order.");
+			}
+			existingCategory.setDisplayOrder(categoryDto.getDisplayOrder());
+		}
 
 		categoryRepository.save(existingCategory);
 
@@ -108,10 +111,15 @@ public class ICategoryServiceimp implements ICategoryService {
 
 	@Override
 	public CategoryResponseWithMessDto deleteCategory(Integer id) {
-		categoryRepository.findById(id)
+		Category category = categoryRepository.findById(id)
 				.orElseThrow(() -> new CategoryNotFoundException("Category not found with ID: " + id));
 
-		categoryRepository.deleteById(id);
+		if (category.getFoodItems() != null && category.getFoodItems().stream().anyMatch(f -> !Boolean.FALSE.equals(f.getIsActive()))) {
+			throw new CategoryHasFoodItemsException("Cannot delete this category because it contains active food items. Please delete all food items first.");
+		}
+
+		category.setIsActive(false);
+		categoryRepository.save(category);
 
 		CategoryResponseWithMessDto response = new CategoryResponseWithMessDto();
 		response.setMessage("Successfully Category Deleted with id : " + id);
@@ -135,4 +143,5 @@ public class ICategoryServiceimp implements ICategoryService {
 		categoryResponseWithMessDto.setStatus(200);
 		return categoryResponseWithMessDto;
 	}
+
 }
