@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
+import { Bell, ChevronDown, Search, User, UserPlus } from 'lucide-react'
 import { foodItemService } from '../services/foodItemService'
 import { categoryService, CategoryType } from '../services/categoryService'
 import { tableService, TableItem } from '../services/tableService'
@@ -818,16 +819,16 @@ const BillingPOS: React.FC = () => {
   }
 
   return (
-    <div className="pos-page">
-      <div className="pos-header">
-        <div className="pos-header-left">
-          <h1 className="pos-title">POS / Billing</h1>
-          <div className="pos-online-badge">
-            <span className="pos-online-dot" />
+    <div className="db-page">
+      <div className="db-header">
+        <div className="db-header-left">
+          <h1 className="db-title">POS / Billing</h1>
+          <div className="db-online-badge">
+            <span className="db-online-dot" />
             ONLINE & SYNCED
           </div>
         </div>
-        <div className="pos-mode-tabs" role="tablist" aria-label="Service mode">
+        <div className="pos-mode-tabs" role="tablist" aria-label="Service mode" style={{ margin: '0 auto', flexShrink: 0 }}>
           {SERVICE_MODES.map((mode) => (
             <button
               key={mode}
@@ -840,24 +841,24 @@ const BillingPOS: React.FC = () => {
             </button>
           ))}
         </div>
-        <div className="pos-header-right">
-          <button className="pos-bell-btn" type="button" aria-label="Notifications">
-            <BellIcon />
+        <div className="db-header-right">
+          <button className="db-bell-btn" type="button" aria-label="Notifications">
+            <Bell size={18} />
           </button>
-          <div className="pos-user-menu-wrap" ref={userMenuRef}>
+          <div className="db-dropdown-container" ref={userMenuRef}>
             <button
-              className="pos-user-pill"
+              className="db-user-pill"
               type="button"
               onClick={() => setShowUserMenu((prev) => !prev)}
               aria-expanded={showUserMenu ? "true" : "false"}
               aria-haspopup="menu"
             >
-              <div className="pos-user-avatar">SJ</div>
-              <div className="pos-user-info">
-                <div className="pos-user-name">Sarah Jenkins</div>
-                <div className="pos-user-role">Manager · Main Branch</div>
+              <div className="db-user-avatar">SJ</div>
+              <div className="db-user-info">
+                <div className="db-user-name">Sarah Jenkins</div>
+                <div className="db-user-role">Manager · Main Branch</div>
               </div>
-              <ChevronDownIcon />
+              <ChevronDown size={14} />
             </button>
 
             {showUserMenu && (
@@ -874,7 +875,8 @@ const BillingPOS: React.FC = () => {
         </div>
       </div>
 
-      <div className="pos-main-grid">
+      <div className="db-main-content" style={{ padding: '24px 32px' }}>
+        <div className="pos-main-grid">
         <section className="pos-catalog-panel">
           <div className="pos-catalog-toolbar">
             <div className="pos-search-wrap">
@@ -1375,6 +1377,7 @@ const BillingPOS: React.FC = () => {
           </div>
         </div>
       )}
+      </div>
     </div>
   )
 }
