@@ -16,6 +16,8 @@ public class FoodItemRequestDto {
 	private Boolean availableTakeaway;
 	private Boolean availableDelivery;
 	private Boolean clearImage;
+	private Double stockQuantity;
+	private Double lowStockAlertQuantity;
 
 	// Getters and Setters
 	public Integer getCategoryId() {
@@ -112,6 +114,22 @@ public class FoodItemRequestDto {
 
 	public void setClearImage(Boolean clearImage) {
 		this.clearImage = clearImage;
+	}
+
+	public Double getStockQuantity() {
+		return stockQuantity;
+	}
+
+	public void setStockQuantity(Double stockQuantity) {
+		this.stockQuantity = stockQuantity;
+	}
+
+	public Double getLowStockAlertQuantity() {
+		return lowStockAlertQuantity;
+	}
+
+	public void setLowStockAlertQuantity(Double lowStockAlertQuantity) {
+		this.lowStockAlertQuantity = lowStockAlertQuantity;
 	}
 
 }

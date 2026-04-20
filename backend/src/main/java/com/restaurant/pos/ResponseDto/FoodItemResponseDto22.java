@@ -8,6 +8,7 @@ import com.restaurant.pos.Enum.FoodType;
     "foodItemId", "name", "description", "sku",
     "mrp", "price", "type", "imageUrl",
     "availableDineIn", "availableTakeaway", "availableDelivery",
+    "stockQuantity", "lowStockAlertQuantity", "isLowStock",
     "category"
 })
 public class FoodItemResponseDto22 {
@@ -24,6 +25,9 @@ public class FoodItemResponseDto22 {
 	private Boolean availableDineIn = true;
 	private Boolean availableTakeaway = true;
 	private Boolean availableDelivery = true;
+	private Double stockQuantity;
+	private Double lowStockAlertQuantity;
+	private Boolean isLowStock;
 	private CategoryResponseDto category;
 
 	public String getMessage() {
@@ -136,6 +140,30 @@ public class FoodItemResponseDto22 {
 
 	public void setCategory(CategoryResponseDto category) {
 		this.category = category;
+	}
+
+	public Double getStockQuantity() {
+		return stockQuantity;
+	}
+
+	public void setStockQuantity(Double stockQuantity) {
+		this.stockQuantity = stockQuantity;
+	}
+
+	public Double getLowStockAlertQuantity() {
+		return lowStockAlertQuantity;
+	}
+
+	public void setLowStockAlertQuantity(Double lowStockAlertQuantity) {
+		this.lowStockAlertQuantity = lowStockAlertQuantity;
+	}
+
+	public Boolean getIsLowStock() {
+		return isLowStock;
+	}
+
+	public void setIsLowStock(Boolean isLowStock) {
+		this.isLowStock = isLowStock;
 	}
 
 }

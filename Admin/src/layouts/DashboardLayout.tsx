@@ -18,6 +18,7 @@ export const useTheme = () => {
 const DashboardLayout: React.FC = () => {
   const navigate = useNavigate()
   const [isDark, setIsDark] = useState(() => localStorage.getItem('theme') === 'dark')
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(() => localStorage.getItem('sidebarCollapsed') === 'true')
 
   useEffect(() => {
     if (!localStorage.getItem('isAdminLoggedIn')) {
@@ -29,14 +30,19 @@ const DashboardLayout: React.FC = () => {
     localStorage.setItem('theme', isDark ? 'dark' : 'light')
   }, [isDark])
 
+  useEffect(() => {
+    localStorage.setItem('sidebarCollapsed', isSidebarCollapsed.toString())
+  }, [isSidebarCollapsed])
+
   const toggleTheme = () => setIsDark(!isDark)
+  const toggleSidebar = () => setIsSidebarCollapsed(!isSidebarCollapsed)
 
   return (
     <ThemeContext.Provider value={{ isDark, toggleTheme }}>
-      <div className={`dashboard-outer-wrapper ${isDark ? 'dark-theme' : ''}`}>
+      <div className={`dashboard-outer-wrapper ${isDark ? 'dark-theme' : ''} ${isSidebarCollapsed ? 'sidebar-collapsed' : ''}`}>
         <div id="app-fixed-container">
           <div className="admin-layout">
-            <Sidebar />
+            <Sidebar isCollapsed={isSidebarCollapsed} onToggle={toggleSidebar} />
             <main className="main-content">
               <Outlet />
             </main>

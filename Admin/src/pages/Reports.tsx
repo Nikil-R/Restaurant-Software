@@ -1,5 +1,5 @@
 import React, { useState } from 'react'
-import { CreditCard, Banknote, Wallet, Smartphone, BarChart3, Calendar, Clock, FileText, Bell } from 'lucide-react'
+import { CreditCard, Banknote, Wallet, Smartphone, BarChart3, Calendar, Clock, FileText, Bell, ChevronDown } from 'lucide-react'
 import { useTheme } from '../layouts/DashboardLayout'
 import DailySales from './DailySales'
 import MonthlySales from './MonthlySales'
@@ -122,29 +122,32 @@ const Reports: React.FC = () => {
   const maxSales = Math.max(...peakHourData.map(d => d.sales))
 
   return (
-    <div className={`rep-page ${isDark ? 'dark-theme' : ''}`}>
-      {/* Header */}
-      <div className="rep-header">
-        <div className="rep-header-left">
-          <h1 className="rep-title">Reports & Analytics</h1>
-          <div className="rep-online-badge">
-            <span className="rep-online-dot"></span>
-            Online & Synced
+    <div className="db-page">
+      <div className="db-header">
+        <div className="db-header-left">
+          <h1 className="db-title">Reports & Analytics</h1>
+          <div className="db-online-badge">
+            <span className="db-online-dot"></span>
+            ONLINE & SYNCED
           </div>
         </div>
-        <div className="rep-header-right">
-          <button className="rep-notification-btn" aria-label="Notifications">
+        <div className="db-header-right">
+          <button className="db-bell-btn" type="button" aria-label="Notifications">
             <Bell size={18} />
           </button>
-          <div className="rep-user-menu">
-            <div className="rep-user-avatar">SJ</div>
-            <div className="rep-user-info">
-              <div className="rep-user-name">Sarah Jenkins</div>
-              <div className="rep-user-role">Manager - Main Branch</div>
-            </div>
+          <div className="db-dropdown-container">
+            <button className="db-user-pill" type="button">
+              <div className="db-user-avatar">SJ</div>
+              <div className="db-user-info">
+                <div className="db-user-name">Sarah Jenkins</div>
+                <div className="db-user-role">Manager · Main Branch</div>
+              </div>
+              <ChevronDown size={14} />
+            </button>
           </div>
         </div>
       </div>
+      <div className="db-main-content">
 
       {/* Tab Navigation */}
       <nav className="rep-tabs">
@@ -354,6 +357,7 @@ const Reports: React.FC = () => {
       </div>
         </>
       )}
+      </div>
     </div>
   )
 }

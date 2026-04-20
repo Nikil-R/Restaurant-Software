@@ -19,6 +19,8 @@ export const API_ENDPOINTS = {
     VERIFY_TOKEN: `${BASE_URL}${API_PREFIX}/auth${API_VERSION}/admin/verify`,
   },
   CATEGORIES: `${BASE_URL}${API_PREFIX}${API_VERSION}/categories`,
+  FOOD_ITEMS: `${BASE_URL}${API_PREFIX}${API_VERSION}/food-items`,
+  TABLES: `http://15.206.117.213:8083/nanoApp/dineIn`,
 }
 
 // ========================================
@@ -45,7 +47,7 @@ const getHeaders = (includeAuth = true) => {
 // ========================================
 interface ApiRequestOptions {
   method?: 'GET' | 'POST' | 'PUT' | 'DELETE' | 'PATCH'
-  body?: Record<string, any>
+  body?: Record<string, any> | FormData | null
   includeAuth?: boolean
 }
 
@@ -60,10 +62,27 @@ export const apiCall = async (
   } = options
 
   try {
+    // Determine if body is FormData
+    const isFormData = body instanceof FormData
+
+    // Prepare headers - don't set Content-Type for FormData (browser sets it with boundary)
+    const headers: Record<string, string> = {}
+    if (!isFormData) {
+      headers['Content-Type'] = 'application/json'
+    }
+
+    // Add auth token if available
+    if (includeAuth) {
+      const token = localStorage.getItem('authToken')
+      if (token) {
+        headers['Authorization'] = `Bearer ${token}`
+      }
+    }
+
     const response = await fetch(url, {
       method,
-      headers: getHeaders(includeAuth),
-      body: body ? JSON.stringify(body) : undefined,
+      headers,
+      body: isFormData ? body : (body ? JSON.stringify(body) : undefined),
     })
 
     const data = await response.json()
@@ -164,6 +183,67 @@ export const categoryAPI = {
   updateDisplayOrder: async (id: number | string, displayOrder: number) => {
     return apiCall(`${API_ENDPOINTS.CATEGORIES}/${id}/${displayOrder}`, {
       method: 'PATCH',
+    })
+  },
+}
+
+// ========================================
+// Food Item API Functions
+// ========================================
+export const foodItemAPI = {
+  create: async (foodItem: Record<string, any> | FormData) => {
+    return apiCall(API_ENDPOINTS.FOOD_ITEMS, {
+      method: 'POST',
+      body: foodItem,
+    })
+  },
+
+  getAll: async () => {
+    return apiCall(API_ENDPOINTS.FOOD_ITEMS, {
+      method: 'GET',
+    })
+  },
+
+  getById: async (id: number | string) => {
+    return apiCall(`${API_ENDPOINTS.FOOD_ITEMS}/${id}`, {
+      method: 'GET',
+    })
+  },
+
+  update: async (id: number | string, foodItem: Record<string, any> | FormData) => {
+    return apiCall(`${API_ENDPOINTS.FOOD_ITEMS}/${id}`, {
+      method: 'PUT',
+      body: foodItem,
+    })
+  },
+
+  delete: async (id: number | string) => {
+    return apiCall(`${API_ENDPOINTS.FOOD_ITEMS}/${id}`, {
+      method: 'DELETE',
+    })
+  },
+}
+
+// ========================================
+// Table API Functions (DineInTable)
+// ========================================
+export const tableAPI = {
+  create: async (table: { name: string }) => {
+    return apiCall(API_ENDPOINTS.TABLES, {
+      method: 'POST',
+      body: table,
+    })
+  },
+
+  getAll: async () => {
+    return apiCall(API_ENDPOINTS.TABLES, {
+      method: 'GET',
+    })
+  },
+
+  delete: async (id: number | string) => {
+    return apiCall(`${API_ENDPOINTS.TABLES}/${id}`, {
+      method: 'DELETE',
     })
   },
 }

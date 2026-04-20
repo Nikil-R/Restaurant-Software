@@ -1,22 +1,27 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
+import { Bell, ChevronDown, Search, User, UserPlus } from 'lucide-react'
+import { foodItemService } from '../services/foodItemService'
+import { categoryService, CategoryType } from '../services/categoryService'
+import { tableService, TableItem } from '../services/tableService'
 
 type ServiceMode = 'Dine-in' | 'Takeaway' | 'Delivery'
 type PaymentMethod = 'Cash' | 'UPI' | 'Card'
 type TableStatus = 'available' | 'occupied' | 'billing'
 type TableZone = 'Main Hall' | 'Window Side' | 'Private Booth' | 'Outdoor'
-type CategoryKey = 'All Items' | 'Combos' | 'Burgers' | 'Pizzas' | 'Beverages' | 'Desserts'
+type CategoryKey = string
 type AddressLabel = 'Home' | 'Work' | 'Other'
 
 interface MenuItem {
   id: number
   name: string
-  category: Exclude<CategoryKey, 'All Items'>
+  category: string
   descriptor: string
   price: number
   mrp: number
   taxPercent: number
   image: string
+  stock: number
 }
 
 interface CartItem {
@@ -68,8 +73,8 @@ interface HeldBill {
 }
 
 const START_ORDER_NUMBER = 1042
-const DEFAULT_TABLE = 'Table T04'
-const INITIAL_TABLE_OPTIONS = ['Table T01', 'Table T02', 'Table T03', 'Table T04', 'Table T05', 'Table T06']
+const DEFAULT_TABLE = ''
+const INITIAL_TABLE_OPTIONS: string[] = []
 const EMPTY_TABLE_ORDER: TableOrderState = {
   cart: [],
   discountPercent: 0,
@@ -80,20 +85,6 @@ const EMPTY_TABLE_ORDER: TableOrderState = {
   splitPrimaryAmountDraft: '0',
   paymentMethod: 'Cash',
 }
-
-const MENU_ITEMS: MenuItem[] = [
-  { id: 1, name: 'Classic Cheeseburger', category: 'Burgers', descriptor: 'Fast moving', price: 249, mrp: 379, taxPercent: 5, image: 'https://images.unsplash.com/photo-1568901346375-23c9450c58cd?auto=format&fit=crop&w=800&q=80' },
-  { id: 2, name: 'Pepperoni Pizza (8")', category: 'Pizzas', descriptor: 'Popular', price: 399, mrp: 549, taxPercent: 5, image: 'https://images.unsplash.com/photo-1513104890138-7c749659a591?auto=format&fit=crop&w=800&q=80' },
-  { id: 3, name: 'Crispy French Fries', category: 'Combos', descriptor: 'Side', price: 129, mrp: 189, taxPercent: 5, image: 'https://images.unsplash.com/photo-1576107232684-1279f390859f?auto=format&fit=crop&w=800&q=80' },
-  { id: 4, name: 'Spicy Chicken Wrap', category: 'Combos', descriptor: 'Combo', price: 199, mrp: 289, taxPercent: 5, image: 'https://images.unsplash.com/photo-1551782450-a2132b4ba21d?auto=format&fit=crop&w=800&q=80' },
-  { id: 5, name: 'Iced Caramel Latte', category: 'Beverages', descriptor: 'Beverage', price: 159, mrp: 229, taxPercent: 12, image: 'https://images.unsplash.com/photo-1461023058943-07fcbe16d735?auto=format&fit=crop&w=800&q=80' },
-  { id: 6, name: 'Chocolate Lava Cake', category: 'Desserts', descriptor: 'Dessert', price: 179, mrp: 259, taxPercent: 5, image: 'https://images.unsplash.com/photo-1617305855058-336d24456869?auto=format&fit=crop&w=800&q=80' },
-  { id: 7, name: 'Fresh Greek Salad', category: 'Combos', descriptor: 'Healthy', price: 189, mrp: 269, taxPercent: 5, image: 'https://images.unsplash.com/photo-1540420773420-3366772f4999?auto=format&fit=crop&w=800&q=80' },
-  { id: 8, name: 'Classic Mojito', category: 'Beverages', descriptor: 'Bar', price: 219, mrp: 319, taxPercent: 18, image: 'https://images.unsplash.com/photo-1470337458703-46ad1756a187?auto=format&fit=crop&w=800&q=80' },
-  { id: 9, name: 'Butter Croissant', category: 'Desserts', descriptor: 'Bakery', price: 99, mrp: 149, taxPercent: 5, image: 'https://images.unsplash.com/photo-1509440159596-0249088772ff?auto=format&fit=crop&w=800&q=80' },
-]
-
-const CATEGORIES: CategoryKey[] = ['All Items', 'Combos', 'Burgers', 'Pizzas', 'Beverages', 'Desserts']
 
 const SERVICE_MODES: ServiceMode[] = ['Dine-in', 'Takeaway', 'Delivery']
 const PAYMENT_METHODS: PaymentMethod[] = ['Cash', 'UPI', 'Card']
@@ -210,13 +201,9 @@ const BillingPOS: React.FC = () => {
   const [deliveryLocality, setDeliveryLocality] = useState('')
   const [search, setSearch] = useState('')
   const [activeCategory, setActiveCategory] = useState<CategoryKey>('All Items')
-  const [cart, setCart] = useState<CartItem[]>([
-    { item: MENU_ITEMS[0], qty: 2 },
-    { item: MENU_ITEMS[2], qty: 1 },
-    { item: MENU_ITEMS[4], qty: 2 },
-  ])
-  const [discountPercent, setDiscountPercent] = useState(10)
-  const [discountDraft, setDiscountDraft] = useState('10')
+  const [cart, setCart] = useState<CartItem[]>([])
+  const [discountPercent, setDiscountPercent] = useState(0)
+  const [discountDraft, setDiscountDraft] = useState('0')
   const [showDiscountEditor, setShowDiscountEditor] = useState(false)
   const [splitPrimaryMethod, setSplitPrimaryMethod] = useState<PaymentMethod>('UPI')
   const [splitSecondaryMethod, setSplitSecondaryMethod] = useState<PaymentMethod>('Cash')
@@ -225,13 +212,9 @@ const BillingPOS: React.FC = () => {
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('Cash')
   const [tableOrders, setTableOrders] = useState<Record<string, TableOrderState>>({
     [DEFAULT_TABLE]: {
-      cart: [
-        { item: MENU_ITEMS[0], qty: 2 },
-        { item: MENU_ITEMS[2], qty: 1 },
-        { item: MENU_ITEMS[4], qty: 2 },
-      ],
-      discountPercent: 10,
-      discountDraft: '10',
+      cart: [],
+      discountPercent: 0,
+      discountDraft: '0',
       showSplitPanel: false,
       splitPrimaryMethod: 'UPI',
       splitSecondaryMethod: 'Cash',
@@ -246,7 +229,11 @@ const BillingPOS: React.FC = () => {
   const [showAddTableModal, setShowAddTableModal] = useState(false)
   const [showDeleteTableModal, setShowDeleteTableModal] = useState(false)
   const [tableFormName, setTableFormName] = useState('')
+  const [foodItems, setFoodItems] = useState<MenuItem[]>([])
+  const [categories, setCategories] = useState<string[]>(['All Items'])
+  const [loading, setLoading] = useState(true)
   const [tableToDelete, setTableToDelete] = useState<string | null>(null)
+  const [tableIdMap, setTableIdMap] = useState<Record<string, number>>({})
   const [tableMeta, setTableMeta] = useState<Record<string, TableMeta>>(
     INITIAL_TABLE_OPTIONS.reduce<Record<string, TableMeta>>((acc, table) => {
       acc[table] = {
@@ -262,32 +249,112 @@ const BillingPOS: React.FC = () => {
 
   const currentOrderId = `#${orderNumber}`
 
-  const categoryCounts = useMemo(() => {
-    return CATEGORIES.reduce<Record<CategoryKey, number>>((acc, category) => {
-      acc[category] = category === 'All Items'
-        ? MENU_ITEMS.length
-        : MENU_ITEMS.filter((item) => item.category === category).length
-      return acc
-    }, {
-      'All Items': 0,
-      Combos: 0,
-      Burgers: 0,
-      Pizzas: 0,
-      Beverages: 0,
-      Desserts: 0,
-    })
+  useEffect(() => {
+    const fetchData = async () => {
+      try {
+        const [foodItemsResponse, categoriesResponse, tablesResponse] = await Promise.all([
+          foodItemService.getAllFoodItems(),
+          categoryService.getAllCategories(),
+          tableService.getAllTables(),
+        ])
+
+        if (foodItemsResponse.success && categoriesResponse.success) {
+          const allCategories = categoriesResponse.data?.categoryResponse || []
+          const foodCategories = allCategories
+            .filter((cat: any) => cat.type === 'FOOD_ITEM' || cat.type === CategoryType.FOOD_ITEM)
+            .map((cat: any) => cat.name)
+
+          const rawItems = foodItemsResponse.data?.data?.data || 
+                          foodItemsResponse.data?.data || 
+                          foodItemsResponse.data?.foodItemResponseList || 
+                          foodItemsResponse.data || [];
+          
+          const foodItemsArray = Array.isArray(rawItems) ? rawItems : [];
+
+          const mappedFoodItems: MenuItem[] = foodItemsArray
+            .filter((item: any) => {
+              // Ensure we only show items that belong to a food category
+              const itemCat = item.category?.categoryName || item.categoryName;
+              return foodCategories.includes(itemCat);
+            })
+            .map((item: any) => ({
+              id: item.foodItemId,
+              name: item.name,
+              category: item.category?.categoryName || item.categoryName || 'Uncategorized',
+              descriptor: item.description || item.type,
+              price: item.price,
+              mrp: item.mrp || item.price * 1.2,
+              taxPercent: 5,
+              image: item.imageUrl || 'https://images.unsplash.com/photo-1540420773420-3366772f4999?auto=format&fit=crop&w=800&q=80',
+              stock: item.stockQuantity || item.stock || 0
+            }))
+
+          const categoryNames = ['All Items', ...foodCategories]
+
+          setFoodItems(mappedFoodItems)
+          setCategories(categoryNames)
+        } else {
+          showToast('Failed to load menu data')
+        }
+
+        if (tablesResponse.success) {
+          const tables: TableItem[] = tablesResponse.data?.details || tablesResponse.data?.data || []
+          if (tables.length > 0) {
+            const tableNames = tables.map((t: TableItem) => t.tableName)
+            const idMap: Record<string, number> = {}
+            tables.forEach((t: TableItem) => {
+              idMap[t.tableName] = t.tableID
+            })
+            setTableOptions(tableNames)
+            setTableIdMap(idMap)
+            setSelectedTable(tableNames[0])
+            setTableMeta(
+              tableNames.reduce<Record<string, TableMeta>>((acc, name) => {
+                acc[name] = { seats: 4, status: 'available', zone: 'Main Hall', features: [], note: '' }
+                return acc
+              }, {})
+            )
+            setTableOrders((prev) => {
+              const next: Record<string, TableOrderState> = {}
+              tableNames.forEach((name) => {
+                next[name] = prev[name] ?? { ...EMPTY_TABLE_ORDER, cart: [] }
+              })
+              return next
+            })
+          }
+        } else {
+          showToast('Failed to load tables')
+        }
+      } catch (error) {
+        console.error('Error fetching data:', error)
+        showToast('Error loading menu data')
+      } finally {
+        setLoading(false)
+      }
+    }
+
+    fetchData()
   }, [])
+
+  const categoryCounts = useMemo(() => {
+    return categories.reduce<Record<string, number>>((acc, category) => {
+      acc[category] = category === 'All Items'
+        ? foodItems.length
+        : foodItems.filter((item) => item.category === category).length
+      return acc
+    }, {})
+  }, [categories, foodItems])
 
   const filteredMenu = useMemo(() => {
     const q = search.trim().toLowerCase()
-    return MENU_ITEMS.filter((item) => {
+    return foodItems.filter((item) => {
       const inCategory = activeCategory === 'All Items' || item.category === activeCategory
       const inSearch =
         item.name.toLowerCase().includes(q) ||
         item.category.toLowerCase().includes(q)
       return inCategory && inSearch
     })
-  }, [activeCategory, search])
+  }, [activeCategory, search, foodItems])
 
   const subtotal = useMemo(
     () => cart.reduce((sum, cartItem) => sum + cartItem.item.price * cartItem.qty, 0),
@@ -437,7 +504,7 @@ const BillingPOS: React.FC = () => {
     setShowAddTableModal(true)
   }
 
-  const confirmAddTable = () => {
+  const confirmAddTable = async () => {
     const normalizedName = tableFormName.trim()
 
     if (!normalizedName) {
@@ -445,33 +512,48 @@ const BillingPOS: React.FC = () => {
       return
     }
 
-    const nextMeta: TableMeta = {
-      seats: 4,
-      status: 'available',
-      zone: 'Main Hall',
-      features: [],
-      note: '',
-    }
-
     if (tableOptions.includes(normalizedName)) {
       showToast('Table name already exists')
       return
     }
 
-    setTableOptions((prev) => {
+    try {
+      const response = await tableService.createTable({ name: normalizedName })
+
+      if (!response.success) {
+        showToast(response.error || 'Failed to create table')
+        return
+      }
+
+      const newTable = response.data
+      const newTableName = newTable.tableName || newTable.name || normalizedName
+      const newTableId = newTable.tableID || newTable.id
+
+      const nextMeta: TableMeta = {
+        seats: 4,
+        status: 'available',
+        zone: 'Main Hall',
+        features: [],
+        note: '',
+      }
+
       const currentOrder = buildCurrentTableOrder()
+      setTableOptions((prev) => [...prev, newTableName])
+      setTableIdMap((prev) => ({ ...prev, [newTableName]: newTableId }))
       setTableOrders((prevOrders) => ({
         ...prevOrders,
         [selectedTable]: currentOrder,
-        [normalizedName]: { ...EMPTY_TABLE_ORDER, cart: [] },
+        [newTableName]: { ...EMPTY_TABLE_ORDER, cart: [] },
       }))
-      setTableMeta((prevMeta) => ({ ...prevMeta, [normalizedName]: nextMeta }))
+      setTableMeta((prevMeta) => ({ ...prevMeta, [newTableName]: nextMeta }))
       applyTableOrder({ ...EMPTY_TABLE_ORDER, cart: [] })
-      setSelectedTable(normalizedName)
-      showToast(`${normalizedName} added`)
+      setSelectedTable(newTableName)
+      showToast(`${newTableName} added`)
       setShowAddTableModal(false)
-      return [...prev, normalizedName]
-    })
+    } catch (error) {
+      console.error('Error creating table:', error)
+      showToast('Error creating table')
+    }
   }
 
   const handleRemoveTable = () => {
@@ -479,39 +561,63 @@ const BillingPOS: React.FC = () => {
     setShowDeleteTableModal(true)
   }
 
-  const confirmDeleteTable = () => {
+  const confirmDeleteTable = async () => {
     if (!tableToDelete) return
 
-    setTableOptions((prev) => {
-      if (prev.length <= 1) {
-        showToast('At least one table is required')
-        return prev
+    const tableId = tableIdMap[tableToDelete]
+    if (!tableId) {
+      showToast('Cannot find table ID')
+      return
+    }
+
+    try {
+      const response = await tableService.deleteTable(tableId)
+
+      if (!response.success) {
+        showToast(response.error || 'Failed to delete table')
+        return
       }
 
-      const nextOptions = prev.filter((table) => table !== tableToDelete)
-      const selectedIndex = prev.indexOf(selectedTable)
-      const nextSelectedIndex = Math.max(selectedIndex - 1, 0)
-      const fallbackTable = nextOptions[nextSelectedIndex] ?? nextOptions[0]
+      setTableOptions((prev) => {
+        if (prev.length <= 1) {
+          showToast('At least one table is required')
+          return prev
+        }
 
-      setTableOrders((prevOrders) => {
-        const nextOrders = { ...prevOrders }
-        delete nextOrders[tableToDelete]
-        return nextOrders
+        const nextOptions = prev.filter((table) => table !== tableToDelete)
+        const selectedIndex = prev.indexOf(selectedTable)
+        const nextSelectedIndex = Math.max(selectedIndex - 1, 0)
+        const fallbackTable = nextOptions[nextSelectedIndex] ?? nextOptions[0]
+
+        setTableOrders((prevOrders) => {
+          const nextOrders = { ...prevOrders }
+          delete nextOrders[tableToDelete]
+          return nextOrders
+        })
+
+        setTableMeta((prevMeta) => {
+          const nextMeta = { ...prevMeta }
+          delete nextMeta[tableToDelete]
+          return nextMeta
+        })
+
+        setTableIdMap((prev) => {
+          const next = { ...prev }
+          delete next[tableToDelete]
+          return next
+        })
+
+        const fallbackOrder = tableOrders[fallbackTable] ?? { ...EMPTY_TABLE_ORDER, cart: [] }
+        applyTableOrder(fallbackOrder)
+        setSelectedTable(fallbackTable)
+        showToast(`${tableToDelete} removed`)
+        setShowDeleteTableModal(false)
+        return nextOptions
       })
-
-      setTableMeta((prevMeta) => {
-        const nextMeta = { ...prevMeta }
-        delete nextMeta[tableToDelete]
-        return nextMeta
-      })
-
-      const fallbackOrder = tableOrders[fallbackTable] ?? { ...EMPTY_TABLE_ORDER, cart: [] }
-      applyTableOrder(fallbackOrder)
-      setSelectedTable(fallbackTable)
-      showToast(`${tableToDelete} removed`)
-      setShowDeleteTableModal(false)
-      return nextOptions
-    })
+    } catch (error) {
+      console.error('Error deleting table:', error)
+      showToast('Error deleting table')
+    }
   }
 
   const addToCart = (item: MenuItem) => {
@@ -713,46 +819,46 @@ const BillingPOS: React.FC = () => {
   }
 
   return (
-    <div className="pos-page">
-      <div className="pos-header">
-        <div className="pos-header-left">
-          <h1 className="pos-title">POS / Billing</h1>
-          <div className="pos-online-badge">
-            <span className="pos-online-dot" />
+    <div className="db-page">
+      <div className="db-header">
+        <div className="db-header-left">
+          <h1 className="db-title">POS / Billing</h1>
+          <div className="db-online-badge">
+            <span className="db-online-dot" />
             ONLINE & SYNCED
           </div>
         </div>
-        <div className="pos-mode-tabs" role="tablist" aria-label="Service mode">
+        <div className="pos-mode-tabs" role="tablist" aria-label="Service mode" style={{ margin: '0 auto', flexShrink: 0 }}>
           {SERVICE_MODES.map((mode) => (
             <button
               key={mode}
               className={`pos-mode-tab${serviceMode === mode ? ' active' : ''}`}
               onClick={() => setServiceMode(mode)}
               role="tab"
-              aria-selected={serviceMode === mode}
+              aria-selected={serviceMode === mode ? "true" : "false"}
             >
               {mode}
             </button>
           ))}
         </div>
-        <div className="pos-header-right">
-          <button className="pos-bell-btn" type="button" aria-label="Notifications">
-            <BellIcon />
+        <div className="db-header-right">
+          <button className="db-bell-btn" type="button" aria-label="Notifications">
+            <Bell size={18} />
           </button>
-          <div className="pos-user-menu-wrap" ref={userMenuRef}>
+          <div className="db-dropdown-container" ref={userMenuRef}>
             <button
-              className="pos-user-pill"
+              className="db-user-pill"
               type="button"
               onClick={() => setShowUserMenu((prev) => !prev)}
-              aria-expanded={showUserMenu}
+              aria-expanded={showUserMenu ? "true" : "false"}
               aria-haspopup="menu"
             >
-              <div className="pos-user-avatar">SJ</div>
-              <div className="pos-user-info">
-                <div className="pos-user-name">Sarah Jenkins</div>
-                <div className="pos-user-role">Manager · Main Branch</div>
+              <div className="db-user-avatar">SJ</div>
+              <div className="db-user-info">
+                <div className="db-user-name">Sarah Jenkins</div>
+                <div className="db-user-role">Manager · Main Branch</div>
               </div>
-              <ChevronDownIcon />
+              <ChevronDown size={14} />
             </button>
 
             {showUserMenu && (
@@ -769,7 +875,8 @@ const BillingPOS: React.FC = () => {
         </div>
       </div>
 
-      <div className="pos-main-grid">
+      <div className="db-main-content" style={{ padding: '24px 32px' }}>
+        <div className="pos-main-grid">
         <section className="pos-catalog-panel">
           <div className="pos-catalog-toolbar">
             <div className="pos-search-wrap">
@@ -785,13 +892,13 @@ const BillingPOS: React.FC = () => {
           </div>
 
           <div className="pos-category-row" role="tablist" aria-label="Menu category tabs">
-            {CATEGORIES.map((category) => (
+            {categories.map((category) => (
               <button
                 key={category}
                 className={`pos-category-tab${activeCategory === category ? ' active' : ''}`}
                 onClick={() => setActiveCategory(category)}
                 role="tab"
-                aria-selected={activeCategory === category}
+                aria-selected={activeCategory === category ? "true" : "false"}
               >
                 {category}
                 <span>{categoryCounts[category]}</span>
@@ -800,30 +907,45 @@ const BillingPOS: React.FC = () => {
           </div>
 
           <div className="pos-items-grid">
-            {filteredMenu.map((menuItem) => (
-              <article className="pos-item-card" key={menuItem.id}>
-                <button
-                  type="button"
-                  className="pos-item-image-btn"
-                  onClick={() => addToCart(menuItem)}
-                  aria-label={`Add ${menuItem.name}`}
-                >
-                  <img src={menuItem.image} alt={menuItem.name} />
-                </button>
-                <div className="pos-item-body">
-                  <h3>{menuItem.name}</h3>
-                  <div className="pos-item-footer">
-                    <div className="pos-item-price-line">
-                      <span className="pos-item-mrp">MRP {currency(menuItem.mrp)}</span>
-                      <strong className="pos-item-price">{currency(menuItem.price)}</strong>
+            {loading ? (
+              <div className="pos-loading">Loading menu items...</div>
+            ) : (
+              filteredMenu.map((menuItem) => (
+                <article className={`pos-item-card${menuItem.stock <= 0 ? ' out-of-stock' : ''}`} key={menuItem.id}>
+                  <button
+                    type="button"
+                    className="pos-item-image-btn"
+                    onClick={() => menuItem.stock > 0 && addToCart(menuItem)}
+                    disabled={menuItem.stock <= 0}
+                    aria-label={menuItem.stock <= 0 ? `${menuItem.name} (Out of Stock)` : `Add ${menuItem.name}`}
+                  >
+                    <img src={menuItem.image} alt={menuItem.name} />
+                    {menuItem.stock <= 0 && (
+                      <div className="out-of-stock-overlay">
+                        <span>OUT OF STOCK</span>
+                      </div>
+                    )}
+                  </button>
+                  <div className="pos-item-body">
+                    <h3>{menuItem.name}</h3>
+                    <div className="pos-item-footer">
+                      <div className="pos-item-price-line">
+                        <span className="pos-item-mrp">MRP {currency(menuItem.mrp)}</span>
+                        <strong className="pos-item-price">{currency(menuItem.price)}</strong>
+                      </div>
+                      <button 
+                        onClick={() => menuItem.stock > 0 && addToCart(menuItem)} 
+                        disabled={menuItem.stock <= 0}
+                        aria-label={`Add ${menuItem.name}`}
+                        className={menuItem.stock <= 0 ? 'disabled' : ''}
+                      >
+                        {menuItem.stock <= 0 ? '✕' : '+'}
+                      </button>
                     </div>
-                    <button onClick={() => addToCart(menuItem)} aria-label={`Add ${menuItem.name}`}>
-                      +
-                    </button>
                   </div>
-                </div>
-              </article>
-            ))}
+                </article>
+            )))
+            }
           </div>
         </section>
 
@@ -905,7 +1027,7 @@ const BillingPOS: React.FC = () => {
                         className={deliveryLabel === label ? 'active' : ''}
                         onClick={() => setDeliveryLabel(label)}
                         role="tab"
-                        aria-selected={deliveryLabel === label}
+                        aria-selected={deliveryLabel === label ? "true" : "false"}
                       >
                         {label}
                       </button>
@@ -954,7 +1076,7 @@ const BillingPOS: React.FC = () => {
             <button
               type="button"
               className={showDiscountEditor ? 'active' : ''}
-              aria-expanded={showDiscountEditor}
+              aria-expanded={showDiscountEditor ? "true" : "false"}
               onClick={() => {
                 setDiscountDraft(String(discountPercent))
                 setShowDiscountEditor((prev) => !prev)
@@ -966,7 +1088,7 @@ const BillingPOS: React.FC = () => {
             <button
               type="button"
               className={showSplitPanel ? 'active' : ''}
-              aria-expanded={showSplitPanel}
+              aria-expanded={showSplitPanel ? "true" : "false"}
               onClick={() => setShowSplitPanel((prev) => !prev)}
             >
               <SplitIcon />
@@ -1081,6 +1203,7 @@ const BillingPOS: React.FC = () => {
                 max={Math.max(grandTotal, 0)}
                 value={splitPrimaryAmountDraft}
                 onChange={(e) => setSplitPrimaryAmountDraft(e.target.value)}
+                aria-label={`Amount via ${splitPrimaryMethod}`}
               />
             </div>
 
@@ -1117,7 +1240,7 @@ const BillingPOS: React.FC = () => {
                 className="pos-payment-mode-btn"
                 onClick={() => !showSplitPanel && setShowPaymentDropdown((prev) => !prev)}
                 disabled={showSplitPanel}
-                aria-expanded={showPaymentDropdown}
+                aria-expanded={showPaymentDropdown ? "true" : "false"}
                 aria-haspopup="menu"
               >
                 <span className="pos-payment-mode-text">{paymentMethod}</span>
@@ -1254,6 +1377,7 @@ const BillingPOS: React.FC = () => {
           </div>
         </div>
       )}
+      </div>
     </div>
   )
 }

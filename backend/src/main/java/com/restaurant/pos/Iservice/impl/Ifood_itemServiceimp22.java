@@ -41,40 +41,41 @@ public class Ifood_itemServiceimp22 implements Ifood_itemService22 {
 	@Override
 	public FoodItemResponseWithMessDto createFoodItem(FoodItemRequestDto foodItemDto) {
 
-	    Category categoryEntity = categoryRepo.findById(foodItemDto.getCategoryId()).orElseThrow(
-	            () -> new CategoryNotFoundException("category is Not found with id :" + foodItemDto.getCategoryId()));
+		Category categoryEntity = categoryRepo.findById(foodItemDto.getCategoryId()).orElseThrow(
+				() -> new CategoryNotFoundException("category is Not found with id :" + foodItemDto.getCategoryId()));
 
-	    FoodItem foodItem_entity = modelMapper.map(foodItemDto, FoodItem.class);
-	    foodItem_entity.setCategory(categoryEntity);
+		FoodItem foodItem_entity = modelMapper.map(foodItemDto, FoodItem.class);
+		foodItem_entity.setFoodItemId(null); // MANDATORY: Prevents categoryId from being used as the item's primary key
+		foodItem_entity.setCategory(categoryEntity);
 
-	    // 1. Validate image first
-	    if (foodItemDto.getImageFile() == null || foodItemDto.getImageFile().isEmpty()) {
-	        throw new ImageUploadException("Please upload an image file");
-	    }
+		// 1. Validate image first
+		if (foodItemDto.getImageFile() == null || foodItemDto.getImageFile().isEmpty()) {
+			throw new ImageUploadException("Please upload an image file");
+		}
 
-	    // 2. Validate availability fields
-	    if (foodItemDto.getAvailableDelivery() == null) {
-	        throw new FoodItemNotFoundException(
-	                " pls specify Enter the getAvailableDelivery : " + foodItemDto.getAvailableDelivery());
-	    } else if (foodItemDto.getAvailableTakeaway() == null) {
-	        throw new FoodItemNotFoundException(
-	                " pls specify Enter the getAvailableTakeaway : " + foodItemDto.getAvailableTakeaway());
-	    } else if (foodItemDto.getAvailableDineIn() == null) {
-	        throw new FoodItemNotFoundException(
-	                " pls specify Enter the getAvailableDineIn : " + foodItemDto.getAvailableDineIn());
-	    }
+		// 2. Validate availability fields
+		if (foodItemDto.getAvailableDelivery() == null) {
+			throw new FoodItemNotFoundException(
+					" pls specify Enter the getAvailableDelivery : " + foodItemDto.getAvailableDelivery());
+		} else if (foodItemDto.getAvailableTakeaway() == null) {
+			throw new FoodItemNotFoundException(
+					" pls specify Enter the getAvailableTakeaway : " + foodItemDto.getAvailableTakeaway());
+		} else if (foodItemDto.getAvailableDineIn() == null) {
+			throw new FoodItemNotFoundException(
+					" pls specify Enter the getAvailableDineIn : " + foodItemDto.getAvailableDineIn());
+		}
 
-	    // 3. Upload image to S3
-	    String imageUrl = s3Service.uploadFile(foodItemDto.getImageFile());
-	    foodItem_entity.setImageUrl(imageUrl);
+		// 3. Upload image to S3
+		String imageUrl = s3Service.uploadFile(foodItemDto.getImageFile());
+		foodItem_entity.setImageUrl(imageUrl);
 
-	    foodItemRepo.save(foodItem_entity);
+		foodItemRepo.save(foodItem_entity);
 
-	    FoodItemResponseWithMessDto foodItemResponseWithMessDto = modelMapper.map(foodItem_entity,
-	            FoodItemResponseWithMessDto.class);
-	    foodItemResponseWithMessDto.setMessage("food-item & Image Successfully created");
-	    foodItemResponseWithMessDto.setStatus(201);
-	    return foodItemResponseWithMessDto;
+		FoodItemResponseWithMessDto foodItemResponseWithMessDto = modelMapper.map(foodItem_entity,
+				FoodItemResponseWithMessDto.class);
+		foodItemResponseWithMessDto.setMessage("food-item & Image Successfully created");
+		foodItemResponseWithMessDto.setStatus(201);
+		return foodItemResponseWithMessDto;
 	}
 
 	@Override
@@ -96,6 +97,11 @@ public class Ifood_itemServiceimp22 implements Ifood_itemService22 {
 			dto.setAvailableDineIn(food.getAvailableDineIn());
 			dto.setAvailableTakeaway(food.getAvailableTakeaway());
 			dto.setAvailableDelivery(food.getAvailableDelivery());
+
+			// Map Stock logic
+			dto.setStockQuantity(food.getStockQuantity());
+			dto.setLowStockAlertQuantity(food.getLowStockAlertQuantity());
+			dto.setIsLowStock(food.getIsLowStock());
 
 			// map category: only categoryId + categoryName
 			CategoryInFoodDto categoryDto = new CategoryInFoodDto();
@@ -127,62 +133,6 @@ public class Ifood_itemServiceimp22 implements Ifood_itemService22 {
 	}
 
 	@Override
-	public FoodItemResponseWithMessDto updateFoodItem(Integer id, FoodItemRequestDto foodItemDto) {
-		FoodItem foodEntity = foodItemRepo.findById(id)
-				.orElseThrow(() -> new FoodItemNotFoundException("foodItem is not found with id: " + id));
-
-		Category categoryEntity = categoryRepo.findById(foodItemDto.getCategoryId())
-				.orElseThrow(() -> new CategoryNotFoundException(" "));
-
-		// Entered by me here throws error if you didnot enter AvailableDelivery.
-		if (foodItemDto.getAvailableDelivery() == null) {
-			throw new FoodItemNotFoundException(
-					" pls specify Enter the getAvailableDelivery : " + foodItemDto.getAvailableDelivery());
-		} else if (foodItemDto.getAvailableTakeaway() == null) {
-			throw new FoodItemNotFoundException(
-					" pls specify Enter the getAvailableTakeaway : " + foodItemDto.getAvailableTakeaway());
-		} else if (foodItemDto.getAvailableDineIn() == null) {
-			throw new FoodItemNotFoundException(
-					" pls specify Enter the getAvailableDineIn : " + foodItemDto.getAvailableDineIn());
-		}
-
-		foodEntity.setAvailableDineIn(foodItemDto.getAvailableDineIn());
-		foodEntity.setAvailableDelivery(foodItemDto.getAvailableDelivery());
-		foodEntity.setAvailableTakeaway(foodItemDto.getAvailableTakeaway());
-		foodEntity.setCategory(categoryEntity);
-		foodEntity.setDescription(foodItemDto.getDescription());
-		foodEntity.setMrp(foodItemDto.getMrp());
-		foodEntity.setPrice(foodItemDto.getPrice());
-		foodEntity.setName(foodItemDto.getName());
-		foodEntity.setSku(foodItemDto.getSku());
-		foodEntity.setType(foodItemDto.getType());
-
-		// Update image if new file is provided
-		if (foodItemDto.getImageFile() != null && !foodItemDto.getImageFile().isEmpty()) {
-		    // New file uploaded → replace old one
-		    s3Service.deleteFile(foodEntity.getImageUrl());
-		    String updatedImageUrl = s3Service.uploadFile(foodItemDto.getImageFile());
-		    foodEntity.setImageUrl(updatedImageUrl);
-		} else if (foodEntity.getImageUrl() != null) {
-		    // No file provided → delete existing image
-		    s3Service.deleteFile(foodEntity.getImageUrl());
-		    foodEntity.setImageUrl(null);
-		}
-
-		foodItemRepo.save(foodEntity);
-
-		FoodItemResponseWithMessDto dto = new FoodItemResponseWithMessDto();
-		if (Boolean.TRUE.equals(foodItemDto.getClearImage())) {
-			dto.setMessage("deleted Image in s3Bucket and setted in Db as Null");
-			dto.setStatus(200);
-		} else {
-			dto.setMessage("image and other basic values are Updated");
-			dto.setStatus(200);
-		}
-		return dto;
-	}
-
-	@Override
 	public FoodItemResponseWithMessDto deleteFoodItem(Integer id) {
 		FoodItem ExistingFoodItem = foodItemRepo.findById(id)
 				.orElseThrow(() -> new FoodItemNotFoundException("foodItem is not found with id: " + id));
@@ -200,5 +150,84 @@ public class Ifood_itemServiceimp22 implements Ifood_itemService22 {
 		foodItemResponseWithMessDto.setMessage("Successfully deleted foodItem with id: " + id);
 		foodItemResponseWithMessDto.setStatus(200);
 		return foodItemResponseWithMessDto;
+
+	}
+
+	@Override
+	public FoodItemResponseWithMessDto updateFoodItem(Integer id, FoodItemRequestDto foodItemDto) {
+		FoodItem foodEntity = foodItemRepo.findById(id)
+				.orElseThrow(() -> new FoodItemNotFoundException("foodItem is not found with id: " + id));
+
+		Category categoryEntity = categoryRepo.findById(foodItemDto.getCategoryId())
+				.orElseThrow(() -> new CategoryNotFoundException(" "));
+
+		// CRITICAL: Preserve the original ID to prevent ModelMapper from overwriting it with categoryId
+		Integer existingId = foodEntity.getFoodItemId();
+		modelMapper.map(foodItemDto, foodEntity);
+		foodEntity.setFoodItemId(existingId);
+
+		if (categoryEntity != null)
+			foodEntity.setCategory(categoryEntity);
+
+		// Handle absolute stock update (matching frontend modal expectation)
+		if (foodItemDto.getStockQuantity() != null) {
+			foodEntity.setStockQuantity(foodItemDto.getStockQuantity());
+		}
+
+		// Validation checks
+		if (foodItemDto.getAvailableDelivery() == null) {
+			throw new FoodItemNotFoundException(
+					" pls specify Enter the getAvailableDelivery : " + foodItemDto.getAvailableDelivery());
+		} else if (foodItemDto.getAvailableTakeaway() == null) {
+			throw new FoodItemNotFoundException(
+					" pls specify Enter the getAvailableTakeaway : " + foodItemDto.getAvailableTakeaway());
+		} else if (foodItemDto.getAvailableDineIn() == null) {
+			throw new FoodItemNotFoundException(
+					" pls specify Enter the getAvailableDineIn : " + foodItemDto.getAvailableDineIn());
+		}
+
+		// Manual mapping for fields that ModelMapper might miss or handle incorrectly
+		if (foodItemDto.getDescription() != null)
+			foodEntity.setDescription(foodItemDto.getDescription());
+		if (foodItemDto.getMrp() != null)
+			foodEntity.setMrp(foodItemDto.getMrp());
+		if (foodItemDto.getPrice() != null)
+			foodEntity.setPrice(foodItemDto.getPrice());
+		if (foodItemDto.getName() != null)
+			foodEntity.setName(foodItemDto.getName());
+		if (foodItemDto.getSku() != null)
+			foodEntity.setSku(foodItemDto.getSku());
+		if (foodItemDto.getType() != null)
+			foodEntity.setType(foodItemDto.getType());
+
+		if (foodItemDto.getLowStockAlertQuantity() != null) {
+			foodEntity.setLowStockAlertQuantity(foodItemDto.getLowStockAlertQuantity());
+		}
+
+		// Image logic
+		boolean updatedImage = false;
+		boolean clearedImage = false;
+
+		if (foodItemDto.getImageFile() != null && !foodItemDto.getImageFile().isEmpty()) {
+			if (foodEntity.getImageUrl() != null) {
+				s3Service.deleteFile(foodEntity.getImageUrl());
+			}
+			String updatedImageUrl = s3Service.uploadFile(foodItemDto.getImageFile());
+			foodEntity.setImageUrl(updatedImageUrl);
+			updatedImage = true;
+		} else if (Boolean.TRUE.equals(foodItemDto.getClearImage())) {
+			if (foodEntity.getImageUrl() != null) {
+				s3Service.deleteFile(foodEntity.getImageUrl());
+			}
+			foodEntity.setImageUrl(null);
+			clearedImage = true;
+		}
+
+		foodItemRepo.save(foodEntity);
+
+		FoodItemResponseWithMessDto dto = new FoodItemResponseWithMessDto();
+		dto.setMessage("Item updated successfully");
+		dto.setStatus(200);
+		return dto;
 	}
 }
