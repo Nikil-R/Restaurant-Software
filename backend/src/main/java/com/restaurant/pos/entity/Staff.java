@@ -35,11 +35,11 @@ public class Staff {
 	private String email;
 
 	@Enumerated(EnumType.STRING)
-	@Column(nullable = false)
+	@Column(nullable = false, columnDefinition = "VARCHAR(255)")
 	private Staffroles role; // Senior Cashier, Store Manager,Employee
 
 	@Enumerated(EnumType.STRING)
-	@Column(nullable = false)
+	@Column(nullable = false, columnDefinition = "VARCHAR(255)")
 	private StaffStatus status; // ON_SHIFT, OFF_SHIFT, ON_LEAVE
 
 	@Column(nullable = false)
