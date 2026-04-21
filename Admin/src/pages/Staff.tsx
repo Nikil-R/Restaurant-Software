@@ -9,6 +9,7 @@ import {
   Trash2, Settings, Activity, Key, Database, ClipboardList, ShieldCheck, AlertTriangle, Check, Info, Layers,
   MessageCircle, Quote
 } from 'lucide-react';
+import { staffService, StaffItem } from '../services/staffService'
 
 const Staff: React.FC = () => {
   const navigate = useNavigate();
@@ -17,6 +18,11 @@ const Staff: React.FC = () => {
   const [activeTab, setActiveTab] = useState(userRole === 'Admin' ? 'Directory' : 'Leave Request'); 
   const [isFilterOpen, setIsFilterOpen] = useState(false);
   const [showAddStaff, setShowAddStaff] = useState(false);
+  const [staffName, setStaffName] = useState('')
+  const [staffEmail, setStaffEmail] = useState('')
+  const [staffPhone, setStaffPhone] = useState('')
+  const [staffRole, setStaffRole] = useState('Cashier')
+  const [staffFile, setStaffFile] = useState<File | null>(null)
   const [imagePreview, setImagePreview] = useState<string | null>(null);
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
   
@@ -154,7 +160,8 @@ const Staff: React.FC = () => {
   };
 
   const systemModules = ['Dashboard', 'POS / Billing', 'Orders', 'Inventory', 'Staff Management', 'Reports', 'Settings'];
-  const availableRoles = ['Senior Cashier', 'Store Manager', 'Cashier', 'Floor Staff'];
+  const availableRoles = ['Cashier', 'Chef', 'Manager', 'Admin', 'Senior Cashier', 'Store Manager', 'Employee'];
+  const roleToBackend: Record<string, string> = { 'Cashier': 'Cashier', 'Chef': 'Chef', 'Manager': 'Manager', 'Admin': 'Admin', 'Senior Cashier': 'SeniorCashier', 'Store Manager': 'StoreManager', 'Employee': 'Empolyee' };
 
   // Permissions state
   const [rolePermissions, setRolePermissions] = useState(() => {
@@ -211,6 +218,7 @@ const Staff: React.FC = () => {
       const reader = new FileReader();
       reader.onloadend = () => setImagePreview(reader.result as string);
       reader.readAsDataURL(file);
+      setStaffFile(file);
     }
   };
 
@@ -399,15 +407,77 @@ const Staff: React.FC = () => {
     setIsUserMenuOpen(false);
   };
 
+  const handleAddStaff = async () => {
+    if (!staffName.trim()) {
+      showToast('Please enter staff name', 'error')
+      return
+    }
+    if (!staffEmail.trim()) {
+      showToast('Please enter email address', 'error')
+      return
+    }
+    if (!staffPhone.trim()) {
+      showToast('Please enter phone number', 'error')
+      return
+    }
+
+    const formData = new FormData()
+    formData.append('name', staffName.trim())
+    formData.append('email', staffEmail.trim())
+    formData.append('role', roleToBackend[staffRole] || staffRole)
+    formData.append('phoneNumber', staffPhone.trim())
+    if (staffFile) {
+      formData.append('file', staffFile)
+    }
+
+    const shifts = selectedDays.map(day => ({
+      shiftDay: day,
+      startTime: '09:00:00',
+      endTime: '17:00:00',
+    }))
+    formData.append('shifts', JSON.stringify(shifts))
+
+    try {
+      const response = await staffService.createStaff(formData)
+      if (response.success) {
+        showToast('New staff member added successfully!', 'success')
+        setShowAddStaff(false)
+        setStaffName('')
+        setStaffEmail('')
+        setStaffPhone('')
+        setStaffRole('Cashier')
+        setStaffFile(null)
+        setImagePreview(null)
+
+        // Re-fetch staff list
+        const refreshResponse = await staffService.getAllStaff()
+        if (refreshResponse.success) {
+          const staffList = refreshResponse.data?.staffList || refreshResponse.data?.details || refreshResponse.data?.data || []
+          const mapped = (Array.isArray(staffList) ? staffList : []).map((s: any) => ({
+            name: s.name || '',
+            email: s.email || '',
+            role: s.role || '',
+            status: (s.status || 'Off Shift').replace(/_/g, ' ').replace(/\b\w/g, (c: string) => c.toUpperCase()),
+            shift: '--',
+            perf: '--',
+            img: s.avatarUrl || `https://i.pravatar.cc/150?u=${s.staffId}`,
+          }))
+          setStaffData(mapped)
+        }
+      } else {
+        showToast(response.error || 'Failed to add staff', 'error')
+      }
+    } catch (error) {
+      console.error('Error adding staff:', error)
+      showToast('Error adding staff member', 'error')
+    }
+  }
+
   // Fixed Data Definitions
   const statusOptions = ['On Shift', 'Off Shift', 'On Leave'];
 
-  const staffData = [
-    { name: 'Michael Chang', email: 'michael.c@omnipos.com', role: 'Senior Cashier', status: 'On Shift', shift: '09:00 AM - 05:00 PM', perf: '₹1,24,000 Sales', img: 'https://i.pravatar.cc/150?u=1' },
-    { name: 'Emily Davis', email: 'emily.d@omnipos.com', role: 'Store Manager', status: 'On Shift', shift: '08:00 AM - 06:00 PM', perf: '--', img: 'https://i.pravatar.cc/150?u=2' },
-    { name: 'David Smith', email: 'david.s@omnipos.com', role: 'Cashier', status: 'Off Shift', shift: '02:00 PM - 10:00 PM', perf: '₹0 Sales', img: 'https://i.pravatar.cc/150?u=3' },
-    { name: 'Jessica Wong', email: 'jessica.w@omnipos.com', role: 'Floor Staff', status: 'On Leave', shift: 'Sick Leave', perf: '--', img: 'https://i.pravatar.cc/150?u=4' },
-  ];
+  const [staffData, setStaffData] = useState<Array<{ name: string; email: string; role: string; status: string; shift: string; perf: string; img: string }>>([])
+  const [staffLoading, setStaffLoading] = useState(true)
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -418,6 +488,34 @@ const Staff: React.FC = () => {
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
+
+  useEffect(() => {
+    const fetchStaff = async () => {
+      try {
+        const response = await staffService.getAllStaff()
+        if (response.success) {
+          const staffList = response.data?.staffList || response.data?.details || response.data?.data || response.data || []
+          const mapped = (Array.isArray(staffList) ? staffList : []).map((s: any) => ({
+            name: s.name || '',
+            email: s.email || '',
+            role: s.role || '',
+            status: (s.status || 'Off Shift').replace(/_/g, ' ').replace(/\b\w/g, (c: string) => c.toUpperCase()),
+            shift: '--',
+            perf: '--',
+            img: s.avatarUrl || `https://i.pravatar.cc/150?u=${s.staffId}`,
+          }))
+          setStaffData(mapped)
+        } else {
+          console.error('Failed to load staff data')
+        }
+      } catch (error) {
+        console.error('Error fetching staff:', error)
+      } finally {
+        setStaffLoading(false)
+      }
+    }
+    fetchStaff()
+  }, [])
 
   return (
     <div className="db-page">
@@ -1067,15 +1165,15 @@ const Staff: React.FC = () => {
                     </div>
                     <input type="file" ref={fileInputRef} onChange={handleImageChange} accept="image/*" style={{ display: 'none' }} />
                 </div>
-                <div className="form-input-group"><label><strong>Full Name</strong></label><input type="text" placeholder="Enter full name" /></div>
-                <div className="form-input-group"><label><strong>Email Address</strong></label><input type="email" placeholder="Enter email address" /></div>
-                <div className="form-input-group"><label><strong>Phone Number</strong></label><input type="tel" placeholder="Enter 10-digit number" /></div>
+                <div className="form-input-group"><label><strong>Full Name</strong></label><input type="text" placeholder="Enter full name" value={staffName} onChange={(e) => setStaffName(e.target.value)} /></div>
+                <div className="form-input-group"><label><strong>Email Address</strong></label><input type="email" placeholder="Enter email address" value={staffEmail} onChange={(e) => setStaffEmail(e.target.value)} /></div>
+                <div className="form-input-group"><label><strong>Phone Number</strong></label><input type="tel" placeholder="Enter 10-digit number" value={staffPhone} onChange={(e) => setStaffPhone(e.target.value)} /></div>
               </div>
               <div className="form-column">
                 <h3>Professional Details</h3>
                 <div className="form-input-group">
                   <label><strong>Role</strong></label>
-                  <select>{availableRoles.map(role => <option key={role}>{role}</option>)}</select>
+                  <select value={staffRole} onChange={(e) => setStaffRole(e.target.value)}>{availableRoles.map(role => <option key={role} value={role}>{role}</option>)}</select>
                 </div>
                 <div className="form-input-group availability-section">
                   <label><strong>Availability</strong></label>
@@ -1101,7 +1199,7 @@ const Staff: React.FC = () => {
             </form>
             <div className="popover-footer">
               <button className="btn-cancel-popover" onClick={() => setShowAddStaff(false)}>Cancel</button>
-              <button className="btn-save-popover" onClick={() => { setShowAddStaff(false); showToast('New staff member added successfully!', 'success'); }}>Add Staff</button>
+              <button className="btn-save-popover" onClick={handleAddStaff}>Add Staff</button>
             </div>
           </div>
         </div>
