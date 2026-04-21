@@ -152,9 +152,57 @@
   padding: 8px 12px;
   cursor: pointer;
   white-space: nowrap;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease, opacity 0.18s ease, transform 0.18s ease;
 }
 
-.pos-category-tab span {
+.pos-category-tab[draggable='true'] {
+  cursor: grab;
+}
+
+.pos-category-tab.dragging {
+  opacity: 0.6;
+  cursor: grabbing;
+  transform: scale(0.97);
+}
+
+.pos-category-tab.drop-target {
+  border-color: #1f6de2;
+  box-shadow: 0 0 0 2px rgba(31, 109, 226, 0.2);
+}
+
+.pos-category-tab.drop-before,
+.pos-category-tab.drop-after {
+  position: relative;
+}
+
+.pos-category-tab.drop-before::before,
+.pos-category-tab.drop-after::after {
+  content: '';
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  width: 3px;
+  border-radius: 3px;
+  background: #1f6de2;
+  box-shadow: 0 0 0 2px rgba(31, 109, 226, 0.15);
+}
+
+.pos-category-tab.drop-before::before {
+  left: -7px;
+}
+
+.pos-category-tab.drop-after::after {
+  right: -7px;
+}
+
+.pos-category-drag-icon {
+  display: inline-flex;
+  align-items: center;
+  color: #94a3b8;
+  margin-right: -2px;
+}
+
+.pos-category-tab .pos-category-count {
   background: #edf2f9;
   color: #64748b;
   border-radius: 999px;
@@ -168,7 +216,7 @@
   border-color: #0f172a;
 }
 
-.pos-category-tab.active span {
+.pos-category-tab.active .pos-category-count {
   background: rgba(255, 255, 255, 0.2);
   color: #ffffff;
 }

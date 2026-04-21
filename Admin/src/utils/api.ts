@@ -3,7 +3,7 @@
 // ========================================
 
 // Base URL Configuration
-const BASE_URL = 'http://15.206.117.213:8083'
+const BASE_URL = (import.meta.env.VITE_API_BASE_URL || 'http://15.206.117.213:8083').replace(/\/+$/, '')
 const API_PREFIX = '/nanoApp/api'
 const API_VERSION = '/v1'
 
@@ -20,7 +20,7 @@ export const API_ENDPOINTS = {
   },
   CATEGORIES: `${BASE_URL}${API_PREFIX}${API_VERSION}/categories`,
   FOOD_ITEMS: `${BASE_URL}${API_PREFIX}${API_VERSION}/food-items`,
-  TABLES: `http://15.206.117.213:8083/nanoApp/dineIn`,
+  TABLES: `${BASE_URL}/nanoApp/dineIn`,
 }
 
 // ========================================
