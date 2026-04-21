@@ -19,6 +19,9 @@ public class FoodItemDataDto {
     private Boolean availableDineIn;
     private Boolean availableTakeaway;
     private Boolean availableDelivery;
+    private Double stockQuantity;
+    private Double lowStockAlertQuantity;
+    private Boolean isLowStock;
 
     // Only categoryId + categoryName — no full category object
     private CategoryInFoodDto category;
@@ -117,5 +120,29 @@ public class FoodItemDataDto {
 
     public void setCategory(CategoryInFoodDto category) {
         this.category = category;
+    }
+
+    public Double getStockQuantity() {
+        return stockQuantity;
+    }
+
+    public void setStockQuantity(Double stockQuantity) {
+        this.stockQuantity = stockQuantity;
+    }
+
+    public Double getLowStockAlertQuantity() {
+        return lowStockAlertQuantity;
+    }
+
+    public void setLowStockAlertQuantity(Double lowStockAlertQuantity) {
+        this.lowStockAlertQuantity = lowStockAlertQuantity;
+    }
+
+    public Boolean getIsLowStock() {
+        return isLowStock;
+    }
+
+    public void setIsLowStock(Boolean isLowStock) {
+        this.isLowStock = isLowStock;
     }
 }

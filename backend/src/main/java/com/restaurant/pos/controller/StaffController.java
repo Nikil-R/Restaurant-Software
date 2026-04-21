@@ -24,6 +24,8 @@ import com.restaurant.pos.ResponseDto.StaffListResponseDto;
 import com.restaurant.pos.ResponseDto.StaffResponseWithMessageDto;
 import com.restaurant.pos.ResponseDto.StaffSingleResponseDto;
 
+import jakarta.validation.Valid;
+
 @RestController
 @RequestMapping("/api/v1/staff")
 public class StaffController {
@@ -37,7 +39,7 @@ public class StaffController {
 
 	// POST — Create Staff (form-data: fields + optional image file)
 	@PostMapping
-	public ResponseEntity<StaffResponseWithMessageDto> createStaff(@ModelAttribute StaffRequestDto staffRequestDto) {
+	public ResponseEntity<StaffResponseWithMessageDto> createStaff(@Valid @ModelAttribute StaffRequestDto staffRequestDto) {
 		StaffResponseWithMessageDto response = staffService.createStaff(staffRequestDto);
 		return new ResponseEntity<>(response, HttpStatus.OK);
 	}

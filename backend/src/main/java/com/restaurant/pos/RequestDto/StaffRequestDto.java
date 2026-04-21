@@ -1,6 +1,8 @@
 package com.restaurant.pos.RequestDto;
 
 import org.springframework.web.multipart.MultipartFile;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
 
 import com.restaurant.pos.Enum.StaffStatus;
 import com.restaurant.pos.Enum.Staffroles;
@@ -10,7 +12,11 @@ public class StaffRequestDto {
 	private String name;
 	private String email;
 	private Staffroles role;
-	private StaffStatus status;
+
+	private String phoneNumber;
+
+	private String shifts; // JSON string of ShiftRequestDto array
+
 	private MultipartFile file;
 
 	// Getters and Setters
@@ -38,13 +44,7 @@ public class StaffRequestDto {
 		this.role = role;
 	}
 
-	public StaffStatus getStatus() {
-		return status;
-	}
 
-	public void setStatus(StaffStatus status) {
-		this.status = status;
-	}
 
 	public MultipartFile getFile() {
 		return file;
@@ -52,5 +52,21 @@ public class StaffRequestDto {
 
 	public void setFile(MultipartFile file) {
 		this.file = file;
+	}
+
+	public String getPhoneNumber() {
+		return phoneNumber;
+	}
+
+	public void setPhoneNumber(String phoneNumber) {
+		this.phoneNumber = phoneNumber;
+	}
+
+	public String getShifts() {
+		return shifts;
+	}
+
+	public void setShifts(String shifts) {
+		this.shifts = shifts;
 	}
 }

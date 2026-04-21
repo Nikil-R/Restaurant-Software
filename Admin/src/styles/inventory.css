@@ -1260,8 +1260,11 @@
   background: #f1f5f9;
 }
 
-.dropdown-option-item:hover .cat-edit-btn {
-  opacity: 1;
+.cat-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  transition: all 0.2s;
 }
 
 .cat-name-text {
@@ -1281,7 +1284,6 @@
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  opacity: 0;
   transition: all 0.2s;
   border: 1px solid #e2e8f0;
 }
@@ -1310,17 +1312,24 @@
   outline: none;
 }
 
-.cat-save-btn, .cat-cancel-btn {
-  width: 32px;
-  height: 32px;
+.cat-save-btn, .cat-edit-btn, .cat-delete-btn {
+  width: 28px;
+  height: 28px;
   border-radius: 6px;
-  border: none;
+  border: 1px solid #e2e8f0;
   display: flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
   transition: all 0.2s;
+  background: #fff;
 }
+
+.cat-edit-btn { color: #64748b; }
+.cat-edit-btn:hover { background: #eff6ff; color: #2563eb; border-color: #bfdbfe; }
+
+.cat-delete-btn { color: #ef4444; background: #fff; }
+.cat-delete-btn:hover { background: #fef2f2; border-color: #fecaca; }
 
 .cat-save-btn { background: #10b981; color: #fff; }
 .cat-save-btn:hover { background: #059669; }

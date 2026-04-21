@@ -31,6 +31,7 @@ interface InventoryItem {
   mrp?: number;
   taxRate?: string;
   ingredients?: Ingredient[];
+  description?: string;
 }
 
 interface Ingredient { name: string; qty: string; }
@@ -69,7 +70,7 @@ interface Toast { id: number; type: 'success' | 'error'; message: string; }
 
 /* ───────────── Constants ───────────── */
 const defaultForm: AddFormData = {
-  itemType: 'kitchen',
+  itemType: 'food',
   name: '', category: '', sku: '', description: '',
   unit: 'Kilograms (kg)', costPerUnit: '', vendor: '',
   openingStock: '', lowStockAlert: '',
@@ -156,7 +157,7 @@ const Inventory: React.FC = () => {
   const [view, setView]                 = useState<'list' | 'add'>('list');
   const [editingId, setEditingId]       = useState<number | null>(null);
   const [activeTab, setActiveTab]       = useState('Stock Overview');
-  const [activeSubtab, setActiveSubtab] = useState('Kitchen Items');
+  const [activeSubtab, setActiveSubtab] = useState('Food Items');
   const [search, setSearch]             = useState('');
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [selectedStatus, setSelectedStatus]     = useState('All');
@@ -176,6 +177,8 @@ const Inventory: React.FC = () => {
   const [editingCat, setEditingCat] = useState<{id?: number, idx: number, name: string} | null>(null);
   const [isAddingCat, setIsAddingCat] = useState(false);
   const [newCatName, setNewCatName] = useState('');
+  const [catToDelete, setCatToDelete] = useState<{id: number, idx: number, name: string} | null>(null);
+  const [itemToDelete, setItemToDelete] = useState<InventoryItem | null>(null);
 
   const [form, setForm]   = useState<AddFormData>(defaultForm);
   const [errors, setErrors] = useState<Partial<Record<keyof AddFormData, string>>>({});
@@ -183,6 +186,7 @@ const Inventory: React.FC = () => {
   const [isDragging, setIsDragging] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
+  const [isDeleting, setIsDeleting] = useState(false);
 
   /* ── Refs ── */
   const actionMenuRef = useRef<HTMLDivElement>(null);
@@ -230,67 +234,55 @@ const Inventory: React.FC = () => {
   }, []);
 
   /* ── Fetch Food Items from Backend ── */
-  useEffect(() => {
-    const fetchFoodItems = async () => {
-      setIsLoading(true);
-      console.log('[Food Items] Initiating background fetch...');
-      try {
-        const response = await foodItemService.getAllFoodItems();
-        console.log('[Food Items] Raw response:', response);
+  const fetchFoodItems = useCallback(async () => {
+    setIsLoading(true);
+    console.log('[Food Items] Initiating background fetch...');
+    try {
+      const response = await foodItemService.getAllFoodItems();
+      const rawItems = response.data?.data?.data || 
+                       response.data?.data || 
+                       response.data?.foodItemResponseList || 
+                       response.data;
 
-        if (!response.success) {
-          console.error('[Food Items] API error:', response.error);
-          addToast('error', response.error || 'Failed to connect to backend');
-          return;
-        }
+      const foodItemsArray = Array.isArray(rawItems) ? rawItems : [];
+      if (foodItemsArray.length > 0) {
+        const mappedItems: InventoryItem[] = foodItemsArray.map((item: any) => ({
+          id: item.foodItemId || Math.random(),
+          name: item.name || 'Unnamed Item',
+          category: item.category?.categoryName || item.categoryName || 'General',
+          sku: item.sku || `SKU-${item.foodItemId || 'NEW'}`,
+          stock: item.stockQuantity || item.stock || 0,
+          unit: 'Units',
+          status: computeStatus(item.stockQuantity || item.stock || 0, item.lowStockAlertQuantity || 10),
+          vendor: 'Central Kitchen',
+          minStock: item.lowStockAlertQuantity || 10,
+          price: item.price || 0,
+          active: true,
+          imageUrl: item.imageUrl || undefined,
+          type: 'food' as const,
+          shelfLife: '7 Days',
+          dietary: item.type === 'NON_VEG' ? 'Non-Veg' : item.type === 'EGG' ? 'Egg' : 'Veg',
+          mrp: item.mrp || (item.price ? item.price * 1.05 : 0),
+          taxRate: '5% (GST)',
+          description: item.description || '',
+        }));
 
-        // Logic to extract the list from various possible response formats
-        // Format A: { data: { data: [...] } }
-        // Format B: { data: [...] }
-        // Format C: { foodItemResponseList: [...] }
-        const rawItems = response.data?.data?.data || 
-                         response.data?.data || 
-                         response.data?.foodItemResponseList || 
-                         response.data;
-
-        const foodItemsArray = Array.isArray(rawItems) ? rawItems : [];
-        console.log('[Food Items] Extracted array:', foodItemsArray);
-
-        if (foodItemsArray.length > 0) {
-          const mappedItems: InventoryItem[] = foodItemsArray.map((item: any) => ({
-            id: item.foodItemId || Math.random(),
-            name: item.name || 'Unnamed Item',
-            category: item.category?.categoryName || item.categoryName || 'General',
-            sku: item.sku || `SKU-${item.foodItemId || 'NEW'}`,
-            stock: item.stock || 0,
-            unit: 'Units',
-            status: computeStatus(item.stock || 0, 10),
-            vendor: 'Central Kitchen',
-            minStock: 10,
-            price: item.price || 0,
-            active: true,
-            imageUrl: item.imageUrl || undefined,
-            type: 'food' as const,
-            shelfLife: '7 Days',
-            dietary: item.type === 'NON_VEG' ? 'Non-Veg' : item.type === 'EGG' ? 'Egg' : 'Veg',
-            mrp: item.mrp || (item.price ? item.price * 1.05 : 0),
-            taxRate: '5% (GST)',
-          }));
-
-          setItems(prev => {
-            const kitchenOnly = prev.filter(i => i.type === 'kitchen');
-            return [...kitchenOnly, ...mappedItems];
-          });
-        }
-      } catch (err: any) {
-        console.error('[Food Items] Critical fetch error:', err);
-        addToast('error', 'Inventory sync failed');
-      } finally {
-        setIsLoading(false);
+        setItems(prev => {
+          const kitchenOnly = prev.filter(i => i.type === 'kitchen');
+          return [...kitchenOnly, ...mappedItems];
+        });
       }
-    };
-    fetchFoodItems();
+    } catch (err: any) {
+      console.error('[Food Items] Critical fetch error:', err);
+      addToast('error', 'Inventory sync failed');
+    } finally {
+      setIsLoading(false);
+    }
   }, [addToast]);
+
+  useEffect(() => {
+    fetchFoodItems();
+  }, [fetchFoodItems]);
 
   /* ── Filtered items ── */
   const subtabItems = useMemo(() => {
@@ -420,15 +412,18 @@ const Inventory: React.FC = () => {
       if (form.imageFile) {
         formData.append('imageFile', form.imageFile);
       } else if (form.clearImage) {
-        // Only send clearImage: true if explicitly removed by user
         formData.append('clearImage', 'true');
+      } else if (form.imageUrl) {
+        // If we have an existing URL and are not clearing/replacing, 
+        // send it back so the backend knows to keep it.
+        formData.append('imageUrl', form.imageUrl);
       }
 
-      console.log('Sending FormData with fields:');
-      for (const [key, value] of formData.entries()) {
-        console.log(`  ${key}:`, value instanceof File ? `File(${value.name})` : value);
-      }
+      // Add stock and alert levels
+      formData.append('stockQuantity', stock.toString());
+      formData.append('lowStockAlertQuantity', minStock.toString());
 
+      console.log('Sending FormData...');
       let response;
       if (editingId) {
         response = await foodItemService.updateFoodItem(editingId, formData);
@@ -436,40 +431,17 @@ const Inventory: React.FC = () => {
         response = await foodItemService.createFoodItem(formData);
       }
 
-      console.log('Backend Response:', response);
-
       if (response.success) {
-        const resultData = response.data?.data;
-        const newItemId = resultData?.foodItemId || editingId;
-
-        const item: InventoryItem = {
-          id: newItemId,
-          name: form.name.trim(),
-          category: form.category,
-          sku: form.sku || `SKU-${Date.now()}`,
-          stock,
-          unit: form.unit,
-          minStock,
-          vendor: form.vendor,
-          price,
-          status: computeStatus(stock, minStock),
-          active: true,
-          imageUrl: resultData?.imageUrl || form.imageUrl || undefined,
-          type: form.itemType,
-          shelfLife: form.shelfLifeValue ? `${form.shelfLifeValue} ${form.shelfLifeUnit}` : undefined,
-          dietary: form.itemType === 'food' ? (form.type === 'VEG' ? 'Veg' : form.type === 'EGG' ? 'Egg' : 'Non-Veg') : undefined,
-          mrp: form.itemType === 'food' && form.mrp ? parseFloat(form.mrp) : undefined,
-          taxRate: form.itemType === 'food' ? form.taxRate : undefined,
-          ingredients: form.itemType === 'food' ? form.ingredients : undefined,
-        };
-
-        if (editingId) {
-          setItems(prev => prev.map(i => i.id === editingId ? item : i));
-          addToast('success', `"${item.name}" updated successfully.`);
-        } else {
-          setItems(prev => [item, ...prev]);
-          addToast('success', `"${item.name}" added to inventory.`);
-        }
+        addToast('success', editingId ? `"${form.name}" updated successfully.` : `"${form.name}" added to inventory.`);
+        
+        console.log('[DEBUG] Backend Update Success. Response Data:', response.data);
+        
+        // Brief delay before refresh to ensure MySQL persistence is complete
+        setTimeout(async () => {
+          console.log('[DEBUG] Triggering fresh fetch from MySQL...');
+          await fetchFoodItems(); 
+          console.log('[DEBUG] Refresh complete. Table should be current.');
+        }, 600); 
 
         if (saveAndAdd) {
           setForm(defaultForm);
@@ -480,13 +452,12 @@ const Inventory: React.FC = () => {
           handleDiscard();
         }
       } else {
-        console.error('API Save Error Details:', response);
-        const errorMsg = response.data?.message || response.error || 'Server error (500)';
-        addToast('error', `API Fail: ${errorMsg}`);
+        const errorMsg = response.data?.message || response.error || 'Server error';
+        addToast('error', `Save Failed: ${errorMsg}`);
       }
     } catch (error: any) {
-      console.error('Save Exception:', error);
-      addToast('error', `Error: ${error.message || 'Unknown error'}`);
+      console.error('Save error details:', error);
+      addToast('error', 'Error occurred during save');
     } finally {
       setIsSaving(false);
     }
@@ -502,6 +473,7 @@ const Inventory: React.FC = () => {
       itemType: item.type,
       name: item.name, category: item.category, unit: item.unit,
       sku: item.sku || '',
+      description: item.description || '',
       vendor: item.vendor,
       costPerUnit: item.type === 'kitchen' ? String(item.price ?? '') : '',
       sellingPrice: item.type === 'food' ? String(item.price ?? '') : '',
@@ -527,23 +499,30 @@ const Inventory: React.FC = () => {
   };
 
   /* ── Delete ── */
-  const handleDelete = async (id: number) => {
+  const handleDelete = (id: number) => {
     const item = items.find(i => i.id === id);
-    if (!item) return;
+    if (item) setItemToDelete(item);
+  };
+
+  const confirmDeleteItem = async () => {
+    if (!itemToDelete) return;
+    const { id, name } = itemToDelete;
     
-    if (window.confirm(`Delete "${item.name}"? This cannot be undone.`)) {
-      try {
-        const response = await foodItemService.deleteFoodItem(id);
-        if (response.success) {
-          setItems(prev => prev.filter(i => i.id !== id));
-          setOpenActionId(null);
-          addToast('success', `"${item.name}" deleted.`);
-        } else {
-          addToast('error', response.error || 'Failed to delete item.');
-        }
-      } catch (error: any) {
-        addToast('error', error.message || 'Error occurred while deleting.');
+    setIsDeleting(true);
+    try {
+      const response = await foodItemService.deleteFoodItem(id);
+      if (response.success) {
+        setItems(prev => prev.filter(i => i.id !== id));
+        setOpenActionId(null);
+        addToast('success', `"${name}" deleted.`);
+      } else {
+        addToast('error', response.error || 'Failed to delete item.');
       }
+    } catch (error: any) {
+      addToast('error', error.message || 'Error occurred while deleting.');
+    } finally {
+      setIsDeleting(false);
+      setItemToDelete(null);
     }
   };
 
@@ -574,22 +553,31 @@ const Inventory: React.FC = () => {
     }
 
     try {
-      // Build FormData for stock update
+      // Build a complete FormData for the PUT request to satisfy backend validation
       const formData = new FormData();
       formData.append('name', captured.name);
       formData.append('categoryId', catObj.categoryId.toString());
       formData.append('price', String(captured.price || 0));
       formData.append('mrp', String(captured.mrp || 0));
       formData.append('status', 'ACTIVE');
-      formData.append('stock', num.toString());
-      formData.append('sku', captured.sku || '');
+      formData.append('stockQuantity', num.toString());
+      formData.append('lowStockAlertQuantity', String(captured.minStock || 10)); // Use existing minStock
+      formData.append('sku', captured.sku || `SKU-${captured.id}`);
+      formData.append('description', captured.description || '');
+      
+      // Essential availability flags
       formData.append('availableDineIn', 'true');
       formData.append('availableTakeaway', 'true');
       formData.append('availableDelivery', 'false');
-      formData.append('type', 'VEG');
-      formData.append('description', `Stock updated to ${num}`);
+      
+      // Mapping dietary values back to backend constants
+      const dietMap: Record<string, string> = { 'Veg': 'VEG', 'Non-Veg': 'NON_VEG', 'Egg': 'EGG' };
+      const dietType = captured.dietary ? (dietMap[captured.dietary] || 'VEG') : 'VEG';
+      formData.append('type', dietType);
 
       const response = await foodItemService.updateFoodItem(captured.id, formData);
+      console.log('Stock update result:', response);
+
       if (response.success) {
         setItems(prev => prev.map(i => i.id === captured.id
           ? { ...i, stock: num, status: computeStatus(num, i.minStock) }
@@ -636,7 +624,11 @@ const Inventory: React.FC = () => {
   const handleAddCategory = async () => {
     if (!newCatName.trim()) return;
     const type = form.itemType === 'kitchen' ? CategoryType.KITCHEN_ITEM : CategoryType.FOOD_ITEM;
-    const nextOrder = (form.itemType === 'kitchen' ? kitchenCats : foodCats).length + 100;
+    
+    // Find highest display order across all categories
+    const allExistingCats = [...kitchenCats, ...foodCats];
+    const maxOrder = allExistingCats.reduce((max, cat) => Math.max(max, cat.displayOrder || 0), 0);
+    const nextOrder = Math.max(maxOrder + 1, 100); // Default to starting at 100 if no categories exist
 
     try {
       const resp = await categoryService.createCategory({
@@ -693,6 +685,36 @@ const Inventory: React.FC = () => {
     setEditingCat(null);
   };
 
+  const handleDeleteCategory = (id: number, idx: number, name: string) => {
+    setCatToDelete({ id, idx, name });
+  };
+
+  const confirmDeleteCategory = async () => {
+    if (!catToDelete) return;
+    const { id, idx, name } = catToDelete;
+    
+    setIsDeleting(true);
+    try {
+      const resp = await categoryService.deleteCategory(id);
+      if (resp.success) {
+        if (form.itemType === 'kitchen') {
+          setKitchenCats(prev => prev.filter((_, i) => i !== idx));
+        } else {
+          setFoodCats(prev => prev.filter((_, i) => i !== idx));
+        }
+        if (form.category === name) setF('category', '');
+        addToast('success', `Category "${name}" deleted.`);
+      } else {
+        addToast('error', resp.error || 'Failed to delete category');
+      }
+    } catch (e) {
+      addToast('error', 'Network error');
+    } finally {
+      setIsDeleting(false);
+      setCatToDelete(null);
+    }
+  };
+
 
   /* ── setF helper ── */
   const setF = <K extends keyof AddFormData>(key: K, value: AddFormData[K]) => {
@@ -736,19 +758,6 @@ const Inventory: React.FC = () => {
           {!editingId && (
             <div className="item-type-cards">
               <button
-                className={`item-type-card${form.itemType === 'kitchen' ? ' selected' : ''}`}
-                onClick={() => setF('itemType', 'kitchen')}
-              >
-                <div className={`item-type-icon${form.itemType === 'kitchen' ? ' icon-blue' : ''}`}>
-                  <Package size={22} />
-                </div>
-                <div className="item-type-text">
-                  <span className="item-type-name">Kitchen Item</span>
-                  <span className="item-type-desc">Raw materials or supplies.</span>
-                </div>
-                {form.itemType === 'kitchen' && <span className="type-check"><Check size={14} /></span>}
-              </button>
-              <button
                 className={`item-type-card${form.itemType === 'food' ? ' selected' : ''}`}
                 onClick={() => setF('itemType', 'food')}
               >
@@ -760,6 +769,19 @@ const Inventory: React.FC = () => {
                   <span className="item-type-desc">Menu items sold on POS.</span>
                 </div>
                 {form.itemType === 'food' && <span className="type-check"><Check size={14} /></span>}
+              </button>
+              <button
+                className={`item-type-card${form.itemType === 'kitchen' ? ' selected' : ''}`}
+                onClick={() => setF('itemType', 'kitchen')}
+              >
+                <div className={`item-type-icon${form.itemType === 'kitchen' ? ' icon-blue' : ''}`}>
+                  <Package size={22} />
+                </div>
+                <div className="item-type-text">
+                  <span className="item-type-name">Kitchen Item</span>
+                  <span className="item-type-desc">Raw materials or supplies.</span>
+                </div>
+                {form.itemType === 'kitchen' && <span className="type-check"><Check size={14} /></span>}
               </button>
             </div>
           )}
@@ -833,12 +855,22 @@ const Inventory: React.FC = () => {
                             ) : (
                               <>
                                 <span className="cat-name-text">{cat.name}</span>
-                                <button 
-                                  className="cat-edit-btn" 
-                                  onClick={e => { e.stopPropagation(); setEditingCat({ id: cat.categoryId, idx: originalIdx, name: cat.name }); }}
-                                >
-                                  <Edit2 size={12} />
-                                </button>
+                                <div className="cat-actions">
+                                  <button 
+                                    className="cat-edit-btn" 
+                                    onClick={e => { e.stopPropagation(); setEditingCat({ id: cat.categoryId, idx: originalIdx, name: cat.name }); }}
+                                    title="Edit Category"
+                                  >
+                                    <Edit2 size={12} />
+                                  </button>
+                                  <button 
+                                    className="cat-delete-btn" 
+                                    onClick={e => { e.stopPropagation(); handleDeleteCategory(cat.categoryId, originalIdx, cat.name); }}
+                                    title="Delete Category"
+                                  >
+                                    <Trash2 size={12} />
+                                  </button>
+                                </div>
                               </>
                             )}
                           </div>
@@ -996,7 +1028,7 @@ const Inventory: React.FC = () => {
               </div>
               <div className="add-form-grid-2" style={{ marginTop: 20 }}>
                 <div className="add-form-field">
-                  <label className="add-form-label">Opening Stock (Qty)</label>
+                  <label className="add-form-label">Current Stock (Qty)</label>
                   <input type="number" min="0" step="any"
                     className={`add-form-input${errors.openingStock ? ' input-error' : ''}`}
                     placeholder="0.00" value={form.openingStock}
@@ -1059,6 +1091,32 @@ const Inventory: React.FC = () => {
                 <button className="add-ingredient-btn" onClick={addIngredient}>
                   <Plus size={15} /> Add Ingredient
                 </button>
+              </div>
+            </div>
+          )}
+
+          {/* Stock Management for Food Items */}
+          {form.itemType === 'food' && (
+            <div className="add-form-card">
+              <div className="add-form-card-header">
+                <span className="add-form-card-title">Stock Management</span>
+                <span className="add-form-card-subtitle">Set current stock levels and inventory alerts for this dish.</span>
+              </div>
+              <div className="add-form-grid-2">
+                <div className="add-form-field">
+                  <label className="add-form-label">Current Stock (Qty)</label>
+                  <input type="number" min="0" step="any"
+                    className={`add-form-input${errors.openingStock ? ' input-error' : ''}`}
+                    placeholder="0.00" value={form.openingStock}
+                    onChange={e => setF('openingStock', e.target.value)} />
+                  {errors.openingStock && <span className="field-error">{errors.openingStock}</span>}
+                </div>
+                <div className="add-form-field">
+                  <label className="add-form-label">Low Stock Alert Level</label>
+                  <input type="number" min="0" step="any" className="add-form-input"
+                    placeholder="e.g., 5.00" value={form.lowStockAlert}
+                    onChange={e => setF('lowStockAlert', e.target.value)} />
+                </div>
               </div>
             </div>
           )}
@@ -1217,7 +1275,7 @@ const Inventory: React.FC = () => {
 
   /* ═══════ MAIN RENDER ═══════ */
   return (
-    <div className="db-page" style={{ height: '100vh', overflow: 'hidden', padding: '24px 32px', display: 'flex', flexDirection: 'column' }}>
+    <div className="db-page">
 
       {/* Toast notifications */}
       <div className="toast-container">
@@ -1231,24 +1289,24 @@ const Inventory: React.FC = () => {
       </div>
 
       {/* ── Header ─────────────────────── */}
-      <div className="pos-header" style={{ flexShrink: 0 }}>
-        <div className="pos-header-left">
-          <h1 className="pos-title">Inventory Management</h1>
-          <div className="pos-online-badge">
-            <span className="pos-online-dot" />
+      <div className="db-header">
+        <div className="db-header-left">
+          <h1 className="db-title">Inventory Management</h1>
+          <div className="db-online-badge">
+            <span className="db-online-dot" />
             ONLINE & SYNCED
           </div>
         </div>
-        <div className="pos-header-right">
-          <button className="pos-bell-btn" type="button" aria-label="Notifications"><Bell size={18} /></button>
-          <div className="pos-user-menu-wrap" ref={userMenuRef}>
-            <button className="pos-user-pill" type="button" onClick={() => setShowUserMenu(p => !p)}>
-              <div className="pos-user-avatar">SJ</div>
-              <div className="pos-user-info">
-                <div className="pos-user-name">Sarah Jenkins</div>
-                <div className="pos-user-role">Manager · Main Branch</div>
+        <div className="db-header-right">
+          <button className="db-bell-btn" type="button" aria-label="Notifications"><Bell size={18} /></button>
+          <div className="db-dropdown-container" ref={userMenuRef}>
+            <button className="db-user-pill" type="button" onClick={() => setShowUserMenu(p => !p)}>
+              <div className="db-user-avatar">SJ</div>
+              <div className="db-user-info">
+                <div className="db-user-name">Sarah Jenkins</div>
+                <div className="db-user-role">Manager · Main Branch</div>
               </div>
-              <ChevronDown size={16} />
+              <ChevronDown size={14} />
             </button>
             {showUserMenu && (
               <div className="pos-user-dropdown" role="menu">
@@ -1324,7 +1382,7 @@ const Inventory: React.FC = () => {
                   <div className="inv-list-section">
                     <div className="inv-table-tools">
                       <div className="inv-subtab-pill">
-                        {['Kitchen Items', 'Food Items'].map(t => (
+                        {['Food Items', 'Kitchen Items'].map(t => (
                           <button key={t} className={`inv-subtab-item${activeSubtab === t ? ' active' : ''}`} onClick={() => { setActiveSubtab(t); setSelectedCategory('All'); }}>{t}</button>
                         ))}
                       </div>
@@ -1366,7 +1424,12 @@ const Inventory: React.FC = () => {
                         </div>
                         <div className="inv-filter-group">
                           <button className="inv-tool-btn" onClick={handleExport}><Download size={15} /><span>Export CSV</span></button>
-                          <button className="inv-add-btn" onClick={() => { setForm(defaultForm); setEditingId(null); setView('add'); }}>
+                          <button className="inv-add-btn" onClick={() => { 
+                            const type = activeSubtab === 'Kitchen Items' ? 'kitchen' : 'food';
+                            setForm({ ...defaultForm, itemType: type }); 
+                            setEditingId(null); 
+                            setView('add'); 
+                          }}>
                             <Plus size={16} /><span>Add Item</span>
                           </button>
                         </div>
@@ -1587,6 +1650,70 @@ const Inventory: React.FC = () => {
             <div className="modal-actions">
               <button className="add-cancel-btn" onClick={() => setStockUpdateItem(null)}>Cancel</button>
               <button className="add-save-btn" onClick={confirmStockUpdate}><Check size={15} /> Confirm Update</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Category Delete Confirmation Modal */}
+      {catToDelete !== null && (
+        <div className="pos-modal-overlay" onClick={() => setCatToDelete(null)}>
+          <div className="pos-modal pos-modal--danger" style={{ maxWidth: '400px' }} onClick={(e) => e.stopPropagation()}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 20 }}>
+              <div>
+                <h2 style={{ color: '#e11d48', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <AlertTriangle size={24} /> Delete Category
+                </h2>
+                <p style={{ margin: 0, marginTop: 8, fontSize: 14, color: '#64748b', lineHeight: 1.5 }}>
+                  Are you sure you want to delete <b style={{ color: '#0f172a' }}>{catToDelete.name}</b>? This action cannot be undone and may affect items assigned to this category.
+                </p>
+              </div>
+              <button className="modal-close-btn" onClick={() => setCatToDelete(null)}><X size={18} /></button>
+            </div>
+            
+            <div className="modal-actions" style={{ marginTop: 24 }}>
+              <button className="add-cancel-btn" onClick={() => setCatToDelete(null)} disabled={isDeleting}>
+                Cancel
+              </button>
+              <button className="add-save-btn danger" style={{ backgroundColor: '#e11d48', minWidth: '140px' }} onClick={confirmDeleteCategory} disabled={isDeleting}>
+                {isDeleting ? (
+                  <RefreshCw size={14} className="spin-icon" />
+                ) : (
+                  <><Trash2 size={15} /> Confirm Delete</>
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Item Delete Confirmation Modal */}
+      {itemToDelete !== null && (
+        <div className="pos-modal-overlay" onClick={() => setItemToDelete(null)}>
+          <div className="pos-modal pos-modal--danger" style={{ maxWidth: '400px' }} onClick={(e) => e.stopPropagation()}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 20 }}>
+              <div>
+                <h2 style={{ color: '#e11d48', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <AlertTriangle size={24} /> Delete Item
+                </h2>
+                <p style={{ margin: 0, marginTop: 8, fontSize: 14, color: '#64748b', lineHeight: 1.5 }}>
+                  Are you sure you want to delete <b style={{ color: '#0f172a' }}>{itemToDelete.name}</b>? This will permanently remove it from the inventory and POS menu.
+                </p>
+              </div>
+              <button className="modal-close-btn" onClick={() => setItemToDelete(null)} disabled={isDeleting}><X size={18} /></button>
+            </div>
+            
+            <div className="modal-actions" style={{ marginTop: 24 }}>
+              <button className="add-cancel-btn" onClick={() => setItemToDelete(null)} disabled={isDeleting}>
+                Cancel
+              </button>
+              <button className="add-save-btn danger" style={{ backgroundColor: '#e11d48', minWidth: '140px' }} onClick={confirmDeleteItem} disabled={isDeleting}>
+                {isDeleting ? (
+                  <RefreshCw size={14} className="spin-icon" />
+                ) : (
+                  <><Trash2 size={15} /> Confirm Delete</>
+                )}
+              </button>
             </div>
           </div>
         </div>
