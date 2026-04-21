@@ -22,6 +22,9 @@ interface MenuItem {
   taxPercent: number
   image: string
   stock: number
+  availableDineIn: boolean
+  availableTakeaway: boolean
+  availableDelivery: boolean
 }
 
 interface FoodCategoryOrder {
@@ -227,6 +230,9 @@ const mapMenuItems = (items: any[], allowedCategories: string[]): MenuItem[] => 
       taxPercent: 5,
       image: item.imageUrl || 'https://images.unsplash.com/photo-1540420773420-3366772f4999?auto=format&fit=crop&w=800&q=80',
       stock: item.stockQuantity || item.stock || 0,
+      availableDineIn: item.availableDineIn ?? true,
+      availableTakeaway: item.availableTakeaway ?? true,
+      availableDelivery: item.availableDelivery ?? true,
     }))
 }
 
@@ -507,23 +513,35 @@ const BillingPOS: React.FC = () => {
 
   const categoryCounts = useMemo(() => {
     return categories.reduce<Record<string, number>>((acc, category) => {
+      const modeFiltered = foodItems.filter((item: MenuItem) => 
+        (serviceMode === 'Dine-in' && item.availableDineIn) ||
+        (serviceMode === 'Takeaway' && item.availableTakeaway) ||
+        (serviceMode === 'Delivery' && item.availableDelivery)
+      )
+
       acc[category] = category === 'All Items'
-        ? foodItems.length
-        : foodItems.filter((item) => item.category === category).length
+        ? modeFiltered.length
+        : modeFiltered.filter((item: MenuItem) => item.category === category).length
       return acc
     }, {})
-  }, [categories, foodItems])
+  }, [categories, foodItems, serviceMode])
 
   const filteredMenu = useMemo(() => {
     const q = search.trim().toLowerCase()
-    return foodItems.filter((item) => {
+    return foodItems.filter((item: MenuItem) => {
       const inCategory = activeCategory === 'All Items' || item.category === activeCategory
       const inSearch =
         item.name.toLowerCase().includes(q) ||
         item.category.toLowerCase().includes(q)
-      return inCategory && inSearch
+      
+      const isAvailable = 
+        (serviceMode === 'Dine-in' && item.availableDineIn) ||
+        (serviceMode === 'Takeaway' && item.availableTakeaway) ||
+        (serviceMode === 'Delivery' && item.availableDelivery)
+
+      return inCategory && inSearch && isAvailable
     })
-  }, [activeCategory, search, foodItems])
+  }, [activeCategory, search, foodItems, serviceMode])
 
   const subtotal = useMemo(
     () => cart.reduce((sum, cartItem) => sum + cartItem.item.price * cartItem.qty, 0),
