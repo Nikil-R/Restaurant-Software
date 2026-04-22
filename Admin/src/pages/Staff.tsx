@@ -460,7 +460,7 @@ const Staff: React.FC = () => {
             status: (s.status || 'Off Shift').replace(/_/g, ' ').replace(/\b\w/g, (c: string) => c.toUpperCase()),
             shift: '--',
             perf: '--',
-            img: s.avatarUrl || `https://i.pravatar.cc/150?u=${s.staffId}`,
+            img: s.avatarUrl || '',
           }))
           setStaffData(mapped)
         }
@@ -502,7 +502,7 @@ const Staff: React.FC = () => {
             status: (s.status || 'Off Shift').replace(/_/g, ' ').replace(/\b\w/g, (c: string) => c.toUpperCase()),
             shift: '--',
             perf: '--',
-            img: s.avatarUrl || `https://i.pravatar.cc/150?u=${s.staffId}`,
+            img: s.avatarUrl || '',
           }))
           setStaffData(mapped)
         } else {
