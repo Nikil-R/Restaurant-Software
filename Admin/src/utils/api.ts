@@ -21,6 +21,7 @@ export const API_ENDPOINTS = {
   CATEGORIES: `${BASE_URL}${API_PREFIX}${API_VERSION}/categories`,
   FOOD_ITEMS: `${BASE_URL}${API_PREFIX}${API_VERSION}/food-items`,
   TABLES: `${BASE_URL}/nanoApp/dineIn`,
+  STAFF: `${BASE_URL}${API_PREFIX}${API_VERSION}/staff`,
 }
 
 // ========================================
@@ -244,6 +245,24 @@ export const tableAPI = {
   delete: async (id: number | string) => {
     return apiCall(`${API_ENDPOINTS.TABLES}/${id}`, {
       method: 'DELETE',
+    })
+  },
+}
+
+// ========================================
+// Staff API Functions
+// ========================================
+export const staffAPI = {
+  create: async (staffData: FormData) => {
+    return apiCall(API_ENDPOINTS.STAFF, {
+      method: 'POST',
+      body: staffData,
+    })
+  },
+
+  getAll: async () => {
+    return apiCall(API_ENDPOINTS.STAFF, {
+      method: 'GET',
     })
   },
 }

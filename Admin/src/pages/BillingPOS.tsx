@@ -389,10 +389,11 @@ const BillingPOS: React.FC = () => {
 
         if (tablesResponse.success) {
           const tables: TableItem[] = tablesResponse.data?.details || tablesResponse.data?.data || []
-          if (tables.length > 0) {
-            const tableNames = tables.map((t: TableItem) => t.tableName)
+          const activeTables = tables.filter((t: any) => t.is_active !== false && t.isActive !== false)
+          if (activeTables.length > 0) {
+            const tableNames = activeTables.map((t: TableItem) => t.tableName)
             const idMap: Record<string, number> = {}
-            tables.forEach((t: TableItem) => {
+            activeTables.forEach((t: TableItem) => {
               idMap[t.tableName] = t.tableID
             })
             setTableOptions(tableNames)
@@ -712,10 +713,6 @@ const BillingPOS: React.FC = () => {
         return
       }
 
-      const newTable = response.data
-      const newTableName = newTable.tableName || newTable.name || normalizedName
-      const newTableId = newTable.tableID || newTable.id
-
       const nextMeta: TableMeta = {
         seats: 4,
         status: 'available',
@@ -725,18 +722,31 @@ const BillingPOS: React.FC = () => {
       }
 
       const currentOrder = buildCurrentTableOrder()
-      setTableOptions((prev) => [...prev, newTableName])
-      setTableIdMap((prev) => ({ ...prev, [newTableName]: newTableId }))
+      setTableOptions((prev) => [...prev, normalizedName])
       setTableOrders((prevOrders) => ({
         ...prevOrders,
         [selectedTable]: currentOrder,
-        [newTableName]: { ...EMPTY_TABLE_ORDER, cart: [] },
+        [normalizedName]: { ...EMPTY_TABLE_ORDER, cart: [] },
       }))
-      setTableMeta((prevMeta) => ({ ...prevMeta, [newTableName]: nextMeta }))
+      setTableMeta((prevMeta) => ({ ...prevMeta, [normalizedName]: nextMeta }))
       applyTableOrder({ ...EMPTY_TABLE_ORDER, cart: [] })
-      setSelectedTable(newTableName)
-      showToast(`${newTableName} added`)
+      setSelectedTable(normalizedName)
+      showToast(`${normalizedName} added`)
       setShowAddTableModal(false)
+
+      // Re-fetch tables to get correct IDs from backend
+      const refreshResponse = await tableService.getAllTables()
+      if (refreshResponse.success) {
+        const freshTables: TableItem[] = refreshResponse.data?.details || refreshResponse.data?.data || []
+        const activeFreshTables = freshTables.filter((t: any) => t.is_active !== false && t.isActive !== false)
+        if (activeFreshTables.length > 0) {
+          const freshIdMap: Record<string, number> = {}
+          activeFreshTables.forEach((t: TableItem) => {
+            freshIdMap[t.tableName] = t.tableID
+          })
+          setTableIdMap(freshIdMap)
+        }
+      }
     } catch (error) {
       console.error('Error creating table:', error)
       showToast('Error creating table')
