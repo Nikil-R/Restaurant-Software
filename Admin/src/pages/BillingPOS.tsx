@@ -98,21 +98,7 @@ const SearchIcon = () => (
   </svg>
 )
 
-const UserIcon = () => (
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-    <circle cx="12" cy="8" r="3" />
-    <path d="M5 19c1.5-3 4-4.5 7-4.5s5.5 1.5 7 4.5" />
-  </svg>
-)
 
-const PersonAddIcon = () => (
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-    <path d="M17 8h5" />
-    <path d="M19.5 5.5v5" />
-    <circle cx="10" cy="8" r="3" />
-    <path d="M3 19c1.5-3 4-4.5 7-4.5s5.5 1.5 7 4.5" />
-  </svg>
-)
 
 const DiscountIcon = () => (
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -953,15 +939,7 @@ const BillingPOS: React.FC = () => {
             <span>{currentOrderId}</span>
           </div>
 
-          <button className="pos-customer-pill" type="button">
-            <span className="pos-customer-left">
-              <UserIcon />
-              Walk-in Customer
-            </span>
-            <span className="pos-customer-add">
-              <PersonAddIcon />
-            </span>
-          </button>
+
 
           <div className="pos-service-panel">
             {serviceMode === 'Dine-in' && (
