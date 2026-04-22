@@ -4,6 +4,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.dao.DataIntegrityViolationException;
 
 import com.restaurant.pos.ResponseDto.CategoryResponseWithMessDto;
 import com.restaurant.pos.ResponseDto.DineInResponseWithMessDto;
@@ -29,6 +30,14 @@ public class GobalException {
 		response.setMessage(ex.getMessage());
 		response.setStatus(404);
 		return new ResponseEntity<CategoryResponseWithMessDto>(response, HttpStatus.NOT_FOUND);
+	}
+
+	@ExceptionHandler(CategoryHasFoodItemsException.class)
+	public ResponseEntity<CategoryResponseWithMessDto> handleCategoryHasFoodItemsException(CategoryHasFoodItemsException ex) {
+		CategoryResponseWithMessDto response = new CategoryResponseWithMessDto();
+		response.setMessage(ex.getMessage());
+		response.setStatus(400); // Bad Request or 409 Conflict as requested. The user didn't specify code, 400 is fine. Let's use 400.
+		return new ResponseEntity<CategoryResponseWithMessDto>(response, HttpStatus.BAD_REQUEST);
 	}
 
 	@ExceptionHandler(FoodItemNotFoundException.class)
@@ -79,12 +88,36 @@ public class GobalException {
 		return new ResponseEntity<StaffResponseWithMessageDto>(response, HttpStatus.CONFLICT);
 	}
 
+	@ExceptionHandler(StaffPhoneNumberAlreadyExistsException.class)
+	public ResponseEntity<StaffResponseWithMessageDto> handleStaffPhoneNumberAlreadyExistsException(StaffPhoneNumberAlreadyExistsException ex) {
+		StaffResponseWithMessageDto response = new StaffResponseWithMessageDto();
+		response.setMessage(ex.getMessage());
+		response.setStatus(409);
+		return new ResponseEntity<StaffResponseWithMessageDto>(response, HttpStatus.CONFLICT);
+	}
+
+	@ExceptionHandler(PhoneWrongException.class)
+	public ResponseEntity<StaffResponseWithMessageDto> handlePhoneWrongException(PhoneWrongException ex) {
+		StaffResponseWithMessageDto response = new StaffResponseWithMessageDto();
+		response.setMessage(ex.getMessage());
+		response.setStatus(400);
+		return new ResponseEntity<StaffResponseWithMessageDto>(response, HttpStatus.BAD_REQUEST);
+	}
+
 	@ExceptionHandler(ShiftNotFoundException.class)
 	public ResponseEntity<ShiftResponseWithMessageDto> handleShiftNotFoundException(ShiftNotFoundException ex) {
 		ShiftResponseWithMessageDto response = new ShiftResponseWithMessageDto();
 		response.setMessage(ex.getMessage());
 		response.setStatus(404);
 		return new ResponseEntity<ShiftResponseWithMessageDto>(response, HttpStatus.NOT_FOUND);
+	}
+
+	@ExceptionHandler(DataIntegrityViolationException.class)
+	public ResponseEntity<StaffResponseWithMessageDto> handleDataIntegrityViolationException(DataIntegrityViolationException ex) {
+		StaffResponseWithMessageDto response = new StaffResponseWithMessageDto();
+		response.setMessage("A unique database constraint was violated. (e.g. This email is already in use!)");
+		response.setStatus(409);
+		return new ResponseEntity<StaffResponseWithMessageDto>(response, HttpStatus.CONFLICT);
 	}
 
 }

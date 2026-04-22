@@ -10,6 +10,7 @@ import com.restaurant.pos.entity.Staff;
 public interface StaffRepository extends JpaRepository<Staff, Integer> {
 
 	Boolean existsByEmail(String email);
+	Boolean existsByPhoneNumber(String phoneNumber);
 
 	Optional<Staff> findByStaffIdAndIsActiveTrue(Integer staffId);
 
