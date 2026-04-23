@@ -1,0 +1,244 @@
+package com.restaurant.pos.Iservice.impl;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+import org.springframework.web.multipart.MultipartFile;
+
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.restaurant.pos.CustomException.StaffAlreadyExistsException;
+import com.restaurant.pos.CustomException.StaffNotFoundException;
+import com.restaurant.pos.Enum.StaffStatus;
+import com.restaurant.pos.Iservice.IStaffService;
+import com.restaurant.pos.RequestDto.ShiftRequestDto;
+import com.restaurant.pos.RequestDto.StaffRequestDto;
+import com.restaurant.pos.RequestDto.StaffUpdateRequestDto;
+import com.restaurant.pos.ResponseDto.StaffDetailsDto;
+import com.restaurant.pos.ResponseDto.StaffListResponseDto;
+import com.restaurant.pos.ResponseDto.StaffResponseWithMessageDto;
+import com.restaurant.pos.ResponseDto.StaffSingleResponseDto;
+import com.restaurant.pos.entity.Shift;
+import com.restaurant.pos.entity.Staff;
+import com.restaurant.pos.repository.StaffRepository;
+
+@Service
+public class StaffServiceImpl implements IStaffService {
+
+	private final StaffRepository staffRepository;
+	private final S3Service s3Service;
+	private final ObjectMapper objectMapper;
+
+	@Autowired
+	public StaffServiceImpl(StaffRepository staffRepository, S3Service s3Service, ObjectMapper objectMapper) {
+		this.staffRepository = staffRepository;
+		this.s3Service = s3Service;
+		this.objectMapper = objectMapper;
+	}
+
+	// ─── POST — Create Staff (with optional profile image) ────────────
+	@Override
+	public StaffResponseWithMessageDto createStaff(StaffRequestDto staffRequestDto) {
+
+		// Check if email already exists
+		if (staffRepository.existsByEmail(staffRequestDto.getEmail())) {
+			throw new StaffAlreadyExistsException(
+					"Staff with email '" + staffRequestDto.getEmail() + "' already exists!");
+		}
+
+		Staff staff = new Staff();
+		staff.setName(staffRequestDto.getName());
+		staff.setEmail(staffRequestDto.getEmail());
+		staff.setPhoneNumber(staffRequestDto.getPhoneNumber());
+		staff.setRole(staffRequestDto.getRole());
+		// Automatically defaults to OFF_SHIFT. The continuous scheduler will 
+		// switch it to ON_SHIFT if they are currently working!
+		staff.setStatus(StaffStatus.OFF_SHIFT);
+		staff.setIsActive(true);
+
+		// If image file is provided, upload to S3 and store URL in DB
+		if (staffRequestDto.getFile() != null && !staffRequestDto.getFile().isEmpty()) {
+			String imageUrl = s3Service.uploadFile(staffRequestDto.getFile(), "staff-avatars");
+			staff.setAvatarUrl(imageUrl);
+		}
+
+		// Handle shifts
+		if (staffRequestDto.getShifts() != null && !staffRequestDto.getShifts().trim().isEmpty()) {
+			try {
+				List<ShiftRequestDto> shiftList = 
+				    objectMapper.readValue(staffRequestDto.getShifts(), 
+				        new TypeReference<List<ShiftRequestDto>>(){});
+				
+				List<Shift> staffShifts = new ArrayList<>();
+				for(ShiftRequestDto shiftReq : shiftList) {
+					Shift shift = new Shift();
+					shift.setStaff(staff);
+					shift.setShiftDay(shiftReq.getShiftDay());
+					shift.setStartTime(shiftReq.getStartTime());
+					shift.setEndTime(shiftReq.getEndTime());
+					shift.setIsActive(true);
+					staffShifts.add(shift);
+				}
+				staff.setLisOfShift(staffShifts);
+			} catch (Exception e) {
+				throw new RuntimeException("Failed to parse shift details: " + e.getMessage());
+			}
+		}
+
+		staffRepository.save(staff);
+
+		StaffResponseWithMessageDto response = new StaffResponseWithMessageDto();
+		response.setMessage("Staff created successfully");
+		response.setStatus(200);
+		return response;
+	}
+
+	// ─── GET ALL — List all active staff ───────────────────────────────
+	@Override
+	public StaffListResponseDto getAllStaff() {
+
+		List<Staff> staffEntities = staffRepository.findAllByIsActiveTrue();
+
+		List<StaffDetailsDto> staffDtoList = new ArrayList<>();
+		for (Staff staff : staffEntities) {
+			StaffDetailsDto dto = new StaffDetailsDto();
+			dto.setStaffId(staff.getStaffId());
+			dto.setName(staff.getName());
+			dto.setEmail(staff.getEmail());
+			dto.setPhoneNumber(staff.getPhoneNumber());
+			dto.setRole(staff.getRole());
+			dto.setStatus(staff.getStatus());
+			dto.setAvatarUrl(staff.getAvatarUrl());
+			dto.setIsActive(staff.getIsActive());
+			staffDtoList.add(dto);
+		}
+
+		StaffListResponseDto response = new StaffListResponseDto();
+		response.setMessage("Staff list fetched successfully");
+		response.setStatus(200);
+		response.setStaffList(staffDtoList);
+		return response;
+	}
+
+	// ─── GET BY ID — Get single staff member ───────────────────────────
+	@Override
+	public StaffSingleResponseDto getStaffById(Integer staffId) {
+
+		Staff staff = staffRepository.findByStaffIdAndIsActiveTrue(staffId)
+				.orElseThrow(() -> new StaffNotFoundException("Staff not found with ID: " + staffId));
+
+		StaffSingleResponseDto response = new StaffSingleResponseDto();
+		response.setMessage("Staff fetched successfully");
+		response.setStatus(200);
+		response.setStaffId(staff.getStaffId());
+		response.setName(staff.getName());
+		response.setEmail(staff.getEmail());
+		response.setPhoneNumber(staff.getPhoneNumber());
+		response.setRole(staff.getRole());
+		response.setStaffStatus(staff.getStatus());
+		response.setAvatarUrl(staff.getAvatarUrl());
+		response.setIsActive(staff.getIsActive());
+
+		// Populate Shift Details
+		if (staff.getLisOfShift() != null) {
+			List<com.restaurant.pos.ResponseDto.ShiftDetailsDto> shiftDtoList = new ArrayList<>();
+			for (com.restaurant.pos.entity.Shift shift : staff.getLisOfShift()) {
+				if (Boolean.TRUE.equals(shift.getIsActive())) {
+					com.restaurant.pos.ResponseDto.ShiftDetailsDto shiftDto = new com.restaurant.pos.ResponseDto.ShiftDetailsDto();
+					shiftDto.setShiftId(shift.getShiftId());
+					shiftDto.setStaffName(staff.getName());
+					shiftDto.setShiftDay(shift.getShiftDay());
+					shiftDto.setStartTime(shift.getStartTime());
+					shiftDto.setEndTime(shift.getEndTime());
+					shiftDto.setIsActive(shift.getIsActive());
+					shiftDtoList.add(shiftDto);
+				}
+			}
+			response.setShifts(shiftDtoList);
+		}
+
+		return response;
+	}
+
+	// ─── PUT — Update Staff ────────────────────────────────────────────
+	@Override
+	public StaffResponseWithMessageDto updateStaff(Integer staffId, StaffUpdateRequestDto staffUpdateRequestDto) {
+
+		Staff existingStaff = staffRepository.findByStaffIdAndIsActiveTrue(staffId)
+				.orElseThrow(() -> new StaffNotFoundException("Staff not found with ID: " + staffId));
+
+		if (staffUpdateRequestDto.getName() != null)
+			existingStaff.setName(staffUpdateRequestDto.getName());
+
+		if (staffUpdateRequestDto.getEmail() != null && !staffUpdateRequestDto.getEmail().equals(existingStaff.getEmail())) {
+			if (staffRepository.existsByEmail(staffUpdateRequestDto.getEmail())) {
+				throw new StaffAlreadyExistsException(
+						"Staff with email '" + staffUpdateRequestDto.getEmail() + "' already exists!");
+			}
+			existingStaff.setEmail(staffUpdateRequestDto.getEmail());
+		}
+
+		if (staffUpdateRequestDto.getRole() != null)
+			existingStaff.setRole(staffUpdateRequestDto.getRole());
+
+		if (staffUpdateRequestDto.getStatus() != null)
+			existingStaff.setStatus(staffUpdateRequestDto.getStatus());
+
+		if (staffUpdateRequestDto.getPhoneNumber() != null)
+			existingStaff.setPhoneNumber(staffUpdateRequestDto.getPhoneNumber());
+
+		if (staffUpdateRequestDto.getIsActive() != null)
+			existingStaff.setIsActive(staffUpdateRequestDto.getIsActive());
+
+		staffRepository.save(existingStaff);
+
+		StaffResponseWithMessageDto response = new StaffResponseWithMessageDto();
+		response.setMessage("Staff updated successfully with ID: " + staffId);
+		response.setStatus(200);
+		return response;
+	}
+
+	// ─── DELETE — Soft Delete (set isActive = false) ───────────────────
+	@Override
+	public StaffResponseWithMessageDto deleteStaff(Integer staffId) {
+
+		Staff existingStaff = staffRepository.findByStaffIdAndIsActiveTrue(staffId)
+				.orElseThrow(() -> new StaffNotFoundException("Staff not found with ID: " + staffId));
+
+		// Soft delete — set isActive to false
+		existingStaff.setIsActive(false);
+		staffRepository.save(existingStaff);
+
+		StaffResponseWithMessageDto response = new StaffResponseWithMessageDto();
+		response.setMessage("Staff deleted successfully with ID: " + staffId);
+		response.setStatus(200);
+		return response;
+	}
+
+	// ─── PATCH — Update Profile Picture (S3 upload) ────────────────────
+	@Override
+	public StaffResponseWithMessageDto updateProfilePicture(Integer staffId, MultipartFile file) {
+
+		Staff existingStaff = staffRepository.findByStaffIdAndIsActiveTrue(staffId)
+				.orElseThrow(() -> new StaffNotFoundException("Staff not found with ID: " + staffId));
+
+		// Delete old image from S3 if it exists
+		if (existingStaff.getAvatarUrl() != null && !existingStaff.getAvatarUrl().isEmpty()) {
+			s3Service.deleteFile(existingStaff.getAvatarUrl());
+		}
+
+		// Upload new image to S3 bucket (stored in staff-avatars/ folder)
+		String imageUrl = s3Service.uploadFile(file, "staff-avatars");
+
+		// Save the new image URL in DB
+		existingStaff.setAvatarUrl(imageUrl);
+		staffRepository.save(existingStaff);
+
+		StaffResponseWithMessageDto response = new StaffResponseWithMessageDto();
+		response.setMessage("Profile picture updated successfully for Staff ID: " + staffId);
+		response.setStatus(200);
+		return response;
+	}
+}
