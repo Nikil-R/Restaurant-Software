@@ -134,8 +134,16 @@ public class OrdersServiceImpl implements IOrdersService {
 		BigDecimal bdTaxAmount = bdSubTotal.multiply(bdTaxPercentage)
 				.divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
 
-		BigDecimal bdGrandTotal = bdSubTotal.add(bdTaxAmount);
+		BigDecimal discountInWholeNumber = orderRequestDto.getDiscount();
+		BigDecimal discountPercen = discountInWholeNumber
+				.divide(BigDecimal.valueOf(100),2, RoundingMode.HALF_UP);
+		
+		BigDecimal discountAmount = bdSubTotal.multiply(discountPercen);
+		
+		bdSubTotal = bdSubTotal.subtract(discountAmount);
+		BigDecimal bdGrandTotal = bdSubTotal.add(bdTaxAmount); // subTotal+taxAmount
 
+		order.setDiscount(discountInWholeNumber);
 		order.setTotalAmount(bdGrandTotal.doubleValue());
 		order.setTotalTax(bdTaxAmount.doubleValue());
 		order.setTaxPercentage(this.taxPercentage);

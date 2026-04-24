@@ -1,5 +1,6 @@
 package com.restaurant.pos.RequestDto;
 
+import java.math.BigDecimal;
 import java.util.List;
 
 import com.restaurant.pos.Enum.OrderStatus;
@@ -19,7 +20,7 @@ public class OrdersRequestDto {
 	private String area_name;
 	private Integer pincode;
 	private PaymentMethod paymentMethod;
-	private Double discount;
+	private BigDecimal discount;
 	private OrderStatus orderStatus;
 	private List<OrderItemRequestDto> orderItemReqdtos;
 
@@ -103,11 +104,11 @@ public class OrdersRequestDto {
 		this.paymentMethod = paymentMethod;
 	}
 
-	public Double getDiscount() {
+	public BigDecimal getDiscount() {
 		return discount;
 	}
 
-	public void setDiscount(Double discount) {
+	public void setDiscount(BigDecimal discount) {
 		this.discount = discount;
 	}
 
