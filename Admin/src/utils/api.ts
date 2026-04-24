@@ -26,6 +26,9 @@ export const API_ENDPOINTS = {
     SIGNUP: `${BASE_URL}${API_PREFIX}/auth${API_VERSION}/admin/signup`,
     LOGOUT: `${BASE_URL}${API_PREFIX}/auth${API_VERSION}/admin/logout`,
     VERIFY_TOKEN: `${BASE_URL}${API_PREFIX}/auth${API_VERSION}/admin/verify`,
+    FORGOT_PASSWORD: `${BASE_URL}${API_PREFIX}/auth${API_VERSION}/admin/forgot-password`,
+    VERIFY_OTP: `${BASE_URL}${API_PREFIX}/auth${API_VERSION}/admin/verify-otp`,
+    RESET_PASSWORD: `${BASE_URL}${API_PREFIX}/auth${API_VERSION}/admin/reset-password`,
   },
   CATEGORIES: `${BASE_URL}${API_PREFIX}${API_VERSION}/categories`,
   FOOD_ITEMS: `${BASE_URL}${API_PREFIX}${API_VERSION}/food-items`,
@@ -153,6 +156,20 @@ export const authAPI = {
       method: 'GET',
     })
   },
+}
+
+// ========================================
+// Forgot Password API Functions
+// ========================================
+export const forgotPasswordAPI = {
+  sendOTP: (email: string) =>
+    apiCall(API_ENDPOINTS.AUTH.FORGOT_PASSWORD, { method: 'POST', body: { email }, includeAuth: false }),
+
+  verifyOTP: (email: string, otp: string) =>
+    apiCall(API_ENDPOINTS.AUTH.VERIFY_OTP, { method: 'POST', body: { email, otp }, includeAuth: false }),
+
+  resetPassword: (email: string, otp: string, newPassword: string) =>
+    apiCall(API_ENDPOINTS.AUTH.RESET_PASSWORD, { method: 'POST', body: { email, otp, newPassword }, includeAuth: false }),
 }
 
 // ========================================
