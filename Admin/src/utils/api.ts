@@ -1,0 +1,174 @@
+// ========================================
+// API Configuration & Helper Functions
+// ========================================
+
+// Base URL Configuration
+const BASE_URL = 'http://15.206.117.213:8083'
+const API_PREFIX = '/nanoApp/api'
+const API_VERSION = '/v1'
+
+// ========================================
+// API Endpoints
+// ========================================
+export const API_ENDPOINTS = {
+  // Auth Endpoints
+  AUTH: {
+    LOGIN: `${BASE_URL}${API_PREFIX}/auth${API_VERSION}/admin/login`,
+    SIGNUP: `${BASE_URL}${API_PREFIX}/auth${API_VERSION}/admin/signup`,
+    LOGOUT: `${BASE_URL}${API_PREFIX}/auth${API_VERSION}/admin/logout`,
+    VERIFY_TOKEN: `${BASE_URL}${API_PREFIX}/auth${API_VERSION}/admin/verify`,
+  },
+  CATEGORIES: `${BASE_URL}${API_PREFIX}${API_VERSION}/categories`,
+}
+
+// ========================================
+// HTTP Header Configuration
+// ========================================
+const getHeaders = (includeAuth = true) => {
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+  }
+  
+  // Add authorization token if it exists
+  if (includeAuth) {
+    const token = localStorage.getItem('authToken')
+    if (token) {
+      headers['Authorization'] = `Bearer ${token}`
+    }
+  }
+  
+  return headers
+}
+
+// ========================================
+// Generic API Call Function
+// ========================================
+interface ApiRequestOptions {
+  method?: 'GET' | 'POST' | 'PUT' | 'DELETE' | 'PATCH'
+  body?: Record<string, any>
+  includeAuth?: boolean
+}
+
+export const apiCall = async (
+  url: string,
+  options: ApiRequestOptions = {}
+) => {
+  const {
+    method = 'GET',
+    body = null,
+    includeAuth = true,
+  } = options
+
+  try {
+    const response = await fetch(url, {
+      method,
+      headers: getHeaders(includeAuth),
+      body: body ? JSON.stringify(body) : undefined,
+    })
+
+    const data = await response.json()
+
+    if (!response.ok) {
+      throw {
+        status: response.status,
+        message: data.message || 'API request failed',
+        data,
+      }
+    }
+
+    return {
+      success: true,
+      data,
+      status: response.status,
+    }
+  } catch (error: any) {
+    console.error('API Error:', error)
+    return {
+      success: false,
+      error: error.message || 'Network error',
+      status: error.status,
+      data: error.data,
+    }
+  }
+}
+
+// ========================================
+// Authentication API Functions
+// ========================================
+export const authAPI = {
+  login: async (identifier: string, password: string) => {
+    return apiCall(API_ENDPOINTS.AUTH.LOGIN, {
+      method: 'POST',
+      body: { identifier, password },
+      includeAuth: false,
+    })
+  },
+
+  signup: async (email: string, password: string, name: string) => {
+    return apiCall(API_ENDPOINTS.AUTH.SIGNUP, {
+      method: 'POST',
+      body: { email, password, name },
+      includeAuth: false,
+    })
+  },
+
+  logout: async () => {
+    return apiCall(API_ENDPOINTS.AUTH.LOGOUT, {
+      method: 'POST',
+    })
+  },
+
+  verifyToken: async () => {
+    return apiCall(API_ENDPOINTS.AUTH.VERIFY_TOKEN, {
+      method: 'GET',
+    })
+  },
+}
+
+// ========================================
+// Category API Functions
+// ========================================
+export const categoryAPI = {
+  create: async (category: any) => {
+    return apiCall(API_ENDPOINTS.CATEGORIES, {
+      method: 'POST',
+      body: category,
+    })
+  },
+
+  getAll: async () => {
+    return apiCall(API_ENDPOINTS.CATEGORIES, {
+      method: 'GET',
+    })
+  },
+
+  getById: async (id: number | string) => {
+    return apiCall(`${API_ENDPOINTS.CATEGORIES}/${id}`, {
+      method: 'GET',
+    })
+  },
+
+  update: async (id: number | string, category: any) => {
+    return apiCall(`${API_ENDPOINTS.CATEGORIES}/${id}`, {
+      method: 'PUT',
+      body: category,
+    })
+  },
+
+  delete: async (id: number | string) => {
+    return apiCall(`${API_ENDPOINTS.CATEGORIES}/${id}`, {
+      method: 'DELETE',
+    })
+  },
+
+  updateDisplayOrder: async (id: number | string, displayOrder: number) => {
+    return apiCall(`${API_ENDPOINTS.CATEGORIES}/${id}/${displayOrder}`, {
+      method: 'PATCH',
+    })
+  },
+}
+
+// ========================================
+// Export Base URL for Reference
+// ========================================
+export { BASE_URL, API_PREFIX, API_VERSION }
