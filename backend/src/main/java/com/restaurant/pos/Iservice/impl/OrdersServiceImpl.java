@@ -1,5 +1,5 @@
 package com.restaurant.pos.Iservice.impl;
-
+//added the dateType of BEGdecimal in orderentity for dicount 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.ArrayList;

@@ -3,6 +3,7 @@ package com.restaurant.pos.Iservice.impl;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.time.ZoneId;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -34,9 +35,9 @@ public class StaffStatusServiceImpl implements IStaffStatusService {
             return;
         }
 
-        DayOfWeek currentDay = LocalDate.now().getDayOfWeek();
+        DayOfWeek currentDay = LocalDate.now(ZoneId.of("Asia/Kolkata")).getDayOfWeek();
         String todayString = currentDay.name();
-        LocalTime currentTime = LocalTime.now();
+        LocalTime currentTime = LocalTime.now(ZoneId.of("Asia/Kolkata"));
 
         boolean isOnShift = false;
 

@@ -49,6 +49,7 @@ public class ShiftServiceImpl implements IShiftService {
 		shift.setStartTime(shiftRequestDto.getStartTime());
 		shift.setEndTime(shiftRequestDto.getEndTime());
 		shift.setShiftDay(shiftRequestDto.getShiftDay());
+		shift.setStaffName(staff.getName()); // Set staffName for DB visibility
 		shift.setIsActive(true);
 
 		shiftRepository.save(shift);
@@ -72,6 +73,7 @@ public class ShiftServiceImpl implements IShiftService {
 		for (Shift shift : shiftEntities) {
 			ShiftDetailsDto dto = new ShiftDetailsDto();
 			dto.setShiftId(shift.getShiftId());
+			dto.setStaffId(shift.getStaff() != null ? shift.getStaff().getStaffId() : null);
 			dto.setStaffName(shift.getStaff() != null ? shift.getStaff().getName() : null);
 			dto.setStartTime(shift.getStartTime());
 			dto.setEndTime(shift.getEndTime());
@@ -120,6 +122,7 @@ public class ShiftServiceImpl implements IShiftService {
 					.orElseThrow(() -> new StaffNotFoundException(
 							"Staff not found with ID: " + shiftUpdateRequestDto.getStaffId()));
 			existingShift.setStaff(staff);
+			existingShift.setStaffName(staff.getName()); // Update staffName if staff changed
 		}
 
 		if (shiftUpdateRequestDto.getStartTime() != null)
