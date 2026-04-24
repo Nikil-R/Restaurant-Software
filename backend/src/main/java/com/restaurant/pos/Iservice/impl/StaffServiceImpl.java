@@ -32,12 +32,14 @@ public class StaffServiceImpl implements IStaffService {
 	private final StaffRepository staffRepository;
 	private final S3Service s3Service;
 	private final ObjectMapper objectMapper;
+	private final com.restaurant.pos.Iservice.IStaffStatusService staffStatusService;
 
 	@Autowired
-	public StaffServiceImpl(StaffRepository staffRepository, S3Service s3Service, ObjectMapper objectMapper) {
+	public StaffServiceImpl(StaffRepository staffRepository, S3Service s3Service, ObjectMapper objectMapper, com.restaurant.pos.Iservice.IStaffStatusService staffStatusService) {
 		this.staffRepository = staffRepository;
 		this.s3Service = s3Service;
 		this.objectMapper = objectMapper;
+		this.staffStatusService = staffStatusService;
 	}
 
 	// ─── POST — Create Staff (with optional profile image) ────────────
@@ -101,6 +103,9 @@ public class StaffServiceImpl implements IStaffService {
 		}
 
 		staffRepository.save(staff);
+
+		// Immediately update staff status based on initial shifts
+		staffStatusService.updateStaffStatus(staff);
 
 		StaffResponseWithMessageDto response = new StaffResponseWithMessageDto();
 		response.setMessage("Staff created successfully");
@@ -213,7 +218,39 @@ public class StaffServiceImpl implements IStaffService {
 		if (staffUpdateRequestDto.getIsActive() != null)
 			existingStaff.setIsActive(staffUpdateRequestDto.getIsActive());
 
+		// Handle shifts update if provided
+		if (staffUpdateRequestDto.getShifts() != null && !staffUpdateRequestDto.getShifts().trim().isEmpty()) {
+			try {
+				List<ShiftRequestDto> shiftList = 
+				    objectMapper.readValue(staffUpdateRequestDto.getShifts(), 
+				        new TypeReference<List<ShiftRequestDto>>(){});
+				
+				// Clear existing shifts (or mark as inactive if preferred, but usually updates replace)
+				// For simplicity here, we replace the list. In a production app, we might sync them.
+				if (existingStaff.getLisOfShift() != null) {
+					existingStaff.getLisOfShift().clear();
+				} else {
+					existingStaff.setLisOfShift(new ArrayList<>());
+				}
+
+				for(ShiftRequestDto shiftReq : shiftList) {
+					Shift shift = new Shift();
+					shift.setStaff(existingStaff);
+					shift.setShiftDay(shiftReq.getShiftDay());
+					shift.setStartTime(shiftReq.getStartTime());
+					shift.setEndTime(shiftReq.getEndTime());
+					shift.setIsActive(true);
+					existingStaff.getLisOfShift().add(shift);
+				}
+			} catch (Exception e) {
+				throw new RuntimeException("Failed to parse updated shift details: " + e.getMessage());
+			}
+		}
+
 		staffRepository.save(existingStaff);
+		
+		// Immediately recalculate status based on new shifts
+		staffStatusService.updateStaffStatus(existingStaff);
 
 		StaffResponseWithMessageDto response = new StaffResponseWithMessageDto();
 		response.setMessage("Staff updated successfully with ID: " + staffId);
