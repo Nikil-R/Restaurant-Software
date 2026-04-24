@@ -327,34 +327,34 @@ const Orders: React.FC = () => {
   }
 
   return (
-    <div className="db-page" style={{ height: '100vh', overflow: 'hidden', padding: '24px 32px', display: 'flex', flexDirection: 'column' }}>
+    <div className="db-page">
 
       {/* ── Header (Synced with BillingPOS) ── */}
-      <div className="pos-header" style={{ flexShrink: 0 }}>
-        <div className="pos-header-left">
-          <h1 className="pos-title">Order Management</h1>
-          <div className="pos-online-badge">
-            <span className="pos-online-dot" />
+      <div className="db-header">
+        <div className="db-header-left">
+          <h1 className="db-title">Order Management</h1>
+          <div className="db-online-badge">
+            <span className="db-online-dot" />
             ONLINE & SYNCED
           </div>
         </div>
 
-        <div className="pos-header-right">
-          <button className="pos-bell-btn" type="button" aria-label="Notifications">
+        <div className="db-header-right">
+          <button className="db-bell-btn" type="button" aria-label="Notifications">
             <Bell size={18} />
           </button>
-          <div className="pos-user-menu-wrap" ref={userMenuRef}>
+          <div className="db-dropdown-container" ref={userMenuRef}>
             <button
-              className="pos-user-pill"
+              className="db-user-pill"
               type="button"
               onClick={() => setShowUserMenu((prev) => !prev)}
             >
-              <div className="pos-user-avatar">SJ</div>
-              <div className="pos-user-info">
-                <div className="pos-user-name">Sarah Jenkins</div>
-                <div className="pos-user-role">Manager · Main Branch</div>
+              <div className="db-user-avatar">SJ</div>
+              <div className="db-user-info">
+                <div className="db-user-name">Sarah Jenkins</div>
+                <div className="db-user-role">Manager · Main Branch</div>
               </div>
-              <ChevronDown size={16} />
+              <ChevronDown size={14} />
             </button>
 
             {showUserMenu && (

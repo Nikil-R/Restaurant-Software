@@ -9,6 +9,7 @@ import {
   Trash2, Settings, Activity, Key, Database, ClipboardList, ShieldCheck, AlertTriangle, Check, Info, Layers,
   MessageCircle, Quote
 } from 'lucide-react';
+import { staffService, StaffItem } from '../services/staffService'
 
 const Staff: React.FC = () => {
   const navigate = useNavigate();
@@ -17,6 +18,11 @@ const Staff: React.FC = () => {
   const [activeTab, setActiveTab] = useState(userRole === 'Admin' ? 'Directory' : 'Leave Request'); 
   const [isFilterOpen, setIsFilterOpen] = useState(false);
   const [showAddStaff, setShowAddStaff] = useState(false);
+  const [staffName, setStaffName] = useState('')
+  const [staffEmail, setStaffEmail] = useState('')
+  const [staffPhone, setStaffPhone] = useState('')
+  const [staffRole, setStaffRole] = useState('Cashier')
+  const [staffFile, setStaffFile] = useState<File | null>(null)
   const [imagePreview, setImagePreview] = useState<string | null>(null);
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
   
@@ -45,6 +51,9 @@ const Staff: React.FC = () => {
     type: string;
   }
   const [attachments, setAttachments] = useState<AttachmentFile[]>([]);
+  const [totalStaffCount, setTotalStaffCount] = useState(0);
+  const [activeShiftCount, setActiveShiftCount] = useState(0);
+  const [activeRolesSummary, setActiveRolesSummary] = useState('');
 
   // Toast / Feedback State
   const [toast, setToast] = useState<{ message: string; type: 'success' | 'warning' | 'info' | 'error' } | null>(null);
@@ -154,7 +163,8 @@ const Staff: React.FC = () => {
   };
 
   const systemModules = ['Dashboard', 'POS / Billing', 'Orders', 'Inventory', 'Staff Management', 'Reports', 'Settings'];
-  const availableRoles = ['Senior Cashier', 'Store Manager', 'Cashier', 'Floor Staff'];
+  const availableRoles = ['Cashier', 'Chef', 'Manager', 'Admin', 'Senior Cashier', 'Store Manager', 'Employee'];
+  const roleToBackend: Record<string, string> = { 'Cashier': 'Cashier', 'Chef': 'Chef', 'Manager': 'Manager', 'Admin': 'Admin', 'Senior Cashier': 'SeniorCashier', 'Store Manager': 'StoreManager', 'Employee': 'Empolyee' };
 
   // Permissions state
   const [rolePermissions, setRolePermissions] = useState(() => {
@@ -211,6 +221,7 @@ const Staff: React.FC = () => {
       const reader = new FileReader();
       reader.onloadend = () => setImagePreview(reader.result as string);
       reader.readAsDataURL(file);
+      setStaffFile(file);
     }
   };
 
@@ -399,57 +410,443 @@ const Staff: React.FC = () => {
     setIsUserMenuOpen(false);
   };
 
+  const handleAddStaff = async () => {
+    if (!staffName.trim()) {
+      showToast('Please enter staff name', 'error')
+      return
+    }
+    if (!staffEmail.trim()) {
+      showToast('Please enter email address', 'error')
+      return
+    }
+    if (!staffPhone.trim()) {
+      showToast('Please enter phone number', 'error')
+      return
+    }
+
+    const formData = new FormData()
+    formData.append('name', staffName.trim())
+    formData.append('email', staffEmail.trim())
+    formData.append('role', roleToBackend[staffRole] || staffRole)
+    formData.append('phoneNumber', staffPhone.trim())
+    if (staffFile) {
+      formData.append('file', staffFile)
+    }
+
+    const shifts = selectedDays.map(day => ({
+      shiftDay: day,
+      startTime: '09:00:00',
+      endTime: '17:00:00',
+    }))
+    formData.append('shifts', JSON.stringify(shifts))
+
+    try {
+      const response = await staffService.createStaff(formData)
+      if (response.success) {
+        showToast('New staff member added successfully!', 'success')
+        setShowAddStaff(false)
+        setStaffName('')
+        setStaffEmail('')
+        setStaffPhone('')
+        setStaffRole('Cashier')
+        setStaffFile(null)
+        setImagePreview(null)
+
+        // Re-fetch staff list
+        const refreshResponse = await staffService.getAllStaff()
+        if (refreshResponse.success) {
+          const staffList = refreshResponse.data?.staffList || refreshResponse.data?.details || refreshResponse.data?.data || refreshResponse.data || []
+          const mapped = (Array.isArray(staffList) ? staffList : []).map((s: any) => ({
+            staffId: s.staffId ?? s.id ?? 0,
+            name: s.name || '',
+            email: s.email || '',
+            role: s.role || '',
+            status: (s.status || 'Off Shift').replace(/_/g, ' ').replace(/\b\w/g, (c: string) => c.toUpperCase()),
+            shift: '--',
+            perf: '--',
+            img: s.avatarUrl || '',
+          }))
+          setStaffData(mapped)
+        }
+      } else {
+        showToast(response.error || 'Failed to add staff', 'error')
+      }
+    } catch (error) {
+      console.error('Error adding staff:', error)
+      showToast('Error adding staff member', 'error')
+    }
+  }
+
   // Fixed Data Definitions
   const statusOptions = ['On Shift', 'Off Shift', 'On Leave'];
 
-  const staffData = [
-    { name: 'Michael Chang', email: 'michael.c@omnipos.com', role: 'Senior Cashier', status: 'On Shift', shift: '09:00 AM - 05:00 PM', perf: '₹1,24,000 Sales', img: 'https://i.pravatar.cc/150?u=1' },
-    { name: 'Emily Davis', email: 'emily.d@omnipos.com', role: 'Store Manager', status: 'On Shift', shift: '08:00 AM - 06:00 PM', perf: '--', img: 'https://i.pravatar.cc/150?u=2' },
-    { name: 'David Smith', email: 'david.s@omnipos.com', role: 'Cashier', status: 'Off Shift', shift: '02:00 PM - 10:00 PM', perf: '₹0 Sales', img: 'https://i.pravatar.cc/150?u=3' },
-    { name: 'Jessica Wong', email: 'jessica.w@omnipos.com', role: 'Floor Staff', status: 'On Leave', shift: 'Sick Leave', perf: '--', img: 'https://i.pravatar.cc/150?u=4' },
-  ];
+  const [staffData, setStaffData] = useState<Array<{ staffId: number; name: string; email: string; role: string; status: string; shift: string; perf: string; img: string }>>([])
+  const [shiftsData, setShiftsData] = useState<any[]>([])
+  const [staffLoading, setStaffLoading] = useState(true)
+
+  // 3-dot dropdown state
+  const [openMenuIndex, setOpenMenuIndex] = useState<number | null>(null)
+  const menuRef = useRef<HTMLDivElement>(null)
+
+  // Update Staff Modal State
+  const [showUpdateStaff, setShowUpdateStaff] = useState(false)
+  const [updateStaffId, setUpdateStaffId] = useState<number | null>(null)
+  const [updateStaffName, setUpdateStaffName] = useState('')
+  const [updateStaffEmail, setUpdateStaffEmail] = useState('')
+  const [updateStaffPhone, setUpdateStaffPhone] = useState('')
+  const [updateStaffRole, setUpdateStaffRole] = useState('Cashier')
+  const [updateStaffStatus, setUpdateStaffStatus] = useState('Off Shift')
+  const [updateStaffFile, setUpdateStaffFile] = useState<File | null>(null)
+  const [updateImagePreview, setUpdateImagePreview] = useState<string | null>(null)
+  const [updateSelectedDays, setUpdateSelectedDays] = useState<string[]>([])
+  const [updateShiftDetails, setUpdateShiftDetails] = useState<Record<string, { startTime: string; endTime: string }>>({})
+  const updateFileInputRef = useRef<HTMLInputElement>(null)
+
+  const toggleUpdateDay = (day: string) => {
+    setUpdateSelectedDays(prev => {
+      if (prev.includes(day)) {
+        return prev.filter(d => d !== day)
+      } else {
+        setUpdateShiftDetails(details => ({
+          ...details,
+          [day]: details[day] || { startTime: '09:00', endTime: '17:00' }
+        }))
+        return [...prev, day]
+      }
+    })
+  }
+
+  // Delete Confirm Modal State
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
+  const [deleteStaffId, setDeleteStaffId] = useState<number | null>(null)
+  const [deleteStaffName, setDeleteStaffName] = useState('')
+  const [isDeleting, setIsDeleting] = useState(false)
+  const [isUpdating, setIsUpdating] = useState(false)
+
+  // Search and Filter State
+  const [searchQuery, setSearchQuery] = useState('')
+  const [selectedRoles, setSelectedRoles] = useState<string[]>([])
+  const [selectedStatuses, setSelectedStatuses] = useState<string[]>([])
+  const [appliedRoles, setAppliedRoles] = useState<string[]>([])
+  const [appliedStatuses, setAppliedStatuses] = useState<string[]>([])
+
+  const toggleFilterRole = (role: string) => {
+    setSelectedRoles(prev => prev.includes(role) ? prev.filter(r => r !== role) : [...prev, role])
+  }
+  const toggleFilterStatus = (status: string) => {
+    setSelectedStatuses(prev => prev.includes(status) ? prev.filter(s => s !== status) : [...prev, status])
+  }
+  const handleApplyFilters = () => {
+    setAppliedRoles(selectedRoles)
+    setAppliedStatuses(selectedStatuses)
+    setIsFilterOpen(false)
+  }
+
+  const clearAllApplied = () => {
+    setSearchQuery('')
+    setSelectedRoles([])
+    setSelectedStatuses([])
+    setAppliedRoles([])
+    setAppliedStatuses([])
+  }
+
+  const filteredStaff = staffData.filter(person => {
+    const matchesSearch = 
+      person.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      person.email.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      person.role.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      person.staffId.toString().includes(searchQuery)
+
+    // Role filtering (Backend might use mapped names, so we check both)
+    const matchesRole = appliedRoles.length === 0 || 
+                       appliedRoles.includes(person.role) || 
+                       appliedRoles.some(ar => roleToBackend[ar] === person.role)
+
+    const matchesStatus = appliedStatuses.length === 0 || appliedStatuses.includes(person.status)
+
+    return matchesSearch && matchesRole && matchesStatus
+  })
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
       if (userMenuRef.current && !userMenuRef.current.contains(event.target as Node)) {
         setIsUserMenuOpen(false);
       }
+      if (menuRef.current && !menuRef.current.contains(event.target as Node)) {
+        setOpenMenuIndex(null);
+      }
     };
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
+  const openUpdateModal = async (person: typeof staffData[0]) => {
+    setUpdateStaffId(person.staffId)
+    setUpdateStaffName(person.name)
+    setUpdateStaffEmail(person.email)
+    setUpdateStaffRole(person.role)
+    setUpdateStaffStatus(person.status)
+    setUpdateImagePreview(person.img || null)
+    setUpdateSelectedDays([]) // Reset
+    setUpdateStaffPhone('') // Reset
+
+    setOpenMenuIndex(null)
+    setShowUpdateStaff(true)
+
+    // Parallel fetch for full details (phone, shifts)
+    try {
+      const response = await staffService.getStaffById(person.staffId)
+      if (response.success) {
+        const fullData = response.data?.details || response.data?.data || response.data
+        if (fullData) {
+          setUpdateStaffPhone(fullData.phoneNumber || '')
+          // Map shifts to selected days and restore timings
+          if (Array.isArray(fullData.shifts)) {
+            const details: Record<string, { startTime: string; endTime: string }> = {}
+            fullData.shifts.forEach((sh: any) => {
+              if (sh.shiftDay) {
+                const formatTime = (t: any) => {
+                  if (Array.isArray(t)) return `${String(t[0]).padStart(2,'0')}:${String(t[1]).padStart(2,'0')}`
+                  if (typeof t === 'string') return t.substring(0, 5)
+                  return '09:00'
+                }
+                details[sh.shiftDay] = {
+                  startTime: formatTime(sh.startTime),
+                  endTime: formatTime(sh.endTime)
+                }
+              }
+            })
+            setUpdateSelectedDays(Object.keys(details))
+            setUpdateShiftDetails(details)
+          }
+        }
+      }
+    } catch (err) {
+      console.error('Error fetching full staff details:', err)
+    }
+  }
+
+  const openDeleteModal = (person: typeof staffData[0]) => {
+    setDeleteStaffId(person.staffId)
+    setDeleteStaffName(person.name)
+    setOpenMenuIndex(null)
+    setShowDeleteConfirm(true)
+  }
+
+  const getAvatarBg = (name: string) => {
+    if (!name) return 'bg-default';
+    const firstLetter = name.trim().charAt(0).toLowerCase();
+    if (firstLetter >= 'a' && firstLetter <= 'z') return `bg-${firstLetter}`;
+    return 'bg-default';
+  };
+
+  const handleUpdateStaff = async () => {
+    if (!updateStaffId) return
+    if (!updateStaffName.trim()) { showToast('Please enter staff name', 'error'); return }
+    if (!updateStaffEmail.trim()) { showToast('Please enter email address', 'error'); return }
+
+    setIsUpdating(true)
+    try {
+      // Step 1: PUT JSON data to /staff/:id
+      const updateResponse = await staffService.updateStaff(updateStaffId, {
+        name: updateStaffName.trim(),
+        email: updateStaffEmail.trim(),
+        role: roleToBackend[updateStaffRole] || updateStaffRole,
+        phoneNumber: updateStaffPhone.trim() || undefined,
+        status: (updateStaffStatus || 'OFF_SHIFT').replace(' ', '_').toUpperCase(),
+        shifts: JSON.stringify(updateSelectedDays.map(day => ({
+          shiftDay: day,
+          startTime: (updateShiftDetails[day]?.startTime || '09:00') + ':00',
+          endTime: (updateShiftDetails[day]?.endTime || '17:00') + ':00',
+        }))),
+      })
+
+      if (!updateResponse.success) {
+        showToast(updateResponse.error || 'Failed to update staff', 'error')
+        return
+      }
+
+      // Step 2: If a new image was selected, PATCH avatar separately
+      if (updateStaffFile) {
+        const avatarResponse = await staffService.updateStaffAvatar(updateStaffId, updateStaffFile)
+        if (!avatarResponse.success) {
+          // Data updated but avatar failed — warn, don't block
+          showToast('Staff updated but avatar upload failed', 'warning')
+        }
+      }
+
+      showToast('Staff member updated successfully!', 'success')
+      setShowUpdateStaff(false)
+
+      // Step 3: Refresh the staff list
+      refreshStaffData()
+    } catch (error) {
+      console.error('Error updating staff:', error)
+      showToast('Error updating staff member', 'error')
+    } finally {
+      setIsUpdating(false)
+    }
+  }
+
+  const handleDeleteStaff = async () => {
+    if (!deleteStaffId) return
+    setIsDeleting(true)
+    try {
+      const response = await staffService.deleteStaff(deleteStaffId)
+      if (response.success) {
+        showToast(`${deleteStaffName} has been removed.`, 'success')
+        setShowDeleteConfirm(false)
+        setStaffData(prev => prev.filter(s => s.staffId !== deleteStaffId))
+      } else {
+        showToast(response.error || 'Failed to delete staff', 'error')
+      }
+    } catch (error) {
+      console.error('Error deleting staff:', error)
+      showToast('Error deleting staff member', 'error')
+    } finally {
+      setIsDeleting(false)
+    }
+  }
+
+  const refreshStaffData = async () => {
+    try {
+      // Fetch staff and shifts in parallel
+      const [staffResponse, shiftsResponse] = await Promise.all([
+        staffService.getAllStaff(),
+        staffService.getAllShifts(),
+      ])
+
+      // Build a map of staffId -> shift details for today
+      const now = new Date()
+      const todayName = now.toLocaleDateString('en-US', { weekday: 'long' })
+      const currentMinutes = now.getHours() * 60 + now.getMinutes()
+      
+      const shiftMap: Record<number, string> = {}
+      const activeStatusMap: Record<number, boolean> = {}
+
+      if (shiftsResponse.success) {
+        const shiftList = shiftsResponse.data?.shiftList || shiftsResponse.data?.details || shiftsResponse.data?.data || shiftsResponse.data || []
+        setShiftsData(Array.isArray(shiftList) ? shiftList : [])
+        
+        ;(Array.isArray(shiftList) ? shiftList : []).forEach((sh: any) => {
+          const shiftDay: string = sh.shiftDay || ''
+          const isToday = shiftDay.toLowerCase() === todayName.toLowerCase()
+          
+          if (isToday && sh.isActive !== false) {
+            const fmt = (t: any) => {
+              if (!t) return ''
+              let h = 0, m = '00'
+              if (Array.isArray(t)) { h = t[0]; m = String(t[1] || 0).padStart(2, '0') }
+              else if (typeof t === 'string') { const p = t.split(':'); h = parseInt(p[0]); m = p[1] || '00' }
+              const ampm = h >= 12 ? 'PM' : 'AM'
+              const h12 = h % 12 || 12
+              return `${h12}:${m} ${ampm}`
+            }
+
+            const getMin = (t: any) => {
+              if (Array.isArray(t)) return t[0] * 60 + (t[1] || 0)
+              if (typeof t === 'string') { const p = t.split(':').map(Number); return p[0] * 60 + (p[1] || 0) }
+              return 0
+            }
+
+            const startMin = getMin(sh.startTime)
+            const endMin = getMin(sh.endTime)
+            
+            // Store timing string for display
+            shiftMap[sh.staffId] = `${fmt(sh.startTime)} – ${fmt(sh.endTime)}`
+            
+            // Mark as active only if current time is within shift bounds
+            if (currentMinutes >= startMin && currentMinutes <= endMin) {
+              activeStatusMap[sh.staffId] = true
+            }
+          }
+        })
+      }
+
+      if (staffResponse.success) {
+        const staffList = staffResponse.data?.staffList || staffResponse.data?.details || staffResponse.data?.data || staffResponse.data || []
+        const onShiftRoles: Record<string, number> = {}
+        const mapped = (Array.isArray(staffList) ? staffList : []).map((s: any) => {
+          const staffId = s.staffId ?? s.id ?? 0
+          const hasTodayShift = !!shiftMap[staffId]
+          const isCurrentlyActive = !!activeStatusMap[staffId]
+          
+          if (isCurrentlyActive) {
+            const roleKey = s.role || 'Staff'
+            onShiftRoles[roleKey] = (onShiftRoles[roleKey] || 0) + 1
+          }
+          return {
+            staffId: staffId,
+            name: s.name || '',
+            email: s.email || '',
+            role: s.role || '',
+            status: isCurrentlyActive ? 'On Shift' : 'Off Shift',
+            shift: shiftMap[staffId] || '—',
+            perf: '--',
+            img: s.avatarUrl || '',
+          }
+        })
+        
+        const actualOnShift = mapped.filter(s => s.status === 'On Shift').length
+        setStaffData(mapped)
+        setTotalStaffCount(mapped.length)
+        setActiveShiftCount(actualOnShift)
+        
+        const summary = Object.entries(onShiftRoles)
+          .map(([role, count]) => `${count} ${role.toLowerCase()}${count !== 1 ? 's' : ''}`)
+          .join(', ')
+        setActiveRolesSummary(summary || 'No staff on shift today')
+      }
+    } catch (error) {
+      console.error('Error refreshing staff data:', error)
+    } finally {
+      setStaffLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    refreshStaffData()
+  }, [])
+
   return (
-    <div className="staff-page-container">
-      <div className="staff-content-wrapper">
-        <header className="staff-header-top">
-          <div className="header-title-area">
-            <h1>Staff Management</h1>
-            <span className="staff-active-count"><span className="dot">●</span> 12 Staff Active</span>
+    <div className="db-page">
+      <div className="db-header">
+        <div className="db-header-left">
+          <h1 className="db-title">Staff Management</h1>
+          <div className="db-online-badge">
+            <span className="db-online-dot"></span>
+            ONLINE & SYNCED
           </div>
-          <div className="header-controls-area">
-            <div className="notif-bell-container-btn"><Bell size={18} /></div>
-            <div className="user-profile-relative-wrapper" ref={userMenuRef}>
-              <div className={`user-profile-widget ${isUserMenuOpen ? 'active' : ''}`} onClick={() => setIsUserMenuOpen(!isUserMenuOpen)}>
-                <img src="https://i.pravatar.cc/150?u=sarah" alt="Sarah" className="user-avatar-img" />
-                <div className="user-meta-info">
-                  <span className="u-display-name">Sarah Jenkins</span>
-                  <span className="u-branch-name">Manager · Main Branch</span>
-                </div>
-                <ChevronDown size={14} className={`arrow-icon ${isUserMenuOpen ? 'rotate' : ''}`} />
+        </div>
+        <div className="db-header-right">
+          <button className="db-bell-btn" type="button" aria-label="Notifications">
+            <Bell size={18} />
+          </button>
+          <div className="db-dropdown-container" ref={userMenuRef}>
+            <button
+              className="db-user-pill"
+              type="button"
+              onClick={() => setIsUserMenuOpen(!isUserMenuOpen)}
+            >
+              <div className="db-user-avatar">SJ</div>
+              <div className="db-user-info">
+                <div className="db-user-name">Sarah Jenkins</div>
+                <div className="db-user-role">Manager · Main Branch</div>
               </div>
-              {isUserMenuOpen && (
-                <div className="user-dropdown-menu">
-                  <button className="dropdown-item" onClick={handleProfile}><User size={16} /><span>Profile</span></button>
-                  <div className="dropdown-divider"></div>
-                  <button className="dropdown-item logout" onClick={handleLogout}><LogOut size={16} /><span>Logout</span></button>
-                </div>
-              )}
-            </div>
+              <ChevronDown size={14} />
+            </button>
+            {isUserMenuOpen && (
+              <div className="pos-user-dropdown" role="menu">
+                <button type="button" onClick={handleProfile}>Profile</button>
+                <button type="button" onClick={handleLogout}>Logout</button>
+              </div>
+            )}
           </div>
-        </header>
+        </div>
+      </div>
+      <div className="db-main-content">
         <nav className="staff-nav-tabs">
-          {['Directory', 'Roles & Access', 'Leave Request']
+          {['Directory', 'Shift Schedule', 'Roles & Access', 'Leave Request']
             .filter(tab => userRole === 'Admin' || tab === 'Leave Request')
             .map((tab) => (
               <button key={tab} className={`nav-tab ${activeTab === tab ? 'active' : ''}`} onClick={() => {
@@ -468,13 +865,13 @@ const Staff: React.FC = () => {
             <div className="stats-cards-grid">
               <div className="stat-item-card">
                 <div className="stat-item-label"><span>TOTAL EMPLOYEES</span> <Users size={16}/></div>
-                <div className="stat-item-value">34</div>
-                <div className="stat-item-trend">+ 2 new this month</div>
+                <div className="stat-item-value">{totalStaffCount}</div>
+                <div className="stat-item-trend">Across all roles</div>
               </div>
               <div className="stat-item-card">
                 <div className="stat-item-label"><span>CURRENTLY ON SHIFT</span> <Clock size={16}/></div>
-                <div className="stat-item-value">12</div>
-                <div className="stat-item-trend" style={{color: '#3b82f6'}}>4 cashiers, 8 floor staff</div>
+                <div className="stat-item-value">{activeShiftCount}</div>
+                <div className="stat-item-trend" style={{color: '#3b82f6'}}>{activeRolesSummary}</div>
               </div>
               <div className="stat-item-card">
                 <div className="stat-item-label"><span>TODAY'S CASHIER SALES</span> <IndianRupee size={16}/></div>
@@ -501,11 +898,28 @@ const Staff: React.FC = () => {
                     <h2>Staff Directory</h2>
                     <div className="table-header-actions">
                       <div className="table-search-input">
-                        <Search size={14} /><input type="text" placeholder="Search by name, ID or role" />
+                        <Search size={14} />
+                        <input 
+                          type="text" 
+                          placeholder="Search by name, ID or role" 
+                          value={searchQuery}
+                          onChange={(e) => setSearchQuery(e.target.value)}
+                        />
                       </div>
+
+                      {(appliedRoles.length > 0 || appliedStatuses.length > 0 || searchQuery) && (
+                        <button className="global-clear-filters" onClick={clearAllApplied}>
+                          <X size={12} /> Clear Filters
+                        </button>
+                      )}
+
                       <div className="filter-wrapper">
-                        <button className={`btn-filter ${isFilterOpen ? 'active' : ''}`} onClick={() => setIsFilterOpen(!isFilterOpen)}>
-                          <Filter size={14}/> Filter
+                        <button className={`btn-filter ${isFilterOpen || appliedRoles.length > 0 || appliedStatuses.length > 0 ? 'active' : ''}`} onClick={() => setIsFilterOpen(!isFilterOpen)}>
+                          <Filter size={14}/> 
+                          <span>Filter</span>
+                          {(appliedRoles.length > 0 || appliedStatuses.length > 0) && (
+                            <span className="filter-item-active-count">{appliedRoles.length + appliedStatuses.length}</span>
+                          )}
                         </button>
                         {isFilterOpen && (
                           <div className="filter-dropdown">
@@ -513,18 +927,39 @@ const Staff: React.FC = () => {
                             <div className="filter-group">
                               <h4>ROLES</h4>
                               <div className="filter-options-grid">
-                                {availableRoles.map(role => <label key={role} className="filter-option-item"><input type="checkbox" /> <span>{role}</span></label>)}
+                                {availableRoles.map(role => (
+                                  <label key={role} className="filter-option-item">
+                                    <input 
+                                      type="checkbox" 
+                                      checked={selectedRoles.includes(role)}
+                                      onChange={() => toggleFilterRole(role)}
+                                    /> 
+                                    <span>{role}</span>
+                                  </label>
+                                ))}
                               </div>
                             </div>
                             <div className="filter-divider"></div>
                             <div className="filter-group">
                               <h4>STATUS</h4>
                               <div className="filter-options-grid">
-                                {statusOptions.map(status => <label key={status} className="filter-option-item"><input type="checkbox" /> <span>{status}</span></label>)}
+                                {statusOptions.map(status => (
+                                  <label key={status} className="filter-option-item">
+                                    <input 
+                                      type="checkbox" 
+                                      checked={selectedStatuses.includes(status)}
+                                      onChange={() => toggleFilterStatus(status)}
+                                    /> 
+                                    <span>{status}</span>
+                                  </label>
+                                ))}
                               </div>
                             </div>
                             <div className="filter-divider"></div>
-                            <div className="filter-actions"><button className="btn-apply" onClick={() => setIsFilterOpen(false)}>Apply Filters</button></div>
+                            <div className="filter-actions">
+                              <button className="btn-clear-filters" onClick={() => { setSelectedRoles([]); setSelectedStatuses([]); setAppliedRoles([]); setAppliedStatuses([]); setIsFilterOpen(false); }}>Clear All</button>
+                              <button className="btn-apply" onClick={handleApplyFilters}>Apply Filters</button>
+                            </div>
                           </div>
                         )}
                       </div>
@@ -536,17 +971,47 @@ const Staff: React.FC = () => {
                       <tr><th>Employee</th><th>Role</th><th>Status</th><th>Today's Shift</th><th style={{textAlign: 'right'}}>Performance</th><th></th></tr>
                     </thead>
                     <tbody>
-                      {staffData.map((person, i) => (
+                      {filteredStaff.map((person, i) => (
                         <tr key={i}>
                           <td className="cell-employee">
-                            <img src={person.img} alt="" />
+                            {person.img ? (
+                              <img src={person.img} alt={person.name} />
+                            ) : (
+                              <div className={`avatar-letter-fallback ${getAvatarBg(person.name)}`}>
+                                {person.name ? person.name.charAt(0).toUpperCase() : '?'}
+                              </div>
+                            )}
                             <div><span className="cell-name">{person.name}</span><span className="cell-email">{person.email}</span></div>
                           </td>
                           <td className="cell-role"><strong>{person.role}</strong></td>
                           <td><span className={`status-tag ${person.status.toLowerCase().replace(' ', '-')}`}>{person.status}</span></td>
                           <td className="cell-shift"><strong>{person.shift}</strong></td>
                           <td className="cell-perf"><strong>{person.perf}</strong></td>
-                          <td className="cell-more">⋮</td>
+                          <td className="cell-more" style={{position:'relative'}}>
+                            <button
+                              className="btn-row-menu"
+                              onClick={(e) => { e.stopPropagation(); setOpenMenuIndex(openMenuIndex === i ? null : i); }}
+                              title="More actions"
+                            >⋮</button>
+                            {openMenuIndex === i && (
+                              <div className="row-action-dropdown" ref={menuRef}>
+                                <button
+                                  className="row-action-item update"
+                                  onClick={() => openUpdateModal(person)}
+                                >
+                                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+                                  Update
+                                </button>
+                                <button
+                                  className="row-action-item delete"
+                                  onClick={() => openDeleteModal(person)}
+                                >
+                                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
+                                  Delete
+                                </button>
+                              </div>
+                            )}
+                          </td>
                         </tr>
                       ))}
                     </tbody>
@@ -578,6 +1043,78 @@ const Staff: React.FC = () => {
               </aside>
             </div>
           </>
+        ) : activeTab === 'Shift Schedule' && userRole === 'Admin' ? (
+          <div className="staff-main-layout">
+            <div className="staff-left-pane">
+              <div className="staff-table-wrapper">
+                <div className="table-header-flex">
+                  <h2>Shift Schedule</h2>
+                  <div className="table-header-actions">
+                    <button className="btn-filter" onClick={() => refreshStaffData()}>
+                      <Activity size={14}/> <span>Refresh Status</span>
+                    </button>
+                    <button className="btn-add-staff" onClick={() => setIsAssignShiftModalOpen(true)}><Plus size={14}/> Assign Shift</button>
+                  </div>
+                </div>
+                <table className="staff-data-table">
+                  <thead>
+                    <tr>
+                      <th>Shift ID</th>
+                      <th>Staff Name</th>
+                      <th>Day</th>
+                      <th>Timings</th>
+                      <th>Status</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {shiftsData.map((sh, i) => {
+                      const staff = staffData.find(s => s.staffId === sh.staffId)
+                      const fmt = (t: any) => {
+                        if (!t) return ''
+                        let h = 0, m = '00'
+                        if (Array.isArray(t)) { h = t[0]; m = String(t[1] || 0).padStart(2, '0') }
+                        else if (typeof t === 'string') { const p = t.split(':'); h = parseInt(p[0]); m = p[1] || '00' }
+                        const ampm = h >= 12 ? 'PM' : 'AM'
+                        const h12 = h % 12 || 12
+                        return `${h12}:${m} ${ampm}`
+                      }
+
+                      const now = new Date()
+                      const todayName = now.toLocaleDateString('en-US', { weekday: 'long' })
+                      const currentMinutes = now.getHours() * 60 + now.getMinutes()
+                      const getMin = (t: any) => {
+                        if (Array.isArray(t)) return t[0] * 60 + (t[1] || 0)
+                        if (typeof t === 'string') { const p = t.split(':').map(Number); return p[0] * 60 + (p[1] || 0) }
+                        return 0
+                      }
+
+                      const isToday = (sh.shiftDay || '').toLowerCase() === todayName.toLowerCase()
+                      const isActive = isToday && currentMinutes >= getMin(sh.startTime) && currentMinutes <= getMin(sh.endTime)
+
+                      return (
+                        <tr key={i}>
+                          <td><strong>#{sh.shiftId}</strong></td>
+                          <td>
+                            <div className="cell-employee">
+                              <strong>{staff?.name || 'Unknown Staff'}</strong>
+                              <span className="cell-email">{staff?.role}</span>
+                            </div>
+                          </td>
+                          <td>{sh.shiftDay}</td>
+                          <td><strong>{fmt(sh.startTime)} – {fmt(sh.endTime)}</strong></td>
+                          <td>
+                            <span className={`status-tag ${isActive ? 'on-shift' : 'off-shift'}`}>
+                              {isActive ? 'Active Now' : isToday ? 'Scheduled Today' : 'Upcoming'}
+                            </span>
+                          </td>
+                        </tr>
+                      )
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
         ) : activeTab === 'Roles & Access' && userRole === 'Admin' ? (
           <div className="roles-full-container">
             <div className="roles-access-container">
@@ -1059,15 +1596,15 @@ const Staff: React.FC = () => {
                     </div>
                     <input type="file" ref={fileInputRef} onChange={handleImageChange} accept="image/*" style={{ display: 'none' }} />
                 </div>
-                <div className="form-input-group"><label><strong>Full Name</strong></label><input type="text" placeholder="Enter full name" /></div>
-                <div className="form-input-group"><label><strong>Email Address</strong></label><input type="email" placeholder="Enter email address" /></div>
-                <div className="form-input-group"><label><strong>Phone Number</strong></label><input type="tel" placeholder="Enter 10-digit number" /></div>
+                <div className="form-input-group"><label><strong>Full Name</strong></label><input type="text" placeholder="Enter full name" value={staffName} onChange={(e) => setStaffName(e.target.value)} /></div>
+                <div className="form-input-group"><label><strong>Email Address</strong></label><input type="email" placeholder="Enter email address" value={staffEmail} onChange={(e) => setStaffEmail(e.target.value)} /></div>
+                <div className="form-input-group"><label><strong>Phone Number</strong></label><input type="tel" placeholder="Enter 10-digit number" value={staffPhone} onChange={(e) => setStaffPhone(e.target.value)} /></div>
               </div>
               <div className="form-column">
                 <h3>Professional Details</h3>
                 <div className="form-input-group">
                   <label><strong>Role</strong></label>
-                  <select>{availableRoles.map(role => <option key={role}>{role}</option>)}</select>
+                  <select value={staffRole} onChange={(e) => setStaffRole(e.target.value)}>{availableRoles.map(role => <option key={role} value={role}>{role}</option>)}</select>
                 </div>
                 <div className="form-input-group availability-section">
                   <label><strong>Availability</strong></label>
@@ -1093,7 +1630,128 @@ const Staff: React.FC = () => {
             </form>
             <div className="popover-footer">
               <button className="btn-cancel-popover" onClick={() => setShowAddStaff(false)}>Cancel</button>
-              <button className="btn-save-popover" onClick={() => { setShowAddStaff(false); showToast('New staff member added successfully!', 'success'); }}>Add Staff</button>
+              <button className="btn-save-popover" onClick={handleAddStaff}>Add Staff</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Update Staff Modal */}
+      {showUpdateStaff && (
+        <div className="add-staff-overlay">
+          <div className="add-staff-popover">
+            <div className="popover-header">
+              <h2>Update Staff</h2>
+              <button className="btn-close-popover" onClick={() => setShowUpdateStaff(false)}><X size={18} /></button>
+            </div>
+            <form className="popover-form-area" onSubmit={(e) => e.preventDefault()}>
+              <div className="form-column">
+                <h3>Personal Information</h3>
+                <div className="image-upload-wrapper">
+                  <div className="image-upload-container centered" onClick={() => updateFileInputRef.current?.click()}>
+                    {updateImagePreview ? (
+                      <img src={updateImagePreview} alt="Preview" className="staff-preview-img" />
+                    ) : (
+                      <div className="image-placeholder">
+                        <Camera size={24} />
+                        <span>Change Photo</span>
+                      </div>
+                    )}
+                  </div>
+                  <input
+                    type="file"
+                    ref={updateFileInputRef}
+                    accept="image/*"
+                    style={{ display: 'none' }}
+                    onChange={(e) => {
+                      const file = e.target.files?.[0]
+                      if (file) {
+                        const reader = new FileReader()
+                        reader.onloadend = () => setUpdateImagePreview(reader.result as string)
+                        reader.readAsDataURL(file)
+                        setUpdateStaffFile(file)
+                      }
+                    }}
+                  />
+                </div>
+                <div className="form-input-group"><label><strong>Full Name</strong></label><input type="text" placeholder="Enter full name" value={updateStaffName} onChange={(e) => setUpdateStaffName(e.target.value)} /></div>
+                <div className="form-input-group"><label><strong>Email Address</strong></label><input type="email" placeholder="Enter email address" value={updateStaffEmail} onChange={(e) => setUpdateStaffEmail(e.target.value)} /></div>
+                <div className="form-input-group"><label><strong>Phone Number</strong></label><input type="tel" placeholder="Enter 10-digit number" value={updateStaffPhone} onChange={(e) => setUpdateStaffPhone(e.target.value)} /></div>
+              </div>
+              <div className="form-column">
+                <h3>Professional Details</h3>
+                <div className="form-input-group">
+                  <label><strong>Role</strong></label>
+                  <select value={updateStaffRole} onChange={(e) => setUpdateStaffRole(e.target.value)}>{availableRoles.map(role => <option key={role} value={role}>{role}</option>)}</select>
+                </div>
+                <div className="form-input-group">
+                  <label><strong>Status</strong></label>
+                  <select value={updateStaffStatus} onChange={(e) => setUpdateStaffStatus(e.target.value)}>
+                    {statusOptions.map(status => <option key={status} value={status}>{status}</option>)}
+                  </select>
+                </div>
+                <div className="form-input-group availability-section">
+                  <label><strong>Availability</strong></label>
+                  <div className="availability-grid">
+                    {['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'].map(day => (
+                      <div key={day} className="day-availability-row">
+                        <label className="day-checkbox">
+                           <input type="checkbox" checked={updateSelectedDays.includes(day)} onChange={() => toggleUpdateDay(day)} />
+                           <span><strong>{day}</strong></span>
+                        </label>
+                        {updateSelectedDays.includes(day) && (
+                          <div className="time-dropdown-railway">
+                            <input 
+                              type="time" 
+                              className="time-select-24" 
+                              value={updateShiftDetails[day]?.startTime || '09:00'} 
+                              onChange={(e) => setUpdateShiftDetails(prev => ({
+                                ...prev,
+                                [day]: { ...(prev[day] || {startTime:'09:00', endTime:'17:00'}), startTime: e.target.value }
+                              }))}
+                            />
+                            <span>to</span>
+                            <input 
+                              type="time" 
+                              className="time-select-24" 
+                              value={updateShiftDetails[day]?.endTime || '17:00'} 
+                              onChange={(e) => setUpdateShiftDetails(prev => ({
+                                ...prev,
+                                [day]: { ...(prev[day] || {startTime:'09:00', endTime:'17:00'}), endTime: e.target.value }
+                              }))}
+                            />
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </form>
+            <div className="popover-footer">
+              <button className="btn-cancel-popover" onClick={() => setShowUpdateStaff(false)}>Cancel</button>
+              <button className="btn-save-popover" onClick={handleUpdateStaff} disabled={isUpdating}>
+                {isUpdating ? <span className="spinner" style={{display:'inline-block',width:'14px',height:'14px',border:'2px solid #fff',borderTopColor:'transparent',borderRadius:'50%',animation:'spin 0.6s linear infinite'}}></span> : 'Save Changes'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Delete Confirm Modal */}
+      {showDeleteConfirm && (
+        <div className="add-staff-overlay">
+          <div className="confirm-cancel-modal">
+            <div className="confirm-icon-wrapper">
+              <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#ef4444" strokeWidth="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
+            </div>
+            <h3>Remove Staff Member?</h3>
+            <p>Are you sure you want to delete <strong>{deleteStaffName}</strong>? This action cannot be undone.</p>
+            <div className="confirm-actions">
+              <button className="btn-cancel-popover" onClick={() => setShowDeleteConfirm(false)} disabled={isDeleting}>Keep</button>
+              <button className="btn-confirm-discard" onClick={handleDeleteStaff} disabled={isDeleting}>
+                {isDeleting ? 'Deleting...' : 'Yes, Delete'}
+              </button>
             </div>
           </div>
         </div>
@@ -1402,7 +2060,7 @@ const Staff: React.FC = () => {
           <button className="toast-close" onClick={() => setToast(null)}><X size={14} /></button>
         </div>
       )}
-    </div>
+      </div>
   );
 };
 

@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
+import { Bell, ChevronDown, GripVertical, Search, User, UserPlus } from 'lucide-react'
 import { foodItemService } from '../services/foodItemService'
 import { categoryService, CategoryType } from '../services/categoryService'
 import { tableService, TableItem } from '../services/tableService'
@@ -21,6 +22,15 @@ interface MenuItem {
   taxPercent: number
   image: string
   stock: number
+  availableDineIn: boolean
+  availableTakeaway: boolean
+  availableDelivery: boolean
+}
+
+interface FoodCategoryOrder {
+  categoryId: number
+  name: string
+  displayOrder: number
 }
 
 interface CartItem {
@@ -88,6 +98,9 @@ const EMPTY_TABLE_ORDER: TableOrderState = {
 const SERVICE_MODES: ServiceMode[] = ['Dine-in', 'Takeaway', 'Delivery']
 const PAYMENT_METHODS: PaymentMethod[] = ['Cash', 'UPI', 'Card']
 const DELIVERY_LABELS: AddressLabel[] = ['Home', 'Work', 'Other']
+const MENU_DEBOUNCE_MS = 3000
+const CATEGORY_ORDER_DEBOUNCE_MS = 3000
+const CATEGORY_ORDER_STORAGE_KEY = 'billingPosCategoryOrder'
 
 const currency = (value: number) => `₹${Math.round(value)}`
 
@@ -163,11 +176,86 @@ const pickSecondaryMethod = (primary: PaymentMethod): PaymentMethod => {
   return 'UPI'
 }
 
+const getMenuItemsFromResponse = (responseData: any): any[] => {
+  const rawItems =
+    responseData?.data?.data ||
+    responseData?.data ||
+    responseData?.foodItemResponseList ||
+    responseData ||
+    []
+
+  return Array.isArray(rawItems) ? rawItems : []
+}
+
+const getFoodCategoriesFromResponse = (responseData: any): FoodCategoryOrder[] => {
+  const categoryResponse = responseData?.categoryResponse || []
+
+  return categoryResponse
+    .filter((cat: any) => cat.type === 'FOOD_ITEM' || cat.type === CategoryType.FOOD_ITEM)
+    .sort((a: any, b: any) => (a.displayOrder ?? 0) - (b.displayOrder ?? 0))
+    .map((cat: any) => ({
+      categoryId: cat.categoryId,
+      name: cat.name,
+      displayOrder: cat.displayOrder ?? 0,
+    }))
+}
+
+const mapMenuItems = (items: any[], allowedCategories: string[]): MenuItem[] => {
+  return items
+    .filter((item: any) => {
+      const itemCategory = item.category?.categoryName || item.categoryName
+      return allowedCategories.includes(itemCategory)
+    })
+    .map((item: any) => ({
+      id: item.foodItemId,
+      name: item.name,
+      category: item.category?.categoryName || item.categoryName || 'Uncategorized',
+      descriptor: item.description || item.type,
+      price: item.price,
+      mrp: item.mrp || item.price * 1.2,
+      taxPercent: 5,
+      image: item.imageUrl || 'https://images.unsplash.com/photo-1540420773420-3366772f4999?auto=format&fit=crop&w=800&q=80',
+      stock: item.stockQuantity || item.stock || 0,
+      availableDineIn: item.availableDineIn ?? true,
+      availableTakeaway: item.availableTakeaway ?? true,
+      availableDelivery: item.availableDelivery ?? true,
+    }))
+}
+
+const applyStoredCategoryOrder = (categoryNames: string[]): string[] => {
+  try {
+    const raw = localStorage.getItem(CATEGORY_ORDER_STORAGE_KEY)
+    if (!raw) return categoryNames
+
+    const savedOrder = JSON.parse(raw)
+    if (!Array.isArray(savedOrder)) return categoryNames
+
+    const saved = savedOrder.filter((name: unknown): name is string => typeof name === 'string')
+    const savedInCurrent = saved.filter((name) => categoryNames.includes(name))
+    const remaining = categoryNames.filter((name) => !savedInCurrent.includes(name))
+
+    if (savedInCurrent.length === 0) return categoryNames
+    return [...savedInCurrent, ...remaining]
+  } catch {
+    return categoryNames
+  }
+}
+
+const hasSameOrder = (left: string[], right: string[]): boolean => {
+  if (left.length !== right.length) return false
+  return left.every((item, index) => item === right[index])
+}
+
 const BillingPOS: React.FC = () => {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const userMenuRef = useRef<HTMLDivElement>(null)
   const paymentDropdownRef = useRef<HTMLDivElement>(null)
+  const menuDebounceRef = useRef<number | null>(null)
+  const categoryOrderDebounceRef = useRef<number | null>(null)
+  const menuRequestIdRef = useRef(0)
+  const categoriesRef = useRef<string[]>(['All Items'])
+  const dragStartCategoriesRef = useRef<string[]>(['All Items'])
   const [orderNumber, setOrderNumber] = useState(START_ORDER_NUMBER)
   const [serviceMode, setServiceMode] = useState<ServiceMode>(() => {
     const mode = searchParams.get('mode')
@@ -216,6 +304,12 @@ const BillingPOS: React.FC = () => {
   const [tableFormName, setTableFormName] = useState('')
   const [foodItems, setFoodItems] = useState<MenuItem[]>([])
   const [categories, setCategories] = useState<string[]>(['All Items'])
+  const [foodCategoryNames, setFoodCategoryNames] = useState<string[]>([])
+  const [categoryIdMap, setCategoryIdMap] = useState<Record<string, number>>({})
+  const [pendingCategoryOrder, setPendingCategoryOrder] = useState<string[] | null>(null)
+  const [draggingCategory, setDraggingCategory] = useState<string | null>(null)
+  const [dropTargetCategory, setDropTargetCategory] = useState<string | null>(null)
+  const [dropTargetPosition, setDropTargetPosition] = useState<'before' | 'after' | null>(null)
   const [loading, setLoading] = useState(true)
   const [tableToDelete, setTableToDelete] = useState<string | null>(null)
   const [tableIdMap, setTableIdMap] = useState<Record<string, number>>({})
@@ -235,59 +329,57 @@ const BillingPOS: React.FC = () => {
   const currentOrderId = `#${orderNumber}`
 
   useEffect(() => {
+    categoriesRef.current = categories
+  }, [categories])
+
+  const loadCategories = async () => {
+    const response = await categoryService.getAllCategories()
+
+    if (!response.success) {
+      return { success: false as const }
+    }
+
+    const foodCategories = getFoodCategoriesFromResponse(response.data)
+    const categoryNames = foodCategories.map((category: FoodCategoryOrder) => category.name)
+    const orderedCategoryNames = applyStoredCategoryOrder(categoryNames)
+    const idMap = foodCategories.reduce<Record<string, number>>((acc: Record<string, number>, category: FoodCategoryOrder) => {
+      acc[category.name] = category.categoryId
+      return acc
+    }, {})
+
+    setFoodCategoryNames(orderedCategoryNames)
+    setCategoryIdMap(idMap)
+    setCategories(['All Items', ...orderedCategoryNames])
+    localStorage.setItem(CATEGORY_ORDER_STORAGE_KEY, JSON.stringify(orderedCategoryNames))
+
+    // If backend order is behind local order (e.g., refresh before save completed),
+    // queue a debounced sync so backend catches up while UI stays stable.
+    if (!hasSameOrder(orderedCategoryNames, categoryNames)) {
+      setPendingCategoryOrder(orderedCategoryNames)
+    }
+
+    return { success: true as const, categoryNames: orderedCategoryNames, idMap }
+  }
+
+  useEffect(() => {
     const fetchData = async () => {
       try {
-        const [foodItemsResponse, categoriesResponse, tablesResponse] = await Promise.all([
-          foodItemService.getAllFoodItems(),
-          categoryService.getAllCategories(),
+        const [categoryResult, tablesResponse] = await Promise.all([
+          loadCategories(),
           tableService.getAllTables(),
         ])
 
-        if (foodItemsResponse.success && categoriesResponse.success) {
-          const allCategories = categoriesResponse.data?.categoryResponse || []
-          const foodCategories = allCategories
-            .filter((cat: any) => cat.type === 'FOOD_ITEM' || cat.type === CategoryType.FOOD_ITEM)
-            .map((cat: any) => cat.name)
-
-          const rawItems = foodItemsResponse.data?.data?.data || 
-                          foodItemsResponse.data?.data || 
-                          foodItemsResponse.data?.foodItemResponseList || 
-                          foodItemsResponse.data || [];
-          
-          const foodItemsArray = Array.isArray(rawItems) ? rawItems : [];
-
-          const mappedFoodItems: MenuItem[] = foodItemsArray
-            .filter((item: any) => {
-              // Ensure we only show items that belong to a food category
-              const itemCat = item.category?.categoryName || item.categoryName;
-              return foodCategories.includes(itemCat);
-            })
-            .map((item: any) => ({
-              id: item.foodItemId,
-              name: item.name,
-              category: item.category?.categoryName || item.categoryName || 'Uncategorized',
-              descriptor: item.description || item.type,
-              price: item.price,
-              mrp: item.mrp || item.price * 1.2,
-              taxPercent: 5,
-              image: item.imageUrl || 'https://images.unsplash.com/photo-1540420773420-3366772f4999?auto=format&fit=crop&w=800&q=80',
-              stock: item.stockQuantity || item.stock || 0
-            }))
-
-          const categoryNames = ['All Items', ...foodCategories]
-
-          setFoodItems(mappedFoodItems)
-          setCategories(categoryNames)
-        } else {
-          showToast('Failed to load menu data')
+        if (!categoryResult.success) {
+          showToast('Failed to load categories')
         }
 
         if (tablesResponse.success) {
           const tables: TableItem[] = tablesResponse.data?.details || tablesResponse.data?.data || []
-          if (tables.length > 0) {
-            const tableNames = tables.map((t: TableItem) => t.tableName)
+          const activeTables = tables.filter((t: any) => t.is_active !== false && t.isActive !== false)
+          if (activeTables.length > 0) {
+            const tableNames = activeTables.map((t: TableItem) => t.tableName)
             const idMap: Record<string, number> = {}
-            tables.forEach((t: TableItem) => {
+            activeTables.forEach((t: TableItem) => {
               idMap[t.tableName] = t.tableID
             })
             setTableOptions(tableNames)
@@ -321,25 +413,122 @@ const BillingPOS: React.FC = () => {
     fetchData()
   }, [])
 
+  useEffect(() => {
+    if (menuDebounceRef.current !== null) {
+      window.clearTimeout(menuDebounceRef.current)
+    }
+
+    setLoading(true)
+
+    const requestId = ++menuRequestIdRef.current
+
+    menuDebounceRef.current = window.setTimeout(async () => {
+      try {
+        const foodItemsResponse = await foodItemService.getAllFoodItems()
+
+        if (menuRequestIdRef.current !== requestId) return
+
+        if (foodItemsResponse.success) {
+          const allowedCategories = foodCategoryNames
+          const mappedFoodItems = mapMenuItems(getMenuItemsFromResponse(foodItemsResponse.data), allowedCategories)
+          setFoodItems(mappedFoodItems)
+        } else {
+          showToast('Failed to load menu items')
+        }
+      } catch (error) {
+        if (menuRequestIdRef.current === requestId) {
+          console.error('Error fetching menu items:', error)
+          showToast('Error loading menu items')
+        }
+      } finally {
+        if (menuRequestIdRef.current === requestId) {
+          setLoading(false)
+        }
+      }
+    }, MENU_DEBOUNCE_MS)
+
+    return () => {
+      if (menuDebounceRef.current !== null) {
+        window.clearTimeout(menuDebounceRef.current)
+      }
+    }
+  }, [search, activeCategory, foodCategoryNames])
+
+  useEffect(() => {
+    if (categoryOrderDebounceRef.current !== null) {
+      window.clearTimeout(categoryOrderDebounceRef.current)
+    }
+
+    if (!pendingCategoryOrder || pendingCategoryOrder.length === 0) {
+      return
+    }
+
+    categoryOrderDebounceRef.current = window.setTimeout(async () => {
+      try {
+        const missingIdCategory = pendingCategoryOrder.find((categoryName) => !categoryIdMap[categoryName])
+        if (missingIdCategory) {
+          throw new Error(`Missing category id for ${missingIdCategory}`)
+        }
+
+        for (let index = 0; index < pendingCategoryOrder.length; index += 1) {
+          const categoryName = pendingCategoryOrder[index]
+          const categoryId = categoryIdMap[categoryName]
+          const response = await categoryService.updateDisplayOrder(categoryId, index + 1)
+
+          if (!response.success) {
+            throw new Error(response.error || `Failed to update ${categoryName}`)
+          }
+        }
+
+        await loadCategories()
+        showToast('Category order saved')
+      } catch (error) {
+        console.error('Error saving category order:', error)
+        showToast('Failed to save category order')
+        await loadCategories()
+      } finally {
+        setPendingCategoryOrder(null)
+      }
+    }, CATEGORY_ORDER_DEBOUNCE_MS)
+
+    return () => {
+      if (categoryOrderDebounceRef.current !== null) {
+        window.clearTimeout(categoryOrderDebounceRef.current)
+      }
+    }
+  }, [pendingCategoryOrder, categoryIdMap])
+
   const categoryCounts = useMemo(() => {
     return categories.reduce<Record<string, number>>((acc, category) => {
+      const modeFiltered = foodItems.filter((item: MenuItem) => 
+        (serviceMode === 'Dine-in' && item.availableDineIn) ||
+        (serviceMode === 'Takeaway' && item.availableTakeaway) ||
+        (serviceMode === 'Delivery' && item.availableDelivery)
+      )
+
       acc[category] = category === 'All Items'
-        ? foodItems.length
-        : foodItems.filter((item) => item.category === category).length
+        ? modeFiltered.length
+        : modeFiltered.filter((item: MenuItem) => item.category === category).length
       return acc
     }, {})
-  }, [categories, foodItems])
+  }, [categories, foodItems, serviceMode])
 
   const filteredMenu = useMemo(() => {
     const q = search.trim().toLowerCase()
-    return foodItems.filter((item) => {
+    return foodItems.filter((item: MenuItem) => {
       const inCategory = activeCategory === 'All Items' || item.category === activeCategory
       const inSearch =
         item.name.toLowerCase().includes(q) ||
         item.category.toLowerCase().includes(q)
-      return inCategory && inSearch
+      
+      const isAvailable = 
+        (serviceMode === 'Dine-in' && item.availableDineIn) ||
+        (serviceMode === 'Takeaway' && item.availableTakeaway) ||
+        (serviceMode === 'Delivery' && item.availableDelivery)
+
+      return inCategory && inSearch && isAvailable
     })
-  }, [activeCategory, search, foodItems])
+  }, [activeCategory, search, foodItems, serviceMode])
 
   const subtotal = useMemo(
     () => cart.reduce((sum, cartItem) => sum + cartItem.item.price * cartItem.qty, 0),
@@ -510,10 +699,6 @@ const BillingPOS: React.FC = () => {
         return
       }
 
-      const newTable = response.data
-      const newTableName = newTable.tableName || newTable.name || normalizedName
-      const newTableId = newTable.tableID || newTable.id
-
       const nextMeta: TableMeta = {
         seats: 4,
         status: 'available',
@@ -523,18 +708,31 @@ const BillingPOS: React.FC = () => {
       }
 
       const currentOrder = buildCurrentTableOrder()
-      setTableOptions((prev) => [...prev, newTableName])
-      setTableIdMap((prev) => ({ ...prev, [newTableName]: newTableId }))
+      setTableOptions((prev) => [...prev, normalizedName])
       setTableOrders((prevOrders) => ({
         ...prevOrders,
         [selectedTable]: currentOrder,
-        [newTableName]: { ...EMPTY_TABLE_ORDER, cart: [] },
+        [normalizedName]: { ...EMPTY_TABLE_ORDER, cart: [] },
       }))
-      setTableMeta((prevMeta) => ({ ...prevMeta, [newTableName]: nextMeta }))
+      setTableMeta((prevMeta) => ({ ...prevMeta, [normalizedName]: nextMeta }))
       applyTableOrder({ ...EMPTY_TABLE_ORDER, cart: [] })
-      setSelectedTable(newTableName)
-      showToast(`${newTableName} added`)
+      setSelectedTable(normalizedName)
+      showToast(`${normalizedName} added`)
       setShowAddTableModal(false)
+
+      // Re-fetch tables to get correct IDs from backend
+      const refreshResponse = await tableService.getAllTables()
+      if (refreshResponse.success) {
+        const freshTables: TableItem[] = refreshResponse.data?.details || refreshResponse.data?.data || []
+        const activeFreshTables = freshTables.filter((t: any) => t.is_active !== false && t.isActive !== false)
+        if (activeFreshTables.length > 0) {
+          const freshIdMap: Record<string, number> = {}
+          activeFreshTables.forEach((t: TableItem) => {
+            freshIdMap[t.tableName] = t.tableID
+          })
+          setTableIdMap(freshIdMap)
+        }
+      }
     } catch (error) {
       console.error('Error creating table:', error)
       showToast('Error creating table')
@@ -803,17 +1001,94 @@ const BillingPOS: React.FC = () => {
     setOrderNumber((prev) => prev + 1)
   }
 
+  const handleCategoryDragStart = (event: React.DragEvent<HTMLButtonElement>, category: string) => {
+    if (category === 'All Items') return
+    event.dataTransfer.effectAllowed = 'move'
+    event.dataTransfer.setData('text/plain', category)
+    dragStartCategoriesRef.current = categories
+    setDraggingCategory(category)
+  }
+
+  const handleCategoryDragOver = (event: React.DragEvent<HTMLButtonElement>, category: string) => {
+    if (!draggingCategory || category === 'All Items' || category === draggingCategory) return
+    event.preventDefault()
+    event.dataTransfer.dropEffect = 'move'
+
+    const rect = event.currentTarget.getBoundingClientRect()
+    const isBefore = event.clientX < rect.left + rect.width / 2
+    const targetPosition: 'before' | 'after' = isBefore ? 'before' : 'after'
+
+    setCategories((prev) => {
+      const pinned = prev.filter((tab) => tab === 'All Items')
+      const movable = prev.filter((tab) => tab !== 'All Items')
+      const fromIndex = movable.indexOf(draggingCategory)
+      const targetIndex = movable.indexOf(category)
+
+      if (fromIndex === -1 || targetIndex === -1) return prev
+
+      let insertionIndex = targetPosition === 'before' ? targetIndex : targetIndex + 1
+
+      if (fromIndex < insertionIndex) {
+        insertionIndex -= 1
+      }
+
+      if (fromIndex === insertionIndex) return prev
+
+      const nextMovable = [...movable]
+      const [movedCategory] = nextMovable.splice(fromIndex, 1)
+      nextMovable.splice(insertionIndex, 0, movedCategory)
+
+      const nextCategories = [...pinned, ...nextMovable]
+      categoriesRef.current = nextCategories
+      localStorage.setItem(
+        CATEGORY_ORDER_STORAGE_KEY,
+        JSON.stringify(nextCategories.filter((tab) => tab !== 'All Items')),
+      )
+      return nextCategories
+    })
+
+    setDropTargetCategory(category)
+    setDropTargetPosition(targetPosition)
+  }
+
+  const handleCategoryDrop = (event: React.DragEvent<HTMLButtonElement>) => {
+    event.preventDefault()
+
+    const latestCategories = categoriesRef.current
+    const savedCategories = dragStartCategoriesRef.current
+    setDraggingCategory(null)
+    setDropTargetCategory(null)
+    setDropTargetPosition(null)
+
+    void (async () => {
+      const movableCategories = latestCategories.filter((category) => category !== 'All Items')
+      const originalMovableCategories = savedCategories.filter((category) => category !== 'All Items')
+
+      if (movableCategories.length === 0 || movableCategories.join('|') === originalMovableCategories.join('|')) {
+        return
+      }
+
+      setPendingCategoryOrder(movableCategories)
+    })()
+  }
+
+  const handleCategoryDragEnd = () => {
+    setDraggingCategory(null)
+    setDropTargetCategory(null)
+    setDropTargetPosition(null)
+  }
+
   return (
-    <div className="pos-page">
-      <div className="pos-header">
-        <div className="pos-header-left">
-          <h1 className="pos-title">POS / Billing</h1>
-          <div className="pos-online-badge">
-            <span className="pos-online-dot" />
+    <div className="db-page">
+      <div className="db-header">
+        <div className="db-header-left">
+          <h1 className="db-title">POS / Billing</h1>
+          <div className="db-online-badge">
+            <span className="db-online-dot" />
             ONLINE & SYNCED
           </div>
         </div>
-        <div className="pos-mode-tabs" role="tablist" aria-label="Service mode">
+        <div className="pos-mode-tabs" role="tablist" aria-label="Service mode" style={{ margin: '0 auto', flexShrink: 0 }}>
           {SERVICE_MODES.map((mode) => (
             <button
               key={mode}
@@ -826,24 +1101,24 @@ const BillingPOS: React.FC = () => {
             </button>
           ))}
         </div>
-        <div className="pos-header-right">
-          <button className="pos-bell-btn" type="button" aria-label="Notifications">
-            <BellIcon />
+        <div className="db-header-right">
+          <button className="db-bell-btn" type="button" aria-label="Notifications">
+            <Bell size={18} />
           </button>
-          <div className="pos-user-menu-wrap" ref={userMenuRef}>
+          <div className="db-dropdown-container" ref={userMenuRef}>
             <button
-              className="pos-user-pill"
+              className="db-user-pill"
               type="button"
               onClick={() => setShowUserMenu((prev) => !prev)}
               aria-expanded={showUserMenu ? "true" : "false"}
               aria-haspopup="menu"
             >
-              <div className="pos-user-avatar">SJ</div>
-              <div className="pos-user-info">
-                <div className="pos-user-name">Sarah Jenkins</div>
-                <div className="pos-user-role">Manager · Main Branch</div>
+              <div className="db-user-avatar">SJ</div>
+              <div className="db-user-info">
+                <div className="db-user-name">Sarah Jenkins</div>
+                <div className="db-user-role">Manager · Main Branch</div>
               </div>
-              <ChevronDownIcon />
+              <ChevronDown size={14} />
             </button>
 
             {showUserMenu && (
@@ -860,7 +1135,8 @@ const BillingPOS: React.FC = () => {
         </div>
       </div>
 
-      <div className="pos-main-grid">
+      <div className="db-main-content" style={{ padding: '24px 32px' }}>
+        <div className="pos-main-grid">
         <section className="pos-catalog-panel">
           <div className="pos-catalog-toolbar">
             <div className="pos-search-wrap">
@@ -879,13 +1155,24 @@ const BillingPOS: React.FC = () => {
             {categories.map((category) => (
               <button
                 key={category}
-                className={`pos-category-tab${activeCategory === category ? ' active' : ''}`}
+                className={`pos-category-tab${activeCategory === category ? ' active' : ''}${draggingCategory === category ? ' dragging' : ''}${dropTargetCategory === category ? ' drop-target' : ''}${dropTargetCategory === category && dropTargetPosition === 'before' ? ' drop-before' : ''}${dropTargetCategory === category && dropTargetPosition === 'after' ? ' drop-after' : ''}`}
                 onClick={() => setActiveCategory(category)}
+                draggable={category !== 'All Items'}
+                onDragStart={(event) => handleCategoryDragStart(event, category)}
+                onDragOver={(event) => handleCategoryDragOver(event, category)}
+                onDrop={handleCategoryDrop}
+                onDragEnd={handleCategoryDragEnd}
                 role="tab"
                 aria-selected={activeCategory === category ? "true" : "false"}
+                aria-grabbed={draggingCategory === category ? 'true' : 'false'}
               >
+                {category !== 'All Items' && (
+                  <span className="pos-category-drag-icon" aria-hidden="true">
+                    <GripVertical size={12} />
+                  </span>
+                )}
                 {category}
-                <span>{categoryCounts[category]}</span>
+                <span className="pos-category-count">{categoryCounts[category]}</span>
               </button>
             ))}
           </div>
@@ -1353,6 +1640,7 @@ const BillingPOS: React.FC = () => {
           </div>
         </div>
       )}
+      </div>
     </div>
   )
 }
