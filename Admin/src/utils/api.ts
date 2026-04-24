@@ -3,7 +3,16 @@
 // ========================================
 
 // Base URL Configuration
-const BASE_URL = (import.meta.env.VITE_API_BASE_URL || 'http://15.206.117.213:8083').replace(/\/+$/, '')
+const getBaseUrl = () => {
+  try {
+    return (import.meta as any).env?.VITE_API_BASE_URL || 'http://15.206.117.213:8083'
+  } catch (e) {
+    return 'http://15.206.117.213:8083'
+  }
+}
+
+const BASE_URL = getBaseUrl().replace(/\/+$/, '')
+
 const API_PREFIX = '/nanoApp/api'
 const API_VERSION = '/v1'
 
@@ -22,6 +31,7 @@ export const API_ENDPOINTS = {
   FOOD_ITEMS: `${BASE_URL}${API_PREFIX}${API_VERSION}/food-items`,
   TABLES: `${BASE_URL}/nanoApp/dineIn`,
   STAFF: `${BASE_URL}${API_PREFIX}${API_VERSION}/staff`,
+  SHIFTS: `${BASE_URL}${API_PREFIX}${API_VERSION}/shifts`,
 }
 
 // ========================================
@@ -262,6 +272,47 @@ export const staffAPI = {
 
   getAll: async () => {
     return apiCall(API_ENDPOINTS.STAFF, {
+      method: 'GET',
+    })
+  },
+
+  getById: async (id: number | string) => {
+    return apiCall(`${API_ENDPOINTS.STAFF}/${id}`, {
+      method: 'GET',
+    })
+  },
+
+  // PUT /staff/:id — JSON body only (no file)
+  update: async (id: number | string, data: Record<string, any>) => {
+    return apiCall(`${API_ENDPOINTS.STAFF}/${id}`, {
+      method: 'PUT',
+      body: data,
+    })
+  },
+
+  // PATCH /staff/:id/avatar — multipart file upload
+  updateAvatar: async (id: number | string, file: File) => {
+    const formData = new FormData()
+    formData.append('file', file)
+    return apiCall(`${API_ENDPOINTS.STAFF}/${id}/avatar`, {
+      method: 'PATCH',
+      body: formData,
+    })
+  },
+
+  delete: async (id: number | string) => {
+    return apiCall(`${API_ENDPOINTS.STAFF}/${id}`, {
+      method: 'DELETE',
+    })
+  },
+}
+
+// ========================================
+// Shift API Functions
+// ========================================
+export const shiftAPI = {
+  getAll: async () => {
+    return apiCall(API_ENDPOINTS.SHIFTS, {
       method: 'GET',
     })
   },
