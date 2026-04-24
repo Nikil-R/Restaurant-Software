@@ -4,6 +4,7 @@ import { Bell, ChevronDown, GripVertical, Search, User, UserPlus } from 'lucide-
 import { foodItemService } from '../services/foodItemService'
 import { categoryService, CategoryType } from '../services/categoryService'
 import { tableService, TableItem } from '../services/tableService'
+import { orderService, OrderType as ApiOrderType, PaymentMethod as ApiPaymentMethod, OrderStatus, AddressLabel } from '../services/orderService'
 
 type ServiceMode = 'Dine-in' | 'Takeaway' | 'Delivery'
 type PaymentMethod = 'Cash' | 'UPI' | 'Card'
@@ -283,6 +284,7 @@ const BillingPOS: React.FC = () => {
   const [splitPrimaryAmountDraft, setSplitPrimaryAmountDraft] = useState('0')
   const [showSplitPanel, setShowSplitPanel] = useState(false)
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('Cash')
+  const [isPaying, setIsPaying] = useState(false)
   const [tableOrders, setTableOrders] = useState<Record<string, TableOrderState>>({
     [DEFAULT_TABLE]: {
       cart: [],
@@ -937,7 +939,7 @@ const BillingPOS: React.FC = () => {
     navigate('/', { replace: true })
   }
 
-  const handlePay = () => {
+  const handlePay = async () => {
     if (cart.length === 0) {
       showToast('Cart is empty')
       return
@@ -976,29 +978,79 @@ const BillingPOS: React.FC = () => {
       return
     }
 
-    showToast('Payment completed')
+    setIsPaying(true)
+    
+    try {
+      // Map ServiceMode to ApiOrderType
+      const apiOrderType = serviceMode === 'Dine-in' ? ApiOrderType.DINE_IN :
+                          serviceMode === 'Takeaway' ? ApiOrderType.TAKEAWAY :
+                          ApiOrderType.DELIVERY;
 
-    setCart([])
-    setDiscountPercent(0)
-    setDiscountDraft('0')
-    setShowSplitPanel(false)
-    setSplitPrimaryMethod('UPI')
-    setSplitSecondaryMethod('Cash')
-    setSplitPrimaryAmountDraft('0')
-    setTakeawayName('')
-    setDeliveryCustomerName('')
-    setDeliveryCustomerNumber('')
-    setDeliveryCityPinCode('')
-    setDeliveryLabel('Home')
-    setDeliveryHouseBlock('')
-    setDeliveryLandmark('')
-    setDeliveryStreet('')
-    setDeliveryLocality('')
-    setTableOrders((prev) => ({
-      ...prev,
-      [selectedTable]: { ...EMPTY_TABLE_ORDER, cart: [] },
-    }))
-    setOrderNumber((prev) => prev + 1)
+      // Map PaymentMethod to ApiPaymentMethod
+      const apiPaymentMethod = showSplitPanel ? ApiPaymentMethod.SPLIT :
+                              paymentMethod === 'Cash' ? ApiPaymentMethod.CASH :
+                              paymentMethod === 'UPI' ? ApiPaymentMethod.UPI :
+                              ApiPaymentMethod.CARD;
+
+      // Construct Order Data
+      const orderData = {
+        orderType: apiOrderType,
+        name: serviceMode === 'Dine-in' ? 'Walk-In Customer' :
+              serviceMode === 'Takeaway' ? takeawayName :
+              deliveryCustomerName,
+        phoneNumber: serviceMode === 'Delivery' ? deliveryCustomerNumber : undefined,
+        dineInId: serviceMode === 'Dine-in' ? tableIdMap[selectedTable] : undefined,
+        addressLabel: serviceMode === 'Delivery' ? 
+                      (deliveryLabel === 'Work' ? AddressLabel.WORK : AddressLabel.HOME) : 
+                      undefined,
+        houseNo: serviceMode === 'Delivery' ? deliveryHouseBlock : undefined,
+        street: serviceMode === 'Delivery' ? deliveryStreet : undefined,
+        area_name: serviceMode === 'Delivery' ? `${deliveryLandmark}, ${deliveryLocality}` : undefined,
+        pincode: serviceMode === 'Delivery' ? parseInt(deliveryCityPinCode, 10) : undefined,
+        paymentMethod: apiPaymentMethod,
+        discount: discountAmount,
+        orderStatus: OrderStatus.ACCEPTED,
+        orderItemReqdtos: cart.map(cartItem => ({
+          foodItemId: cartItem.item.id,
+          quantity: cartItem.qty
+        }))
+      };
+
+      const response = await orderService.createOrder(orderData);
+
+      if (response.success) {
+        showToast('Order created successfully')
+        
+        setCart([])
+        setDiscountPercent(0)
+        setDiscountDraft('0')
+        setShowSplitPanel(false)
+        setSplitPrimaryMethod('UPI')
+        setSplitSecondaryMethod('Cash')
+        setSplitPrimaryAmountDraft('0')
+        setTakeawayName('')
+        setDeliveryCustomerName('')
+        setDeliveryCustomerNumber('')
+        setDeliveryCityPinCode('')
+        setDeliveryLabel('Home')
+        setDeliveryHouseBlock('')
+        setDeliveryLandmark('')
+        setDeliveryStreet('')
+        setDeliveryLocality('')
+        setTableOrders((prev) => ({
+          ...prev,
+          [selectedTable]: { ...EMPTY_TABLE_ORDER, cart: [] },
+        }))
+        setOrderNumber((prev) => prev + 1)
+      } else {
+        showToast(response.error || 'Failed to create order')
+      }
+    } catch (error) {
+      console.error('Error during payment:', error)
+      showToast('Error processing payment')
+    } finally {
+      setIsPaying(false)
+    }
   }
 
   const handleCategoryDragStart = (event: React.DragEvent<HTMLButtonElement>, category: string) => {
@@ -1531,7 +1583,13 @@ const BillingPOS: React.FC = () => {
             </div>
 
             <div className="pos-action-row">
-              <button className="pos-primary" onClick={handlePay}>Pay</button>
+              <button 
+                className="pos-primary" 
+                onClick={handlePay} 
+                disabled={isPaying}
+              >
+                {isPaying ? 'Processing...' : 'Pay'}
+              </button>
             </div>
           </div>
 
