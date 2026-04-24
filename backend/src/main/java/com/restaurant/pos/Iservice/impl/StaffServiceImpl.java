@@ -216,8 +216,14 @@ public class StaffServiceImpl implements IStaffService {
 			existingStaff.setPhoneNumber(staffUpdateRequestDto.getPhoneNumber());
 		}
 
-		if (staffUpdateRequestDto.getIsActive() != null)
+		if (staffUpdateRequestDto.getIsActive() != null) {
 			existingStaff.setIsActive(staffUpdateRequestDto.getIsActive());
+			if (Boolean.FALSE.equals(staffUpdateRequestDto.getIsActive())) {
+				existingStaff.setStatus(null);
+			} else if (Boolean.TRUE.equals(staffUpdateRequestDto.getIsActive()) && existingStaff.getStatus() == null) {
+				existingStaff.setStatus(StaffStatus.OFF_SHIFT);
+			}
+		}
 
 		// Handle shifts update if provided
 		if (staffUpdateRequestDto.getShifts() != null && !staffUpdateRequestDto.getShifts().trim().isEmpty()) {
@@ -267,8 +273,9 @@ public class StaffServiceImpl implements IStaffService {
 		Staff existingStaff = staffRepository.findByStaffIdAndIsActiveTrue(staffId)
 				.orElseThrow(() -> new StaffNotFoundException("Staff not found with ID: " + staffId));
 
-		// Soft delete — set isActive to false
+		// Soft delete — set isActive to false and clear status
 		existingStaff.setIsActive(false);
+		existingStaff.setStatus(null);
 		staffRepository.save(existingStaff);
 
 		StaffResponseWithMessageDto response = new StaffResponseWithMessageDto();

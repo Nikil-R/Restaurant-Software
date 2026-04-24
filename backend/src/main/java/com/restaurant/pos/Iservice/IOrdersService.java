@@ -6,4 +6,6 @@ import com.restaurant.pos.ResponseDto.OrdersMessResponseDto;
 public interface IOrdersService {
 	
 	OrdersMessResponseDto createOrder(OrdersRequestDto orderRequestDto);
+	
+//	getAllOrders();
 }

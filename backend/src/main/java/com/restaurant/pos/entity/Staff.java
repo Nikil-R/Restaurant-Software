@@ -39,7 +39,7 @@ public class Staff {
 	private Staffroles role; // Senior Cashier, Store Manager,Employee
 
 	@Enumerated(EnumType.STRING)
-	@Column(nullable = false, columnDefinition = "VARCHAR(255)")
+	@Column(nullable = true, columnDefinition = "VARCHAR(255)")
 	private StaffStatus status; // ON_SHIFT, OFF_SHIFT, ON_LEAVE
 
 	@Column(nullable = false)
@@ -49,7 +49,6 @@ public class Staff {
 	private Boolean isActive = true; // soft delete
 
 	//RelationShip (1)Staff -----> (M)Shift
-	@Column(name ="Shift_id")
 	@OneToMany(mappedBy = "staff",fetch = FetchType.LAZY,cascade = CascadeType.ALL, orphanRemoval = true)
 	List<Shift> lisOfShift;
 	

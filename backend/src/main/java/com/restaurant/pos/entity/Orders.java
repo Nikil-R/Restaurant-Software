@@ -1,5 +1,6 @@
 package com.restaurant.pos.entity;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -54,6 +55,8 @@ public class Orders {
 	private String areaName;
 
 	private Integer pincode;
+
+	private BigDecimal discount;
 
 	@Enumerated(EnumType.STRING)
 	@Column(name = "payment_method")
@@ -257,4 +260,13 @@ public class Orders {
 	public void setAddressLabel(addressLabel addressLabel2) {
 		this.addressLabel = addressLabel2;
 	}
+
+	public BigDecimal getDiscount() {
+		return discount;
+	}
+
+	public void setDiscount(BigDecimal discount) {
+		this.discount = discount;
+	}
+
 }
