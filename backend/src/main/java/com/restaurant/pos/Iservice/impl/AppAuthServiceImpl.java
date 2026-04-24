@@ -10,7 +10,8 @@ import com.restaurant.pos.entity.ForgotPasswordToken;
 import com.restaurant.pos.entity.SignUpUser;
 import com.restaurant.pos.repository.ForgotPasswordTokenRepository;
 import com.restaurant.pos.repository.SignUpUserRepository;
-import lombok.extern.slf4j.Slf4j;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -22,8 +23,9 @@ import java.util.Random;
 import java.util.UUID;
 
 @Service
-@Slf4j
 public class AppAuthServiceImpl implements AppAuthService {
+
+    private static final Logger log = LoggerFactory.getLogger(AppAuthServiceImpl.class);
 
     @Autowired
     private SignUpUserRepository userRepository;
@@ -44,11 +46,7 @@ public class AppAuthServiceImpl implements AppAuthService {
         Optional<SignUpUser> user = userRepository.findByEmail(email);
 
         if (user.isEmpty()) {
-            return ApiResponse.<OtpSendResponseData>builder()
-                    .success(false)
-                    .message("Email not found.")
-                    .statusCode(404)
-                    .build();
+            return new ApiResponse<OtpSendResponseData>(false, null, "Email not found.", 404);
         }
 
         String otp = generateOtp();
@@ -61,19 +59,10 @@ public class AppAuthServiceImpl implements AppAuthService {
             emailService.sendOtpEmail(email, otp);
         } catch (Exception e) {
             log.error("Failed to send email to {}", email, e);
-            return ApiResponse.<OtpSendResponseData>builder()
-                    .success(false)
-                    .message("Failed to send OTP email.")
-                    .statusCode(500)
-                    .build();
+            return new ApiResponse<OtpSendResponseData>(false, null, "Failed to send OTP email.", 500);
         }
 
-        return ApiResponse.<OtpSendResponseData>builder()
-                .success(true)
-                .data(new OtpSendResponseData(10, maskEmail(email)))
-                .message("OTP has been sent to your email address.")
-                .statusCode(200)
-                .build();
+        return new ApiResponse<OtpSendResponseData>(true, new OtpSendResponseData(10, maskEmail(email)), "OTP has been sent to your email address.", 200);
     }
 
     @Override
@@ -82,20 +71,12 @@ public class AppAuthServiceImpl implements AppAuthService {
         Optional<ForgotPasswordToken> tokenOpt = tokenRepository.findByEmail(request.getEmail());
 
         if (tokenOpt.isEmpty() || !tokenOpt.get().getOtp().equals(request.getOtp())) {
-            return ApiResponse.<OtpVerifyResponseData>builder()
-                    .success(false)
-                    .message("Invalid OTP.")
-                    .statusCode(400)
-                    .build();
+            return new ApiResponse<OtpVerifyResponseData>(false, null, "Invalid OTP.", 400);
         }
 
         ForgotPasswordToken token = tokenOpt.get();
         if (token.getOtpExpiry().isBefore(LocalDateTime.now())) {
-            return ApiResponse.<OtpVerifyResponseData>builder()
-                    .success(false)
-                    .message("OTP has expired.")
-                    .statusCode(400)
-                    .build();
+            return new ApiResponse<OtpVerifyResponseData>(false, null, "OTP has expired.", 400);
         }
 
         String resetToken = UUID.randomUUID().toString() + "-" + System.currentTimeMillis();
@@ -104,16 +85,7 @@ public class AppAuthServiceImpl implements AppAuthService {
         token.setIsOtpVerified(true);
         tokenRepository.save(token);
 
-        return ApiResponse.<OtpVerifyResponseData>builder()
-                .success(true)
-                .data(OtpVerifyResponseData.builder()
-                        .resetToken(resetToken)
-                        .tokenExpiryMinutes(15)
-                        .email(maskEmail(request.getEmail()))
-                        .build())
-                .message("OTP verified successfully.")
-                .statusCode(200)
-                .build();
+        return new ApiResponse<OtpVerifyResponseData>(true, new OtpVerifyResponseData(resetToken, 15, maskEmail(request.getEmail())), "OTP verified successfully.", 200);
     }
 
     @Override
@@ -122,20 +94,12 @@ public class AppAuthServiceImpl implements AppAuthService {
         Optional<ForgotPasswordToken> tokenOpt = tokenRepository.findByResetToken(request.getResetToken());
 
         if (tokenOpt.isEmpty() || !tokenOpt.get().getIsOtpVerified()) {
-            return ApiResponse.<ResetPasswordResponseData>builder()
-                    .success(false)
-                    .message("Invalid or unverified reset token.")
-                    .statusCode(400)
-                    .build();
+            return new ApiResponse<ResetPasswordResponseData>(false, null, "Invalid or unverified reset token.", 400);
         }
 
         ForgotPasswordToken token = tokenOpt.get();
         if (token.getTokenExpiry().isBefore(LocalDateTime.now())) {
-            return ApiResponse.<ResetPasswordResponseData>builder()
-                    .success(false)
-                    .message("Reset token has expired.")
-                    .statusCode(400)
-                    .build();
+            return new ApiResponse<ResetPasswordResponseData>(false, null, "Reset token has expired.", 400);
         }
 
         Optional<SignUpUser> userOpt = userRepository.findByEmail(token.getEmail());
@@ -145,19 +109,10 @@ public class AppAuthServiceImpl implements AppAuthService {
             userRepository.save(user);
             tokenRepository.delete(token); // Cleanup after success
 
-            return ApiResponse.<ResetPasswordResponseData>builder()
-                    .success(true)
-                    .data(new ResetPasswordResponseData(maskEmail(token.getEmail())))
-                    .message("Password has been reset successfully. Please login with your new password.")
-                    .statusCode(200)
-                    .build();
+            return new ApiResponse<ResetPasswordResponseData>(true, new ResetPasswordResponseData(maskEmail(token.getEmail())), "Password has been reset successfully. Please login with your new password.", 200);
         }
 
-        return ApiResponse.<ResetPasswordResponseData>builder()
-                .success(false)
-                .message("User not found.")
-                .statusCode(404)
-                .build();
+        return new ApiResponse<ResetPasswordResponseData>(false, null, "User not found.", 404);
     }
 
     private String generateOtp() {
