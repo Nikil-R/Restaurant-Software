@@ -54,7 +54,7 @@ public class DineInServiceImpl implements IDineInService {
 
 		List<DineIn> dineInLis = DineInrepo.findByIsActiveTrue();
 		for (DineIn c : dineInLis) {
-			detailsList.add(new DineInDetailsDto(c.getDineIn_Id(), c.getName()));
+			detailsList.add(new DineInDetailsDto(c.getDineIn_Id(), c.getName(), c.getIsOccupied()));
 		}
 		
 		DineInListResponseDto response = new DineInListResponseDto();
