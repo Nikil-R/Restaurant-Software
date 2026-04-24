@@ -35,6 +35,7 @@ export const API_ENDPOINTS = {
   TABLES: `${BASE_URL}/nanoApp/dineIn`,
   STAFF: `${BASE_URL}${API_PREFIX}${API_VERSION}/staff`,
   SHIFTS: `${BASE_URL}${API_PREFIX}${API_VERSION}/shifts`,
+  ORDERS: `${BASE_URL}${API_PREFIX}/orders`,
 }
 
 // ========================================
