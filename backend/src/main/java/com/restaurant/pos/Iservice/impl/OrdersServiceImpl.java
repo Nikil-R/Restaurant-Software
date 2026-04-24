@@ -129,18 +129,32 @@ public class OrdersServiceImpl implements IOrdersService {
 		// Financial calculations using BigDecimal for precision
 		BigDecimal bdSubTotal = BigDecimal.valueOf(subTotal);
 		BigDecimal bdTaxPercentage = BigDecimal.valueOf(this.taxPercentage);
-		
-		// Tax = Subtotal * (TaxPercentage / 100)
-		BigDecimal bdTaxAmount = bdSubTotal.multiply(bdTaxPercentage)
-				.divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
 
+		// Tax = Subtotal * (TaxPercentage / 100)
+		BigDecimal bdTaxAmount = bdSubTotal.multiply(bdTaxPercentage).divide(BigDecimal.valueOf(100), 2,
+				RoundingMode.HALF_UP);
+
+		// Handle Discount safely
 		BigDecimal discountInWholeNumber = orderRequestDto.getDiscount();
-		BigDecimal discountPercen = discountInWholeNumber
-				.divide(BigDecimal.valueOf(100),2, RoundingMode.HALF_UP);
-		
+		if (discountInWholeNumber == null) {
+			discountInWholeNumber = BigDecimal.ZERO;
+		}
+
+		// Cap discount at 100% to prevent negative totals
+		if (discountInWholeNumber.compareTo(BigDecimal.valueOf(100)) > 0) {
+			discountInWholeNumber = BigDecimal.valueOf(100);
+		}
+
+		BigDecimal discountPercen = discountInWholeNumber.divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
+
 		BigDecimal discountAmount = bdSubTotal.multiply(discountPercen);
-		
+
+		// Subtract discount and ensure it doesn't go below zero
 		bdSubTotal = bdSubTotal.subtract(discountAmount);
+		if (bdSubTotal.compareTo(BigDecimal.ZERO) < 0) {
+			bdSubTotal = BigDecimal.ZERO;
+		}
+
 		BigDecimal bdGrandTotal = bdSubTotal.add(bdTaxAmount); // subTotal+taxAmount
 
 		order.setDiscount(discountInWholeNumber);
