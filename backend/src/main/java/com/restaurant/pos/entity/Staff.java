@@ -50,7 +50,7 @@ public class Staff {
 
 	//RelationShip (1)Staff -----> (M)Shift
 	@Column(name ="Shift_id")
-	@OneToMany(mappedBy = "staff",fetch = FetchType.LAZY,cascade = CascadeType.ALL)
+	@OneToMany(mappedBy = "staff",fetch = FetchType.LAZY,cascade = CascadeType.ALL, orphanRemoval = true)
 	List<Shift> lisOfShift;
 	
 	
