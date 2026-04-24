@@ -34,12 +34,12 @@ public class StaffStatusScheduler {
 			return;
 		}
 
-		DayOfWeek currentDay = LocalDate.now().getDayOfWeek();
+		DayOfWeek currentDay = LocalDate.now(ZoneId.of("Asia/Kolkata")).getDayOfWeek();
 		String todayString = currentDay.name(); // e.g., MONDAY, TUESDAY
 		
 		// If your JVM is in a different timezone than your database/local computer, 
 		// LocalTime.now() might be completely off. (e.g. UTC instead of IST)
-		LocalTime currentTime = LocalTime.now();
+		LocalTime currentTime = LocalTime.now(ZoneId.of("Asia/Kolkata"));
         System.out.println("Scheduler Run: Checking Staff Shifts at Day = " + todayString + " | Time = " + currentTime);
 
 		for (Staff staff : allStaff) {

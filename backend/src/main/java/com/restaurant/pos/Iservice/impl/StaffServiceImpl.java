@@ -93,6 +93,7 @@ public class StaffServiceImpl implements IStaffService {
 					shift.setShiftDay(shiftReq.getShiftDay());
 					shift.setStartTime(shiftReq.getStartTime());
 					shift.setEndTime(shiftReq.getEndTime());
+					shift.setStaffName(staff.getName()); // Set staffName for DB visibility
 					shift.setIsActive(true);
 					staffShifts.add(shift);
 				}
@@ -239,6 +240,7 @@ public class StaffServiceImpl implements IStaffService {
 					shift.setShiftDay(shiftReq.getShiftDay());
 					shift.setStartTime(shiftReq.getStartTime());
 					shift.setEndTime(shiftReq.getEndTime());
+					shift.setStaffName(existingStaff.getName()); // Set staffName for DB visibility
 					shift.setIsActive(true);
 					existingStaff.getLisOfShift().add(shift);
 				}

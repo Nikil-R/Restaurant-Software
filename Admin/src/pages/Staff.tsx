@@ -481,6 +481,8 @@ const Staff: React.FC = () => {
   const statusOptions = ['On Shift', 'Off Shift', 'On Leave'];
 
   const [staffData, setStaffData] = useState<Array<{ staffId: number; name: string; email: string; role: string; status: string; shift: string; perf: string; img: string }>>([])
+  const [shiftsData, setShiftsData] = useState<any[]>([])
+  const [staffLoading, setStaffLoading] = useState(true)
 
   // 3-dot dropdown state
   const [openMenuIndex, setOpenMenuIndex] = useState<number | null>(null)
@@ -497,12 +499,21 @@ const Staff: React.FC = () => {
   const [updateStaffFile, setUpdateStaffFile] = useState<File | null>(null)
   const [updateImagePreview, setUpdateImagePreview] = useState<string | null>(null)
   const [updateSelectedDays, setUpdateSelectedDays] = useState<string[]>([])
+  const [updateShiftDetails, setUpdateShiftDetails] = useState<Record<string, { startTime: string; endTime: string }>>({})
   const updateFileInputRef = useRef<HTMLInputElement>(null)
 
   const toggleUpdateDay = (day: string) => {
-    setUpdateSelectedDays(prev => 
-      prev.includes(day) ? prev.filter(d => d !== day) : [...prev, day]
-    )
+    setUpdateSelectedDays(prev => {
+      if (prev.includes(day)) {
+        return prev.filter(d => d !== day)
+      } else {
+        setUpdateShiftDetails(details => ({
+          ...details,
+          [day]: details[day] || { startTime: '09:00', endTime: '17:00' }
+        }))
+        return [...prev, day]
+      }
+    })
   }
 
   // Delete Confirm Modal State
@@ -511,7 +522,6 @@ const Staff: React.FC = () => {
   const [deleteStaffName, setDeleteStaffName] = useState('')
   const [isDeleting, setIsDeleting] = useState(false)
   const [isUpdating, setIsUpdating] = useState(false)
-  const [staffLoading, setStaffLoading] = useState(true)
 
   // Search and Filter State
   const [searchQuery, setSearchQuery] = useState('')
@@ -590,10 +600,24 @@ const Staff: React.FC = () => {
         const fullData = response.data?.details || response.data?.data || response.data
         if (fullData) {
           setUpdateStaffPhone(fullData.phoneNumber || '')
-          // Map shifts to selected days
+          // Map shifts to selected days and restore timings
           if (Array.isArray(fullData.shifts)) {
-            const days = fullData.shifts.map((sh: any) => sh.shiftDay).filter(Boolean)
-            setUpdateSelectedDays(days)
+            const details: Record<string, { startTime: string; endTime: string }> = {}
+            fullData.shifts.forEach((sh: any) => {
+              if (sh.shiftDay) {
+                const formatTime = (t: any) => {
+                  if (Array.isArray(t)) return `${String(t[0]).padStart(2,'0')}:${String(t[1]).padStart(2,'0')}`
+                  if (typeof t === 'string') return t.substring(0, 5)
+                  return '09:00'
+                }
+                details[sh.shiftDay] = {
+                  startTime: formatTime(sh.startTime),
+                  endTime: formatTime(sh.endTime)
+                }
+              }
+            })
+            setUpdateSelectedDays(Object.keys(details))
+            setUpdateShiftDetails(details)
           }
         }
       }
@@ -632,8 +656,8 @@ const Staff: React.FC = () => {
         status: (updateStaffStatus || 'OFF_SHIFT').replace(' ', '_').toUpperCase(),
         shifts: JSON.stringify(updateSelectedDays.map(day => ({
           shiftDay: day,
-          startTime: '09:00:00',
-          endTime: '17:00:00',
+          startTime: (updateShiftDetails[day]?.startTime || '09:00') + ':00',
+          endTime: (updateShiftDetails[day]?.endTime || '17:00') + ':00',
         }))),
       })
 
@@ -692,65 +716,81 @@ const Staff: React.FC = () => {
         staffService.getAllShifts(),
       ])
 
-      // Build a map of staffName -> today's shift string
-      const todayName = new Date().toLocaleDateString('en-US', { weekday: 'long' }) // e.g. "Wednesday"
-      const shiftMap: Record<string, string> = {}
-      let onShiftCount = 0
-      const onShiftRoles: Record<string, number> = {}
+      // Build a map of staffId -> shift details for today
+      const now = new Date()
+      const todayName = now.toLocaleDateString('en-US', { weekday: 'long' })
+      const currentMinutes = now.getHours() * 60 + now.getMinutes()
+      
+      const shiftMap: Record<number, string> = {}
+      const activeStatusMap: Record<number, boolean> = {}
 
       if (shiftsResponse.success) {
         const shiftList = shiftsResponse.data?.shiftList || shiftsResponse.data?.details || shiftsResponse.data?.data || shiftsResponse.data || []
+        setShiftsData(Array.isArray(shiftList) ? shiftList : [])
+        
         ;(Array.isArray(shiftList) ? shiftList : []).forEach((sh: any) => {
           const shiftDay: string = sh.shiftDay || ''
           const isToday = shiftDay.toLowerCase() === todayName.toLowerCase()
-          if (isToday && sh.staffName && sh.isActive !== false) {
-            // Format: "09:00 – 17:00"
+          
+          if (isToday && sh.isActive !== false) {
             const fmt = (t: any) => {
               if (!t) return ''
-              let h = 0
-              let m = '00'
-              if (Array.isArray(t)) {
-                h = t[0]
-                m = String(t[1] || 0).padStart(2, '0')
-              } else if (typeof t === 'string') {
-                const parts = t.split(':')
-                h = parseInt(parts[0])
-                m = parts[1] || '00'
-              } else {
-                return ''
-              }
+              let h = 0, m = '00'
+              if (Array.isArray(t)) { h = t[0]; m = String(t[1] || 0).padStart(2, '0') }
+              else if (typeof t === 'string') { const p = t.split(':'); h = parseInt(p[0]); m = p[1] || '00' }
               const ampm = h >= 12 ? 'PM' : 'AM'
               const h12 = h % 12 || 12
               return `${h12}:${m} ${ampm}`
             }
-            shiftMap[sh.staffName] = `${fmt(sh.startTime)} – ${fmt(sh.endTime)}`
-            onShiftCount++
+
+            const getMin = (t: any) => {
+              if (Array.isArray(t)) return t[0] * 60 + (t[1] || 0)
+              if (typeof t === 'string') { const p = t.split(':').map(Number); return p[0] * 60 + (p[1] || 0) }
+              return 0
+            }
+
+            const startMin = getMin(sh.startTime)
+            const endMin = getMin(sh.endTime)
+            
+            // Store timing string for display
+            shiftMap[sh.staffId] = `${fmt(sh.startTime)} – ${fmt(sh.endTime)}`
+            
+            // Mark as active only if current time is within shift bounds
+            if (currentMinutes >= startMin && currentMinutes <= endMin) {
+              activeStatusMap[sh.staffId] = true
+            }
           }
         })
       }
 
       if (staffResponse.success) {
         const staffList = staffResponse.data?.staffList || staffResponse.data?.details || staffResponse.data?.data || staffResponse.data || []
+        const onShiftRoles: Record<string, number> = {}
         const mapped = (Array.isArray(staffList) ? staffList : []).map((s: any) => {
-          const hasShift = !!shiftMap[s.name]
-          if (hasShift) {
+          const staffId = s.staffId ?? s.id ?? 0
+          const hasTodayShift = !!shiftMap[staffId]
+          const isCurrentlyActive = !!activeStatusMap[staffId]
+          
+          if (isCurrentlyActive) {
             const roleKey = s.role || 'Staff'
             onShiftRoles[roleKey] = (onShiftRoles[roleKey] || 0) + 1
           }
           return {
-            staffId: s.staffId ?? s.id ?? 0,
+            staffId: staffId,
             name: s.name || '',
             email: s.email || '',
             role: s.role || '',
-            status: hasShift ? 'On Shift' : (s.status || 'Off Shift').replace(/_/g, ' ').replace(/\b\w/g, (c: string) => c.toUpperCase()),
-            shift: shiftMap[s.name] || '—',
+            status: isCurrentlyActive ? 'On Shift' : 'Off Shift',
+            shift: shiftMap[staffId] || '—',
             perf: '--',
             img: s.avatarUrl || '',
           }
         })
+        
+        const actualOnShift = mapped.filter(s => s.status === 'On Shift').length
         setStaffData(mapped)
         setTotalStaffCount(mapped.length)
-        setActiveShiftCount(onShiftCount)
+        setActiveShiftCount(actualOnShift)
         
         const summary = Object.entries(onShiftRoles)
           .map(([role, count]) => `${count} ${role.toLowerCase()}${count !== 1 ? 's' : ''}`)
@@ -806,7 +846,7 @@ const Staff: React.FC = () => {
       </div>
       <div className="db-main-content">
         <nav className="staff-nav-tabs">
-          {['Directory', 'Roles & Access', 'Leave Request']
+          {['Directory', 'Shift Schedule', 'Roles & Access', 'Leave Request']
             .filter(tab => userRole === 'Admin' || tab === 'Leave Request')
             .map((tab) => (
               <button key={tab} className={`nav-tab ${activeTab === tab ? 'active' : ''}`} onClick={() => {
@@ -1003,6 +1043,78 @@ const Staff: React.FC = () => {
               </aside>
             </div>
           </>
+        ) : activeTab === 'Shift Schedule' && userRole === 'Admin' ? (
+          <div className="staff-main-layout">
+            <div className="staff-left-pane">
+              <div className="staff-table-wrapper">
+                <div className="table-header-flex">
+                  <h2>Shift Schedule</h2>
+                  <div className="table-header-actions">
+                    <button className="btn-filter" onClick={() => refreshStaffData()}>
+                      <Activity size={14}/> <span>Refresh Status</span>
+                    </button>
+                    <button className="btn-add-staff" onClick={() => setIsAssignShiftModalOpen(true)}><Plus size={14}/> Assign Shift</button>
+                  </div>
+                </div>
+                <table className="staff-data-table">
+                  <thead>
+                    <tr>
+                      <th>Shift ID</th>
+                      <th>Staff Name</th>
+                      <th>Day</th>
+                      <th>Timings</th>
+                      <th>Status</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {shiftsData.map((sh, i) => {
+                      const staff = staffData.find(s => s.staffId === sh.staffId)
+                      const fmt = (t: any) => {
+                        if (!t) return ''
+                        let h = 0, m = '00'
+                        if (Array.isArray(t)) { h = t[0]; m = String(t[1] || 0).padStart(2, '0') }
+                        else if (typeof t === 'string') { const p = t.split(':'); h = parseInt(p[0]); m = p[1] || '00' }
+                        const ampm = h >= 12 ? 'PM' : 'AM'
+                        const h12 = h % 12 || 12
+                        return `${h12}:${m} ${ampm}`
+                      }
+
+                      const now = new Date()
+                      const todayName = now.toLocaleDateString('en-US', { weekday: 'long' })
+                      const currentMinutes = now.getHours() * 60 + now.getMinutes()
+                      const getMin = (t: any) => {
+                        if (Array.isArray(t)) return t[0] * 60 + (t[1] || 0)
+                        if (typeof t === 'string') { const p = t.split(':').map(Number); return p[0] * 60 + (p[1] || 0) }
+                        return 0
+                      }
+
+                      const isToday = (sh.shiftDay || '').toLowerCase() === todayName.toLowerCase()
+                      const isActive = isToday && currentMinutes >= getMin(sh.startTime) && currentMinutes <= getMin(sh.endTime)
+
+                      return (
+                        <tr key={i}>
+                          <td><strong>#{sh.shiftId}</strong></td>
+                          <td>
+                            <div className="cell-employee">
+                              <strong>{staff?.name || 'Unknown Staff'}</strong>
+                              <span className="cell-email">{staff?.role}</span>
+                            </div>
+                          </td>
+                          <td>{sh.shiftDay}</td>
+                          <td><strong>{fmt(sh.startTime)} – {fmt(sh.endTime)}</strong></td>
+                          <td>
+                            <span className={`status-tag ${isActive ? 'on-shift' : 'off-shift'}`}>
+                              {isActive ? 'Active Now' : isToday ? 'Scheduled Today' : 'Upcoming'}
+                            </span>
+                          </td>
+                        </tr>
+                      )
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
         ) : activeTab === 'Roles & Access' && userRole === 'Admin' ? (
           <div className="roles-full-container">
             <div className="roles-access-container">
@@ -1589,9 +1701,25 @@ const Staff: React.FC = () => {
                         </label>
                         {updateSelectedDays.includes(day) && (
                           <div className="time-dropdown-railway">
-                            <input type="time" className="time-select-24" defaultValue="09:00" />
+                            <input 
+                              type="time" 
+                              className="time-select-24" 
+                              value={updateShiftDetails[day]?.startTime || '09:00'} 
+                              onChange={(e) => setUpdateShiftDetails(prev => ({
+                                ...prev,
+                                [day]: { ...(prev[day] || {startTime:'09:00', endTime:'17:00'}), startTime: e.target.value }
+                              }))}
+                            />
                             <span>to</span>
-                            <input type="time" className="time-select-24" defaultValue="17:00" />
+                            <input 
+                              type="time" 
+                              className="time-select-24" 
+                              value={updateShiftDetails[day]?.endTime || '17:00'} 
+                              onChange={(e) => setUpdateShiftDetails(prev => ({
+                                ...prev,
+                                [day]: { ...(prev[day] || {startTime:'09:00', endTime:'17:00'}), endTime: e.target.value }
+                              }))}
+                            />
                           </div>
                         )}
                       </div>
