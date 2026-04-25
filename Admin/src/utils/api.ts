@@ -17,9 +17,9 @@ export const API_ENDPOINTS = {
     SIGNUP: `${BASE_URL}${API_PREFIX}/auth${API_VERSION}/admin/signup`,
     LOGOUT: `${BASE_URL}${API_PREFIX}/auth${API_VERSION}/admin/logout`,
     VERIFY_TOKEN: `${BASE_URL}${API_PREFIX}/auth${API_VERSION}/admin/verify`,
-    FORGOT_PASSWORD: `${BASE_URL}${API_PREFIX}/auth${API_VERSION}/admin/forgot-password`,
-    VERIFY_OTP: `${BASE_URL}${API_PREFIX}/auth${API_VERSION}/admin/verify-otp`,
-    RESET_PASSWORD: `${BASE_URL}${API_PREFIX}/auth${API_VERSION}/admin/reset-password`,
+    FORGOT_PASSWORD: `${BASE_URL}/nanoApp/api/app/forgot-password`,
+    VERIFY_OTP: `${BASE_URL}/nanoApp/api/app/verify-otp-only`,
+    RESET_PASSWORD: `${BASE_URL}/nanoApp/api/app/reset-password-with-token`,
   },
   CATEGORIES: `${BASE_URL}${API_PREFIX}${API_VERSION}/categories`,
   FOOD_ITEMS: `${BASE_URL}${API_PREFIX}${API_VERSION}/food-items`,
@@ -151,14 +151,17 @@ export const authAPI = {
 // Forgot Password API Functions
 // ========================================
 export const forgotPasswordAPI = {
+  // Step 1: send OTP to email
   sendOTP: (email: string) =>
     apiCall(API_ENDPOINTS.AUTH.FORGOT_PASSWORD, { method: 'POST', body: { email }, includeAuth: false }),
 
-  verifyOTP: (email: string, otp: string) =>
+  // Step 2: verify OTP → response contains resetToken
+  verifyOTP: (email: string, otp: number) =>
     apiCall(API_ENDPOINTS.AUTH.VERIFY_OTP, { method: 'POST', body: { email, otp }, includeAuth: false }),
 
-  resetPassword: (email: string, otp: string, newPassword: string) =>
-    apiCall(API_ENDPOINTS.AUTH.RESET_PASSWORD, { method: 'POST', body: { email, otp, newPassword }, includeAuth: false }),
+  // Step 3: reset password using the resetToken returned from step 2
+  resetPassword: (resetToken: string, newPassword: string) =>
+    apiCall(API_ENDPOINTS.AUTH.RESET_PASSWORD, { method: 'POST', body: { resetToken, newPassword }, includeAuth: false }),
 }
 
 // ========================================
