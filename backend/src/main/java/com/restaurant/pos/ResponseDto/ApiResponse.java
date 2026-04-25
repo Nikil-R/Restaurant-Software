@@ -1,24 +1,35 @@
 package com.restaurant.pos.ResponseDto;
 
-import lombok.AllArgsConstructor;
-import lombok.Data;
-import lombok.NoArgsConstructor;
-
-@Data
-@AllArgsConstructor
-@NoArgsConstructor
 public class ApiResponse<T> {
+
 	private boolean success;
 	private T data;
 	private String message;
 	private Integer statusCode;
 
+	// Default constructor
+	public ApiResponse() {
+		super();
+	}
+
+	// Constructor without data
 	public ApiResponse(boolean success, String message, Integer statusCode) {
+		super();
 		this.success = success;
 		this.message = message;
 		this.statusCode = statusCode;
 	}
 
+	// Full constructor
+	public ApiResponse(boolean success, T data, String message, Integer statusCode) {
+		super();
+		this.success = success;
+		this.data = data;
+		this.message = message;
+		this.statusCode = statusCode;
+	}
+
+	// Getters and Setters
 	public boolean isSuccess() {
 		return success;
 	}
@@ -50,18 +61,4 @@ public class ApiResponse<T> {
 	public void setStatusCode(Integer statusCode) {
 		this.statusCode = statusCode;
 	}
-
-	public ApiResponse(boolean success, T data, String message, Integer statusCode) {
-		super();
-		this.success = success;
-		this.data = data;
-		this.message = message;
-		this.statusCode = statusCode;
-	}
-
-	public ApiResponse() {
-		super();
-		// TODO Auto-generated constructor stub
-	}
-
 }
