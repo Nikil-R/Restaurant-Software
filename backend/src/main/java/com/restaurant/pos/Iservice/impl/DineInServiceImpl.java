@@ -35,8 +35,8 @@ public class DineInServiceImpl implements IDineInService {
 		
 		DineIn dineInTableEntity = modelmapper.map(dineInReq, DineIn.class);
 		
-		if (dineInTableEntity.getIs_active() == null) {
-			dineInTableEntity.setIs_active(true);
+		if (dineInTableEntity.getIsActive() == null) {
+			dineInTableEntity.setIsActive(true);
 		}
 		
 		DineInrepo.save(dineInTableEntity);
@@ -52,9 +52,9 @@ public class DineInServiceImpl implements IDineInService {
 
 		List<DineInDetailsDto> detailsList = new ArrayList<>();
 
-		List<DineIn> dineInLis = DineInrepo.findAll();
+		List<DineIn> dineInLis = DineInrepo.findByIsActiveTrue();
 		for (DineIn c : dineInLis) {
-			detailsList.add(new DineInDetailsDto(c.getDineIn_Id(), c.getName()));
+			detailsList.add(new DineInDetailsDto(c.getDineIn_Id(), c.getName(), c.getIsOccupied()));
 		}
 		
 		DineInListResponseDto response = new DineInListResponseDto();
@@ -77,7 +77,7 @@ public class DineInServiceImpl implements IDineInService {
 		DineIn dineInEntity = DineInrepo.findById(id)
 				.orElseThrow(() -> new DineInTableIsNotFoundException("DINEIn_Table not found with id :" + id));
 		
-		dineInEntity.setIs_active(false);// Its Soft deletes not from DB
+		dineInEntity.setIsActive(false);// Its Soft deletes not from DB
 		DineInrepo.save(dineInEntity);// its sets as INACTIVE
 		
 		DineInResponseWithMessDto response = new DineInResponseWithMessDto();
@@ -97,13 +97,13 @@ public class DineInServiceImpl implements IDineInService {
 			dineInEntity.setName(dineInReq.getName());
 		}
 		if (dineInReq.getIs_active() != null) {
-			if (dineInReq.getIs_active() && Boolean.TRUE.equals(dineInEntity.getIs_active())) {
+			if (dineInReq.getIs_active() && Boolean.TRUE.equals(dineInEntity.getIsActive())) {
 				DineInResponseWithMessDto response = new DineInResponseWithMessDto();
 				response.setMessage("Table ID " + id + " is already is Active.");
 				response.setStatus(400);
 				return response;
 			}
-			dineInEntity.setIs_active(dineInReq.getIs_active());
+			dineInEntity.setIsActive(dineInReq.getIs_active());
 		}
 
 		DineInrepo.save(dineInEntity);

@@ -24,6 +24,7 @@ public class Shift {
 	private LocalTime startTime; // 09:00 AM
 	private LocalTime endTime; // 05:00 PM
 	private String shiftDay; // MONDAY, TUESDAY... or "2025-04-13"
+	private String staffName; // Added field for DB visibility
 	private Boolean isActive = true; // soft delete
 
 	// RelationShips
@@ -109,5 +110,13 @@ public class Shift {
 
 	public void setUpdatedAt(LocalDateTime updatedAt) {
 		this.updatedAt = updatedAt;
+	}
+
+	public String getStaffName() {
+		return staffName;
+	}
+
+	public void setStaffName(String staffName) {
+		this.staffName = staffName;
 	}
 }

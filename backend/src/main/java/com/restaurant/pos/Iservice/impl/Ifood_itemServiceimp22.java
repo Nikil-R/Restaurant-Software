@@ -81,7 +81,7 @@ public class Ifood_itemServiceimp22 implements Ifood_itemService22 {
 	@Override
 	public FoodItemListResponseDto getAllFoodItems() {
 
-		List<FoodItem> listFoodItem = foodItemRepo.findAll();
+		List<FoodItem> listFoodItem = foodItemRepo.findByIsActiveTrueOrIsActiveIsNull();
 
 		List<FoodItemDataDto> dispFoodItem = listFoodItem.stream().map(food -> {
 			// map basic food item fields
@@ -137,14 +137,13 @@ public class Ifood_itemServiceimp22 implements Ifood_itemService22 {
 		FoodItem ExistingFoodItem = foodItemRepo.findById(id)
 				.orElseThrow(() -> new FoodItemNotFoundException("foodItem is not found with id: " + id));
 
-		// what if foodtItem is present but not the image. so in tht case throw
-		// ImageDeleteException
-		if (ExistingFoodItem.getImageUrl() != null && !ExistingFoodItem.getImageUrl().isEmpty()) {
-			s3Service.deleteFile(ExistingFoodItem.getImageUrl());// delete from S3 bucket
-		}
+		// Soft delete: keep out of S3 deletion logic, just in case of restoring later
+		// if (ExistingFoodItem.getImageUrl() != null && !ExistingFoodItem.getImageUrl().isEmpty()) {
+		// 	s3Service.deleteFile(ExistingFoodItem.getImageUrl());// delete from S3 bucket
+		// }
 
-		// delete food item regardless of image
-		foodItemRepo.deleteById(id);
+		ExistingFoodItem.setIsActive(false);
+		foodItemRepo.save(ExistingFoodItem);
 
 		FoodItemResponseWithMessDto foodItemResponseWithMessDto = new FoodItemResponseWithMessDto();
 		foodItemResponseWithMessDto.setMessage("Successfully deleted foodItem with id: " + id);

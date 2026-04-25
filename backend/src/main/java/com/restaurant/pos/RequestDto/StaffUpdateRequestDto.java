@@ -12,6 +12,8 @@ public class StaffUpdateRequestDto {
 	private Boolean isActive;
 	private String phoneNumber;
 
+	private String shifts;
+
 	// Getters and Setters
 	public String getName() {
 		return name;
@@ -59,5 +61,13 @@ public class StaffUpdateRequestDto {
 
 	public void setPhoneNumber(String phoneNumber) {
 		this.phoneNumber = phoneNumber;
+	}
+
+	public String getShifts() {
+		return shifts;
+	}
+
+	public void setShifts(String shifts) {
+		this.shifts = shifts;
 	}
 }

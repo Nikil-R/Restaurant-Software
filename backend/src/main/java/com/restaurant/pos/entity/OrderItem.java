@@ -11,73 +11,95 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 
 @Entity
-@Table(name = "order_items")
+@Table(name = "order_item")
 public class OrderItem {
 
-    @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Integer id;
+	@Id
+	@GeneratedValue(strategy = GenerationType.IDENTITY)
+	@Column(name = "id")
+	private Integer orderItemID;
 
-    @ManyToOne
-    @JoinColumn(name = "order_id", nullable = false)
-    private OrderTable orderTable;
+// 	RealtionShip 
+	// (MANY) OrderItem refers to (ONE) order
+	@ManyToOne
+	@JoinColumn(name = "order_id", nullable = false)
+	private Orders orderTable;
 
-    @ManyToOne
-    @JoinColumn(name = "food_item_id", nullable = false)
-    private FoodItem foodItem;
+	// MANY orderItem refers to (ONE) FoodItem
+	@ManyToOne
+	@JoinColumn(name = "food_item_id", nullable = false)
+	private FoodItem foodItem;
 
-    @Column(name = "food_item_price", nullable = false)
-    private Double foodItemPrice;
+	@Column(name = "food_item_price", nullable = false)
+	private Double foodItemPrice;
 
-    @Column(nullable = false)
-    private Integer quantity;
+	@Column(nullable = false)
+	private Integer quantity;
 
-    public OrderItem() {}
+	@Column(nullable = false)
+	private Double total;
 
-    public OrderItem(OrderTable orderTable, FoodItem foodItem, Double foodItemPrice, Integer quantity) {
-        this.orderTable = orderTable;
-        this.foodItem = foodItem;
-        this.foodItemPrice = foodItemPrice;
-        this.quantity = quantity;
-    }
+	public Integer getOrderItemID() {
+		return orderItemID;
+	}
 
-    public Integer getId() {
-        return id;
-    }
+	public void setOrderItemID(Integer orderItemID) {
+		this.orderItemID = orderItemID;
+	}
 
-    public void setId(Integer id) {
-        this.id = id;
-    }
+	public Orders getOrderTable() {
+		return orderTable;
+	}
 
-    public OrderTable getOrderTable() {
-        return orderTable;
-    }
+	public void setOrderTable(Orders orderTable) {
+		this.orderTable = orderTable;
+	}
 
-    public void setOrderTable(OrderTable orderTable) {
-        this.orderTable = orderTable;
-    }
+	public FoodItem getFoodItem() {
+		return foodItem;
+	}
 
-    public FoodItem getFoodItem() {
-        return foodItem;
-    }
+	public void setFoodItem(FoodItem foodItem) {
+		this.foodItem = foodItem;
+	}
 
-    public void setFoodItem(FoodItem foodItem) {
-        this.foodItem = foodItem;
-    }
+	public Double getFoodItemPrice() {
+		return foodItemPrice;
+	}
 
-    public Double getFoodItemPrice() {
-        return foodItemPrice;
-    }
+	public void setFoodItemPrice(Double foodItemPrice) {
+		this.foodItemPrice = foodItemPrice;
+	}
 
-    public void setFoodItemPrice(Double foodItemPrice) {
-        this.foodItemPrice = foodItemPrice;
-    }
+	public Integer getQuantity() {
+		return quantity;
+	}
 
-    public Integer getQuantity() {
-        return quantity;
-    }
+	public void setQuantity(Integer quantity) {
+		this.quantity = quantity;
+	}
 
-    public void setQuantity(Integer quantity) {
-        this.quantity = quantity;
-    }
+	public Double getTotal() {
+		return total;
+	}
+
+	public void setTotal(Double total) {
+		this.total = total;
+	}
+
+	public OrderItem() {
+		// TODO Auto-generated constructor stub
+	}
+
+	public OrderItem(Integer orderItemID, Orders orderTable, FoodItem foodItem, Double foodItemPrice, Integer quantity,
+			Double total) {
+		super();
+		this.orderItemID = orderItemID;
+		this.orderTable = orderTable;
+		this.foodItem = foodItem;
+		this.foodItemPrice = foodItemPrice;
+		this.quantity = quantity;
+		this.total = total;
+	}
+
 }

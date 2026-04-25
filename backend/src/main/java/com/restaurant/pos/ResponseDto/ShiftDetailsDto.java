@@ -6,6 +6,7 @@ import java.time.LocalTime;
 public class ShiftDetailsDto {
 
 	private Integer shiftId;
+	private Integer staffId;
 	private String staffName;
 	private LocalTime startTime;
 	private LocalTime endTime;
@@ -19,6 +20,14 @@ public class ShiftDetailsDto {
 
 	public void setShiftId(Integer shiftId) {
 		this.shiftId = shiftId;
+	}
+
+	public Integer getStaffId() {
+		return staffId;
+	}
+
+	public void setStaffId(Integer staffId) {
+		this.staffId = staffId;
 	}
 
 	public String getStaffName() {

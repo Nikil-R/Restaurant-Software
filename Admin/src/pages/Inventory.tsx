@@ -70,7 +70,7 @@ interface Toast { id: number; type: 'success' | 'error'; message: string; }
 
 /* ───────────── Constants ───────────── */
 const defaultForm: AddFormData = {
-  itemType: 'kitchen',
+  itemType: 'food',
   name: '', category: '', sku: '', description: '',
   unit: 'Kilograms (kg)', costPerUnit: '', vendor: '',
   openingStock: '', lowStockAlert: '',
@@ -157,7 +157,7 @@ const Inventory: React.FC = () => {
   const [view, setView]                 = useState<'list' | 'add'>('list');
   const [editingId, setEditingId]       = useState<number | null>(null);
   const [activeTab, setActiveTab]       = useState('Stock Overview');
-  const [activeSubtab, setActiveSubtab] = useState('Kitchen Items');
+  const [activeSubtab, setActiveSubtab] = useState('Food Items');
   const [search, setSearch]             = useState('');
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [selectedStatus, setSelectedStatus]     = useState('All');
@@ -177,6 +177,8 @@ const Inventory: React.FC = () => {
   const [editingCat, setEditingCat] = useState<{id?: number, idx: number, name: string} | null>(null);
   const [isAddingCat, setIsAddingCat] = useState(false);
   const [newCatName, setNewCatName] = useState('');
+  const [catToDelete, setCatToDelete] = useState<{id: number, idx: number, name: string} | null>(null);
+  const [itemToDelete, setItemToDelete] = useState<InventoryItem | null>(null);
 
   const [form, setForm]   = useState<AddFormData>(defaultForm);
   const [errors, setErrors] = useState<Partial<Record<keyof AddFormData, string>>>({});
@@ -184,6 +186,7 @@ const Inventory: React.FC = () => {
   const [isDragging, setIsDragging] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
+  const [isDeleting, setIsDeleting] = useState(false);
 
   /* ── Refs ── */
   const actionMenuRef = useRef<HTMLDivElement>(null);
@@ -496,23 +499,30 @@ const Inventory: React.FC = () => {
   };
 
   /* ── Delete ── */
-  const handleDelete = async (id: number) => {
+  const handleDelete = (id: number) => {
     const item = items.find(i => i.id === id);
-    if (!item) return;
+    if (item) setItemToDelete(item);
+  };
+
+  const confirmDeleteItem = async () => {
+    if (!itemToDelete) return;
+    const { id, name } = itemToDelete;
     
-    if (window.confirm(`Delete "${item.name}"? This cannot be undone.`)) {
-      try {
-        const response = await foodItemService.deleteFoodItem(id);
-        if (response.success) {
-          setItems(prev => prev.filter(i => i.id !== id));
-          setOpenActionId(null);
-          addToast('success', `"${item.name}" deleted.`);
-        } else {
-          addToast('error', response.error || 'Failed to delete item.');
-        }
-      } catch (error: any) {
-        addToast('error', error.message || 'Error occurred while deleting.');
+    setIsDeleting(true);
+    try {
+      const response = await foodItemService.deleteFoodItem(id);
+      if (response.success) {
+        setItems(prev => prev.filter(i => i.id !== id));
+        setOpenActionId(null);
+        addToast('success', `"${name}" deleted.`);
+      } else {
+        addToast('error', response.error || 'Failed to delete item.');
       }
+    } catch (error: any) {
+      addToast('error', error.message || 'Error occurred while deleting.');
+    } finally {
+      setIsDeleting(false);
+      setItemToDelete(null);
     }
   };
 
@@ -675,9 +685,15 @@ const Inventory: React.FC = () => {
     setEditingCat(null);
   };
 
-  const handleDeleteCategory = async (id: number, idx: number, name: string) => {
-    if (!window.confirm(`Delete category "${name}"? This cannot be undone.`)) return;
+  const handleDeleteCategory = (id: number, idx: number, name: string) => {
+    setCatToDelete({ id, idx, name });
+  };
+
+  const confirmDeleteCategory = async () => {
+    if (!catToDelete) return;
+    const { id, idx, name } = catToDelete;
     
+    setIsDeleting(true);
     try {
       const resp = await categoryService.deleteCategory(id);
       if (resp.success) {
@@ -693,6 +709,9 @@ const Inventory: React.FC = () => {
       }
     } catch (e) {
       addToast('error', 'Network error');
+    } finally {
+      setIsDeleting(false);
+      setCatToDelete(null);
     }
   };
 
@@ -739,19 +758,6 @@ const Inventory: React.FC = () => {
           {!editingId && (
             <div className="item-type-cards">
               <button
-                className={`item-type-card${form.itemType === 'kitchen' ? ' selected' : ''}`}
-                onClick={() => setF('itemType', 'kitchen')}
-              >
-                <div className={`item-type-icon${form.itemType === 'kitchen' ? ' icon-blue' : ''}`}>
-                  <Package size={22} />
-                </div>
-                <div className="item-type-text">
-                  <span className="item-type-name">Kitchen Item</span>
-                  <span className="item-type-desc">Raw materials or supplies.</span>
-                </div>
-                {form.itemType === 'kitchen' && <span className="type-check"><Check size={14} /></span>}
-              </button>
-              <button
                 className={`item-type-card${form.itemType === 'food' ? ' selected' : ''}`}
                 onClick={() => setF('itemType', 'food')}
               >
@@ -763,6 +769,19 @@ const Inventory: React.FC = () => {
                   <span className="item-type-desc">Menu items sold on POS.</span>
                 </div>
                 {form.itemType === 'food' && <span className="type-check"><Check size={14} /></span>}
+              </button>
+              <button
+                className={`item-type-card${form.itemType === 'kitchen' ? ' selected' : ''}`}
+                onClick={() => setF('itemType', 'kitchen')}
+              >
+                <div className={`item-type-icon${form.itemType === 'kitchen' ? ' icon-blue' : ''}`}>
+                  <Package size={22} />
+                </div>
+                <div className="item-type-text">
+                  <span className="item-type-name">Kitchen Item</span>
+                  <span className="item-type-desc">Raw materials or supplies.</span>
+                </div>
+                {form.itemType === 'kitchen' && <span className="type-check"><Check size={14} /></span>}
               </button>
             </div>
           )}
@@ -1256,7 +1275,7 @@ const Inventory: React.FC = () => {
 
   /* ═══════ MAIN RENDER ═══════ */
   return (
-    <div className="db-page" style={{ height: '100vh', overflow: 'hidden', padding: '24px 32px', display: 'flex', flexDirection: 'column' }}>
+    <div className="db-page">
 
       {/* Toast notifications */}
       <div className="toast-container">
@@ -1270,24 +1289,24 @@ const Inventory: React.FC = () => {
       </div>
 
       {/* ── Header ─────────────────────── */}
-      <div className="pos-header" style={{ flexShrink: 0 }}>
-        <div className="pos-header-left">
-          <h1 className="pos-title">Inventory Management</h1>
-          <div className="pos-online-badge">
-            <span className="pos-online-dot" />
+      <div className="db-header">
+        <div className="db-header-left">
+          <h1 className="db-title">Inventory Management</h1>
+          <div className="db-online-badge">
+            <span className="db-online-dot" />
             ONLINE & SYNCED
           </div>
         </div>
-        <div className="pos-header-right">
-          <button className="pos-bell-btn" type="button" aria-label="Notifications"><Bell size={18} /></button>
-          <div className="pos-user-menu-wrap" ref={userMenuRef}>
-            <button className="pos-user-pill" type="button" onClick={() => setShowUserMenu(p => !p)}>
-              <div className="pos-user-avatar">SJ</div>
-              <div className="pos-user-info">
-                <div className="pos-user-name">Sarah Jenkins</div>
-                <div className="pos-user-role">Manager · Main Branch</div>
+        <div className="db-header-right">
+          <button className="db-bell-btn" type="button" aria-label="Notifications"><Bell size={18} /></button>
+          <div className="db-dropdown-container" ref={userMenuRef}>
+            <button className="db-user-pill" type="button" onClick={() => setShowUserMenu(p => !p)}>
+              <div className="db-user-avatar">SJ</div>
+              <div className="db-user-info">
+                <div className="db-user-name">Sarah Jenkins</div>
+                <div className="db-user-role">Manager · Main Branch</div>
               </div>
-              <ChevronDown size={16} />
+              <ChevronDown size={14} />
             </button>
             {showUserMenu && (
               <div className="pos-user-dropdown" role="menu">
@@ -1363,7 +1382,7 @@ const Inventory: React.FC = () => {
                   <div className="inv-list-section">
                     <div className="inv-table-tools">
                       <div className="inv-subtab-pill">
-                        {['Kitchen Items', 'Food Items'].map(t => (
+                        {['Food Items', 'Kitchen Items'].map(t => (
                           <button key={t} className={`inv-subtab-item${activeSubtab === t ? ' active' : ''}`} onClick={() => { setActiveSubtab(t); setSelectedCategory('All'); }}>{t}</button>
                         ))}
                       </div>
@@ -1405,7 +1424,12 @@ const Inventory: React.FC = () => {
                         </div>
                         <div className="inv-filter-group">
                           <button className="inv-tool-btn" onClick={handleExport}><Download size={15} /><span>Export CSV</span></button>
-                          <button className="inv-add-btn" onClick={() => { setForm(defaultForm); setEditingId(null); setView('add'); }}>
+                          <button className="inv-add-btn" onClick={() => { 
+                            const type = activeSubtab === 'Kitchen Items' ? 'kitchen' : 'food';
+                            setForm({ ...defaultForm, itemType: type }); 
+                            setEditingId(null); 
+                            setView('add'); 
+                          }}>
                             <Plus size={16} /><span>Add Item</span>
                           </button>
                         </div>
@@ -1626,6 +1650,70 @@ const Inventory: React.FC = () => {
             <div className="modal-actions">
               <button className="add-cancel-btn" onClick={() => setStockUpdateItem(null)}>Cancel</button>
               <button className="add-save-btn" onClick={confirmStockUpdate}><Check size={15} /> Confirm Update</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Category Delete Confirmation Modal */}
+      {catToDelete !== null && (
+        <div className="pos-modal-overlay" onClick={() => setCatToDelete(null)}>
+          <div className="pos-modal pos-modal--danger" style={{ maxWidth: '400px' }} onClick={(e) => e.stopPropagation()}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 20 }}>
+              <div>
+                <h2 style={{ color: '#e11d48', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <AlertTriangle size={24} /> Delete Category
+                </h2>
+                <p style={{ margin: 0, marginTop: 8, fontSize: 14, color: '#64748b', lineHeight: 1.5 }}>
+                  Are you sure you want to delete <b style={{ color: '#0f172a' }}>{catToDelete.name}</b>? This action cannot be undone and may affect items assigned to this category.
+                </p>
+              </div>
+              <button className="modal-close-btn" onClick={() => setCatToDelete(null)}><X size={18} /></button>
+            </div>
+            
+            <div className="modal-actions" style={{ marginTop: 24 }}>
+              <button className="add-cancel-btn" onClick={() => setCatToDelete(null)} disabled={isDeleting}>
+                Cancel
+              </button>
+              <button className="add-save-btn danger" style={{ backgroundColor: '#e11d48', minWidth: '140px' }} onClick={confirmDeleteCategory} disabled={isDeleting}>
+                {isDeleting ? (
+                  <RefreshCw size={14} className="spin-icon" />
+                ) : (
+                  <><Trash2 size={15} /> Confirm Delete</>
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Item Delete Confirmation Modal */}
+      {itemToDelete !== null && (
+        <div className="pos-modal-overlay" onClick={() => setItemToDelete(null)}>
+          <div className="pos-modal pos-modal--danger" style={{ maxWidth: '400px' }} onClick={(e) => e.stopPropagation()}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 20 }}>
+              <div>
+                <h2 style={{ color: '#e11d48', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <AlertTriangle size={24} /> Delete Item
+                </h2>
+                <p style={{ margin: 0, marginTop: 8, fontSize: 14, color: '#64748b', lineHeight: 1.5 }}>
+                  Are you sure you want to delete <b style={{ color: '#0f172a' }}>{itemToDelete.name}</b>? This will permanently remove it from the inventory and POS menu.
+                </p>
+              </div>
+              <button className="modal-close-btn" onClick={() => setItemToDelete(null)} disabled={isDeleting}><X size={18} /></button>
+            </div>
+            
+            <div className="modal-actions" style={{ marginTop: 24 }}>
+              <button className="add-cancel-btn" onClick={() => setItemToDelete(null)} disabled={isDeleting}>
+                Cancel
+              </button>
+              <button className="add-save-btn danger" style={{ backgroundColor: '#e11d48', minWidth: '140px' }} onClick={confirmDeleteItem} disabled={isDeleting}>
+                {isDeleting ? (
+                  <RefreshCw size={14} className="spin-icon" />
+                ) : (
+                  <><Trash2 size={15} /> Confirm Delete</>
+                )}
+              </button>
             </div>
           </div>
         </div>

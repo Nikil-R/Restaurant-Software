@@ -3,7 +3,16 @@
 // ========================================
 
 // Base URL Configuration
-const BASE_URL = 'http://15.206.117.213:8083'
+const getBaseUrl = () => {
+  try {
+    return (import.meta as any).env?.VITE_API_BASE_URL || 'http://15.206.117.213:8083'
+  } catch (e) {
+    return 'http://15.206.117.213:8083'
+  }
+}
+
+const BASE_URL = getBaseUrl().replace(/\/+$/, '')
+
 const API_PREFIX = '/nanoApp/api'
 const API_VERSION = '/v1'
 
@@ -23,7 +32,10 @@ export const API_ENDPOINTS = {
   },
   CATEGORIES: `${BASE_URL}${API_PREFIX}${API_VERSION}/categories`,
   FOOD_ITEMS: `${BASE_URL}${API_PREFIX}${API_VERSION}/food-items`,
-  TABLES: `http://15.206.117.213:8083/nanoApp/dineIn`,
+  TABLES: `${BASE_URL}/nanoApp/dineIn`,
+  STAFF: `${BASE_URL}${API_PREFIX}${API_VERSION}/staff`,
+  SHIFTS: `${BASE_URL}${API_PREFIX}${API_VERSION}/shifts`,
+  ORDERS: `${BASE_URL}${API_PREFIX}/orders`,
 }
 
 // ========================================
@@ -156,7 +168,7 @@ export const forgotPasswordAPI = {
     apiCall(API_ENDPOINTS.AUTH.FORGOT_PASSWORD, { method: 'POST', body: { email }, includeAuth: false }),
 
   // Step 2: verify OTP → response contains resetToken
-  verifyOTP: (email: string, otp: number) =>
+  verifyOTP: (email: string, otp: string) =>
     apiCall(API_ENDPOINTS.AUTH.VERIFY_OTP, { method: 'POST', body: { email, otp }, includeAuth: false }),
 
   // Step 3: reset password using the resetToken returned from step 2
@@ -264,6 +276,65 @@ export const tableAPI = {
   delete: async (id: number | string) => {
     return apiCall(`${API_ENDPOINTS.TABLES}/${id}`, {
       method: 'DELETE',
+    })
+  },
+}
+
+// ========================================
+// Staff API Functions
+// ========================================
+export const staffAPI = {
+  create: async (staffData: FormData) => {
+    return apiCall(API_ENDPOINTS.STAFF, {
+      method: 'POST',
+      body: staffData,
+    })
+  },
+
+  getAll: async () => {
+    return apiCall(API_ENDPOINTS.STAFF, {
+      method: 'GET',
+    })
+  },
+
+  getById: async (id: number | string) => {
+    return apiCall(`${API_ENDPOINTS.STAFF}/${id}`, {
+      method: 'GET',
+    })
+  },
+
+  // PUT /staff/:id — JSON body only (no file)
+  update: async (id: number | string, data: Record<string, any>) => {
+    return apiCall(`${API_ENDPOINTS.STAFF}/${id}`, {
+      method: 'PUT',
+      body: data,
+    })
+  },
+
+  // PATCH /staff/:id/avatar — multipart file upload
+  updateAvatar: async (id: number | string, file: File) => {
+    const formData = new FormData()
+    formData.append('file', file)
+    return apiCall(`${API_ENDPOINTS.STAFF}/${id}/avatar`, {
+      method: 'PATCH',
+      body: formData,
+    })
+  },
+
+  delete: async (id: number | string) => {
+    return apiCall(`${API_ENDPOINTS.STAFF}/${id}`, {
+      method: 'DELETE',
+    })
+  },
+}
+
+// ========================================
+// Shift API Functions
+// ========================================
+export const shiftAPI = {
+  getAll: async () => {
+    return apiCall(API_ENDPOINTS.SHIFTS, {
+      method: 'GET',
     })
   },
 }
