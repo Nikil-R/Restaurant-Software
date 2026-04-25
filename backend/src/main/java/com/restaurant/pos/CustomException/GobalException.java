@@ -125,15 +125,7 @@ public class GobalException {
 	public ResponseEntity<StaffResponseWithMessageDto> handleDataIntegrityViolationException(
 			DataIntegrityViolationException ex) {
 		StaffResponseWithMessageDto response = new StaffResponseWithMessageDto();
-		
-		// Extract the most specific cause to show exactly what went wrong in the DB
-		String rootMsg = ex.getMostSpecificCause().getMessage();
-		if (rootMsg != null && rootMsg.contains("Duplicate entry")) {
-			response.setMessage("Conflict: A record with this information already exists. (" + rootMsg + ")");
-		} else {
-			response.setMessage("Database Error: " + rootMsg);
-		}
-		
+		response.setMessage("A unique database constraint was violated. (e.g. This email is already in use!)");
 		response.setStatus(409);
 		return new ResponseEntity<StaffResponseWithMessageDto>(response, HttpStatus.CONFLICT);
 	}
