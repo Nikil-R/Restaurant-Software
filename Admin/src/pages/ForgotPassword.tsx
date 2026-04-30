@@ -14,6 +14,7 @@ const ForgotPassword: React.FC = () => {
   const [confirmPass, setConfirmPass] = useState('')
   const [showNew, setShowNew]         = useState(false)
   const [showConfirm, setShowConfirm] = useState(false)
+  const [resetToken, setResetToken]   = useState('')
   const [loading, setLoading]         = useState(false)
   const [error, setError]             = useState('')
   const [resendTimer, setResendTimer] = useState(0)
@@ -45,7 +46,7 @@ const ForgotPassword: React.FC = () => {
       if (result.success) {
         setStep(2); startResendTimer()
       } else {
-        setError(result.data?.message || 'Failed to send OTP. Please try again.')
+        setError(result.data?.message || result.error || 'Failed to send OTP. Please try again.')
       }
     } catch {
       setError('Failed to send OTP. Please try again.')
@@ -62,9 +63,11 @@ const ForgotPassword: React.FC = () => {
     try {
       const result = await forgotPasswordAPI.verifyOTP(email, otpValue)
       if (result.success) {
+        const token = result.data?.data?.resetToken || ''
+        setResetToken(token)
         setStep(3)
       } else {
-        setError(result.data?.message || 'Invalid or expired OTP. Please try again.')
+        setError(result.data?.message || result.error || 'Invalid or expired OTP. Please try again.')
       }
     } catch {
       setError('Verification failed. Please try again.')
@@ -79,12 +82,12 @@ const ForgotPassword: React.FC = () => {
     if (newPass !== confirmPass) { setError('Passwords do not match'); return }
     setLoading(true); setError('')
     try {
-      const result = await forgotPasswordAPI.resetPassword(email, otp.join(''), newPass)
+      const result = await forgotPasswordAPI.resetPassword(resetToken, newPass)
       if (result.success) {
         setStep('success')
         setTimeout(() => navigate('/'), 3000)
       } else {
-        setError(result.data?.message || 'Failed to reset password. Please try again.')
+        setError(result.data?.message || result.error || 'Failed to reset password. Please try again.')
       }
     } catch {
       setError('Failed to reset password. Please try again.')
