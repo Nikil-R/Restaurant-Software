@@ -1,7 +1,7 @@
 package com.restaurant.pos.ResponseDto;
 
+import com.restaurant.pos.Enum.Role;
 import com.restaurant.pos.Enum.StaffStatus;
-import com.restaurant.pos.Enum.Staffroles;
 
 // Used for individual staff details inside the getAll list
 public class StaffDetailsDto {
@@ -9,7 +9,7 @@ public class StaffDetailsDto {
 	private Integer staffId;
 	private String name;
 	private String email;
-	private Staffroles role;
+	private Role role;
 	private StaffStatus status;
 	private String avatarUrl;
 	private Boolean isActive;
@@ -40,11 +40,11 @@ public class StaffDetailsDto {
 		this.email = email;
 	}
 
-	public Staffroles getRole() {
+	public Role getRole() {
 		return role;
 	}
 
-	public void setRole(Staffroles role) {
+	public void setRole(Role role) {
 		this.role = role;
 	}
 

@@ -4,16 +4,18 @@ import org.springframework.web.multipart.MultipartFile;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 
+import com.restaurant.pos.Enum.Role;
 import com.restaurant.pos.Enum.StaffStatus;
-import com.restaurant.pos.Enum.Staffroles;
 
 public class StaffRequestDto {
 
 	private String name;
 	private String email;
-	private Staffroles role;
+	private Role role;
 
 	private String phoneNumber;
+
+	private String password;
 
 	private String shifts; // JSON string of ShiftRequestDto array
 
@@ -36,11 +38,11 @@ public class StaffRequestDto {
 		this.email = email;
 	}
 
-	public Staffroles getRole() {
+	public Role getRole() {
 		return role;
 	}
 
-	public void setRole(Staffroles role) {
+	public void setRole(Role role) {
 		this.role = role;
 	}
 
@@ -60,6 +62,14 @@ public class StaffRequestDto {
 
 	public void setPhoneNumber(String phoneNumber) {
 		this.phoneNumber = phoneNumber;
+	}
+
+	public String getPassword() {
+		return password;
+	}
+
+	public void setPassword(String password) {
+		this.password = password;
 	}
 
 	public String getShifts() {

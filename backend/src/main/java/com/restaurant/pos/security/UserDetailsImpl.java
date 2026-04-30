@@ -1,6 +1,7 @@
 package com.restaurant.pos.security;
 
 import com.restaurant.pos.entity.SignUpUser;
+import com.restaurant.pos.entity.Staff;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -17,11 +18,20 @@ public class UserDetailsImpl implements UserDetails {
 	@JsonIgnore
 	private String password;
 	private GrantedAuthority authority;
+	private String userType;
 
 	public static UserDetailsImpl build(SignUpUser user) {
 		GrantedAuthority authority = new SimpleGrantedAuthority("ROLE_" + user.getRole().name());
 
-		return new UserDetailsImpl(user.getId(), user.getName(), user.getEmail(), user.getPassword(), authority);
+		return new UserDetailsImpl(user.getId(), user.getName(), user.getEmail(), user.getPassword(), authority,
+				"USER");
+	}
+
+	public static UserDetailsImpl build(Staff staff) {
+		GrantedAuthority authority = new SimpleGrantedAuthority("ROLE_" + staff.getRole().name());
+
+		return new UserDetailsImpl(staff.getStaffId(), staff.getName(), staff.getEmail(), staff.getPassword(),
+				authority, "STAFF");
 	}
 
 	public UserDetailsImpl() {
@@ -29,13 +39,15 @@ public class UserDetailsImpl implements UserDetails {
 		// TODO Auto-generated constructor stub
 	}
 
-	public UserDetailsImpl(Integer id, String name, String email, String password, GrantedAuthority authority) {
+	public UserDetailsImpl(Integer id, String name, String email, String password, GrantedAuthority authority,
+			String userType) {
 		super();
 		this.id = id;
 		this.name = name;
 		this.email = email;
 		this.password = password;
 		this.authority = authority;
+		this.userType = userType;
 	}
 
 	@Override
@@ -111,6 +123,14 @@ public class UserDetailsImpl implements UserDetails {
 
 	public void setPassword(String password) {
 		this.password = password;
+	}
+
+	public String getUserType() {
+		return userType;
+	}
+
+	public void setUserType(String userType) {
+		this.userType = userType;
 	}
 
 	@Override

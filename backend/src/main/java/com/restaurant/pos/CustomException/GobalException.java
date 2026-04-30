@@ -121,14 +121,14 @@ public class GobalException {
 		return new ResponseEntity<ShiftResponseWithMessageDto>(response, HttpStatus.NOT_FOUND);
 	}
 
-	@ExceptionHandler(DataIntegrityViolationException.class)
-	public ResponseEntity<StaffResponseWithMessageDto> handleDataIntegrityViolationException(
-			DataIntegrityViolationException ex) {
-		StaffResponseWithMessageDto response = new StaffResponseWithMessageDto();
-		response.setMessage("A unique database constraint was violated. (e.g. This email is already in use!)");
-		response.setStatus(409);
-		return new ResponseEntity<StaffResponseWithMessageDto>(response, HttpStatus.CONFLICT);
-	}
+//	@ExceptionHandler(DataIntegrityViolationException.class)
+//	public ResponseEntity<StaffResponseWithMessageDto> handleDataIntegrityViolationException(
+//			DataIntegrityViolationException ex) {
+//		StaffResponseWithMessageDto response = new StaffResponseWithMessageDto();
+//		response.setMessage("A unique database constraint was violated. (e.g. This email is already in use!)");
+//		response.setStatus(409);
+//		return new ResponseEntity<StaffResponseWithMessageDto>(response, HttpStatus.CONFLICT);
+//	}
 
 	@ExceptionHandler(PaymentNotDoneException.class)
 	public ResponseEntity<OrdersMessResponseDto> handlePaymentNotDoneException(PaymentNotDoneException ex) {
@@ -152,6 +152,48 @@ public class GobalException {
 		response.setMessage(ex.getMessage());
 		response.setStatus(409); // Conflict
 		return new ResponseEntity<DineInResponseWithMessDto>(response, HttpStatus.CONFLICT);
+	}
+
+	@ExceptionHandler(InvalidLoginException.class)
+	public ResponseEntity<com.restaurant.pos.RequestDto.MessageResponse> handleInvalidLoginException(InvalidLoginException ex) {
+		com.restaurant.pos.RequestDto.MessageResponse response = new com.restaurant.pos.RequestDto.MessageResponse(401, ex.getMessage());
+		return new ResponseEntity<>(response, HttpStatus.UNAUTHORIZED);
+	}
+
+	@ExceptionHandler(InvalidOldPasswordException.class)
+	public ResponseEntity<com.restaurant.pos.RequestDto.MessageResponse> handleInvalidOldPasswordException(InvalidOldPasswordException ex) {
+		com.restaurant.pos.RequestDto.MessageResponse response = new com.restaurant.pos.RequestDto.MessageResponse(400, ex.getMessage());
+		return new ResponseEntity<>(response, HttpStatus.BAD_REQUEST);
+	}
+
+	@ExceptionHandler(EmailAlreadyExistsException.class)
+	public ResponseEntity<com.restaurant.pos.RequestDto.MessageResponse> handleEmailAlreadyExistsException(EmailAlreadyExistsException ex) {
+		com.restaurant.pos.RequestDto.MessageResponse response = new com.restaurant.pos.RequestDto.MessageResponse(409, ex.getMessage());
+		return new ResponseEntity<>(response, HttpStatus.CONFLICT);
+	}
+
+	@ExceptionHandler(RoleNotFoundException.class)
+	public ResponseEntity<com.restaurant.pos.RequestDto.MessageResponse> handleRoleNotFoundException(RoleNotFoundException ex) {
+		com.restaurant.pos.RequestDto.MessageResponse response = new com.restaurant.pos.RequestDto.MessageResponse(400, ex.getMessage());
+		return new ResponseEntity<>(response, HttpStatus.BAD_REQUEST);
+	}
+
+	// This handler intercepts Spring's internal Binding errors.
+	// When the DTO expects an Enum (like Role) but receives an invalid string (like "Store_Manger" with a typo),
+	// Spring fails to convert it and immediately throws a BindException BEFORE reaching our service logic.
+	// This handler catches that early crash, checks if it was caused by the 'role' field failing to map,
+	// and returns our clean, custom error message instead of Spring's default trace.
+	@ExceptionHandler(org.springframework.validation.BindException.class)
+	public ResponseEntity<com.restaurant.pos.RequestDto.MessageResponse> handleBindException(org.springframework.validation.BindException ex) {
+		for (org.springframework.validation.FieldError error : ex.getFieldErrors()) {
+			if ("role".equals(error.getField()) && "typeMismatch".equals(error.getCode())) {
+				String badValue = error.getRejectedValue() != null ? error.getRejectedValue().toString() : "null";
+				com.restaurant.pos.RequestDto.MessageResponse response = new com.restaurant.pos.RequestDto.MessageResponse(400, "Role '" + badValue + "' is not a valid role.");
+				return new ResponseEntity<>(response, HttpStatus.BAD_REQUEST);
+			}
+		}
+		com.restaurant.pos.RequestDto.MessageResponse response = new com.restaurant.pos.RequestDto.MessageResponse(400, "Validation Error: " + ex.getAllErrors().get(0).getDefaultMessage());
+		return new ResponseEntity<>(response, HttpStatus.BAD_REQUEST);
 	}
 
 }

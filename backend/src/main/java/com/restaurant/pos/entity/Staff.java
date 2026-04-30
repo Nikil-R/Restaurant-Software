@@ -2,8 +2,8 @@ package com.restaurant.pos.entity;
 
 import java.time.LocalDateTime;
 
+import com.restaurant.pos.Enum.Role;
 import com.restaurant.pos.Enum.StaffStatus;
-import com.restaurant.pos.Enum.Staffroles;
 import java.util.List;
 
 import jakarta.persistence.CascadeType;
@@ -36,7 +36,7 @@ public class Staff {
 
 	@Enumerated(EnumType.STRING)
 	@Column(nullable = false, columnDefinition = "VARCHAR(255)")
-	private Staffroles role; // Senior Cashier, Store Manager,Employee
+	private Role role; // Senior Cashier, Store Manager,Employee
 
 	@Enumerated(EnumType.STRING)
 	@Column(nullable = false, columnDefinition = "VARCHAR(255)")
@@ -44,6 +44,9 @@ public class Staff {
 
 	@Column(nullable = false)
 	private String phoneNumber;
+
+	@Column(name = "password_hash", nullable = false)
+	private String password;
 
 	private String avatarUrl;
 	private Boolean isActive = true; // soft delete
@@ -135,11 +138,11 @@ public class Staff {
 		this.status = status;
 	}
 
-	public Staffroles getRole() {
+	public Role getRole() {
 		return role;
 	}
 
-	public void setRole(Staffroles role) {
+	public void setRole(Role role) {
 		this.role = role;
 	}
 
@@ -149,6 +152,14 @@ public class Staff {
 
 	public void setPhoneNumber(String phoneNumber) {
 		this.phoneNumber = phoneNumber;
+	}
+
+	public String getPassword() {
+		return password;
+	}
+
+	public void setPassword(String password) {
+		this.password = password;
 	}
 
 	public List<Shift> getLisOfShift() {
