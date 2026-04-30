@@ -211,8 +211,13 @@ const Dashboard: React.FC = () => {
   const [selectedTable, setSelectedTable] = useState<TableItem | null>(null)
 
   // Profile Data
-  const [profileData, setProfileData] = useState({ name: 'Sarah Jenkins', role: 'Manager · Main Branch', email: 'admin@os' })
-  const [editProfileData, setEditProfileData] = useState(profileData)
+  const storedUser = JSON.parse(localStorage.getItem('user') || '{}')
+
+const [profileData, setProfileData] = useState({
+  name: storedUser.name || 'Admin',
+  role: storedUser.role || 'Manager',
+  email: storedUser.name || ''
+})
 
   // Form entries
   const [customerName, setCustomerName] = useState('')
@@ -361,8 +366,35 @@ const Dashboard: React.FC = () => {
             </div>
             {isAdminMenuOpen && (
               <div className="db-dropdown-menu">
-                <button className="db-dropdown-item" onClick={() => { setIsAdminMenuOpen(false); setEditProfileData(profileData); setActiveModal('profile'); }}>Profile</button>
-                <button className="db-dropdown-item db-dropdown-item--danger" onClick={handleLogout}>Logout</button>
+
+                <button
+                  className="db-dropdown-item"
+                  onClick={() => {
+                    setIsAdminMenuOpen(false)
+                    setEditProfileData(profileData)
+                    setActiveModal('profile')
+                  }}
+                >
+                  Profile
+                </button>
+
+                <button
+                  className="db-dropdown-item"
+                  onClick={() => {
+                    setIsAdminMenuOpen(false)
+                    navigate('/dashboard/change-password')
+                  }}
+                >
+                  Change Password
+                </button>
+
+                <button
+                  className="db-dropdown-item db-dropdown-item--danger"
+                  onClick={handleLogout}
+                >
+                  Logout
+                </button>
+
               </div>
             )}
           </div>
