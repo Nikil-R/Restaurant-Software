@@ -32,6 +32,11 @@ public class SignUpUser {
 	@Column(nullable = false)
 	private String name;
 
+	// RealtionShip
+	@OneToMany(mappedBy = "user", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
+	@JsonIgnore
+	private List<Token> tokens = new ArrayList<Token>();
+
 	@Column(nullable = false, unique = true)
 	private String email;
 
@@ -55,11 +60,6 @@ public class SignUpUser {
 	@UpdateTimestamp
 	@Column(name = "updated_at")
 	private LocalDateTime updatedAt;
-
-	// RealtionShip
-	@OneToMany(mappedBy = "user", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
-	@JsonIgnore
-	private List<Token> tokens = new ArrayList<Token>();
 
 	// Getter and Setter
 	public String getName() {

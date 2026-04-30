@@ -14,5 +14,7 @@ public interface StaffRepository extends JpaRepository<Staff, Integer> {
 
 	Optional<Staff> findByStaffIdAndIsActiveTrue(Integer staffId);
 
+	Optional<Staff> findByEmailOrPhoneNumber(String email, String phoneNumber);
+
 	List<Staff> findAllByIsActiveTrue();
 }

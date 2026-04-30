@@ -17,7 +17,12 @@ import com.restaurant.pos.Enum.OrderType;
 import com.restaurant.pos.Iservice.IOrdersService;
 import com.restaurant.pos.RequestDto.OrderItemRequestDto;
 import com.restaurant.pos.RequestDto.OrdersRequestDto;
+import com.restaurant.pos.ResponseDto.OrderFoodItemDto;
+import com.restaurant.pos.ResponseDto.OrderResponseDto;
 import com.restaurant.pos.ResponseDto.OrdersMessResponseDto;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.util.stream.Collectors;
 import com.restaurant.pos.entity.DineIn;
 import com.restaurant.pos.entity.FoodItem;
 import com.restaurant.pos.entity.OrderItem;
@@ -55,20 +60,12 @@ public class OrdersServiceImpl implements IOrdersService {
 		order.setPhoneNumber(orderRequestDto.getPhoneNumber());
 
 		if (orderRequestDto.getOrderType() == OrderType.DINE_IN) {
-			if (orderRequestDto.getDineInId() == null) {
-				throw new DineInTableIsNotFoundException("DINE table ID is required for DINE_IN orders");
+			if (orderRequestDto.getDineInId() != null) {
+				DineIn dineEntity = dineInRepo.findById(orderRequestDto.getDineInId())
+						.orElseThrow(() -> new DineInTableIsNotFoundException(
+								"DINE_table Not found: " + orderRequestDto.getDineInId() + " Try to add other DINETable"));
+				order.setDineIn(dineEntity);
 			}
-			DineIn dineEntity = dineInRepo.findById(orderRequestDto.getDineInId())
-					.orElseThrow(() -> new DineInTableIsNotFoundException(
-							"DINE_table Not found: " + orderRequestDto.getDineInId() + " Try to add other DINETable"));
-
-			if (dineEntity.getIsOccupied()) {
-				throw new TableAlreadyOccupiedException("Table " + dineEntity.getName() + " is already occupied.");
-			}
-
-			dineEntity.setIsOccupied(true);
-			dineInRepo.save(dineEntity); // Save occupancy status
-			order.setDineIn(dineEntity);
 		} else if (orderRequestDto.getOrderType() == OrderType.DELIVERY) {
 			order.setPincode(orderRequestDto.getPincode());
 			order.setHouseNo(orderRequestDto.getHouseNo());
@@ -128,11 +125,6 @@ public class OrdersServiceImpl implements IOrdersService {
 
 		// Financial calculations using BigDecimal for precision
 		BigDecimal bdSubTotal = BigDecimal.valueOf(subTotal);
-		BigDecimal bdTaxPercentage = BigDecimal.valueOf(this.taxPercentage);
-
-		// Tax = Subtotal * (TaxPercentage / 100)
-		BigDecimal bdTaxAmount = bdSubTotal.multiply(bdTaxPercentage).divide(BigDecimal.valueOf(100), 2,
-				RoundingMode.HALF_UP);
 
 		// Handle Discount safely
 		BigDecimal discountInWholeNumber = orderRequestDto.getDiscount();
@@ -146,16 +138,19 @@ public class OrdersServiceImpl implements IOrdersService {
 		}
 
 		BigDecimal discountPercen = discountInWholeNumber.divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
-
 		BigDecimal discountAmount = bdSubTotal.multiply(discountPercen);
 
 		// Subtract discount and ensure it doesn't go below zero
-		bdSubTotal = bdSubTotal.subtract(discountAmount);
-		if (bdSubTotal.compareTo(BigDecimal.ZERO) < 0) {
-			bdSubTotal = BigDecimal.ZERO;
+		BigDecimal discountedSubTotal = bdSubTotal.subtract(discountAmount);
+		if (discountedSubTotal.compareTo(BigDecimal.ZERO) < 0) {
+			discountedSubTotal = BigDecimal.ZERO;
 		}
 
-		BigDecimal bdGrandTotal = bdSubTotal.add(bdTaxAmount); // subTotal+taxAmount
+		// Calculate Tax ON THE DISCOUNTED SUBTOTAL!
+		BigDecimal bdTaxPercentage = BigDecimal.valueOf(this.taxPercentage);
+		BigDecimal bdTaxAmount = discountedSubTotal.multiply(bdTaxPercentage).divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
+
+		BigDecimal bdGrandTotal = discountedSubTotal.add(bdTaxAmount); // discountedSubTotal + taxAmount
 
 		order.setDiscount(discountInWholeNumber);
 		order.setTotalAmount(bdGrandTotal.doubleValue());
@@ -169,6 +164,60 @@ public class OrdersServiceImpl implements IOrdersService {
 		response.setMessage("Order Created successFully");
 		response.setStatusCode(201);
 		return response;
+	}
+
+	@Override
+	public List<OrderResponseDto> getAllOrders() {
+		List<Orders> orders = ordersRepo.findAll();
+		return orders.stream().map(this::mapToOrderResponseDto).collect(Collectors.toList());
+	}
+
+	@Override
+	public List<OrderResponseDto> getAllOrdersForToday() {
+		LocalDateTime startOfDay = LocalDateTime.now().with(LocalTime.MIN);
+		LocalDateTime endOfDay = LocalDateTime.now().with(LocalTime.MAX);
+		List<Orders> orders = ordersRepo.findOrdersForToday(startOfDay, endOfDay);
+		return orders.stream().map(this::mapToOrderResponseDto).collect(Collectors.toList());
+	}
+
+	private OrderResponseDto mapToOrderResponseDto(Orders order) {
+		OrderResponseDto dto = new OrderResponseDto();
+		dto.setOrderId(order.getOrderId());
+		dto.setOrderType(order.getOrderType());
+		dto.setName(order.getName());
+		dto.setPhoneNumber(order.getPhoneNumber());
+		dto.setAddressLabel(order.getAddressLabel());
+		dto.setHouseNo(order.getHouseNo());
+		dto.setStreet(order.getStreet());
+		dto.setAreaName(order.getAreaName());
+		dto.setPincode(order.getPincode());
+		dto.setDiscount(order.getDiscount());
+		dto.setPaymentMethod(order.getPaymentMethod());
+		dto.setTotalAmount(order.getTotalAmount());
+		dto.setSubTotal(order.getSubTotal());
+		dto.setTotalTax(order.getTotalTax());
+		dto.setTaxPercentage(order.getTaxPercentage());
+		dto.setStatus(order.getStatus());
+		dto.setCreatedAt(order.getCreated_at());
+
+		if (order.getDineIn() != null) {
+			dto.setTableName(order.getDineIn().getName());
+		}
+
+		if (order.getOrderItems() != null) {
+			List<OrderFoodItemDto> items = order.getOrderItems().stream().map(item -> {
+				OrderFoodItemDto itemDto = new OrderFoodItemDto();
+				itemDto.setFoodItemId(item.getFoodItem() != null ? item.getFoodItem().getFoodItemId() : null);
+				itemDto.setFoodName(item.getFoodItem() != null ? item.getFoodItem().getName() : "Unknown");
+				itemDto.setFoodItemPrice(item.getFoodItemPrice());
+				itemDto.setQuantity(item.getQuantity());
+				itemDto.setTotal(item.getTotal());
+				return itemDto;
+			}).collect(Collectors.toList());
+			dto.setOrderItems(items);
+		}
+
+		return dto;
 	}
 
 }

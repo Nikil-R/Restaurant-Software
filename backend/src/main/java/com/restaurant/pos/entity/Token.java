@@ -30,8 +30,12 @@ public class Token {
 
 	// Realtionship (1) user has (M) tokens
 	@ManyToOne(fetch = FetchType.LAZY)
-	@JoinColumn(name = "user_id", nullable = false)
+	@JoinColumn(name = "user_id", nullable = true)
 	private SignUpUser user;
+
+	@ManyToOne(fetch = FetchType.LAZY)
+	@JoinColumn(name = "staff_id", nullable = true)
+	private Staff staff;
 
 	public Integer getId() {
 		return id;
@@ -47,6 +51,14 @@ public class Token {
 
 	public void setUser(SignUpUser user) {
 		this.user = user;
+	}
+
+	public Staff getStaff() {
+		return staff;
+	}
+
+	public void setStaff(Staff staff) {
+		this.staff = staff;
 	}
 
 	public String getAccessToken() {

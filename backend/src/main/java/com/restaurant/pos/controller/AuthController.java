@@ -1,7 +1,9 @@
 package com.restaurant.pos.controller;
 
 import com.restaurant.pos.RequestDto.LoginRequest;
+import com.restaurant.pos.RequestDto.ChangePasswordRequestDto;
 import com.restaurant.pos.RequestDto.MessageResponse;
+//import com.restaurant.pos.RequestDto.ChangePasswordRequestDto;
 import com.restaurant.pos.RequestDto.SignupRequestDto;
 import com.restaurant.pos.Iservice.AuthService;
 import jakarta.validation.Valid;
@@ -29,11 +31,13 @@ public class AuthController {
 
 	@PostMapping("/signup")
     public ResponseEntity<?> registerUser(@Valid @RequestBody SignupRequestDto signUpRequest) {
-        try {
-            MessageResponse response = authService.registerUser(signUpRequest);
-            return ResponseEntity.ok(response);
-        } catch (RuntimeException e) {
-            return ResponseEntity.badRequest().body(new MessageResponse(400, e.getMessage()));
-        }
+        MessageResponse response = authService.registerUser(signUpRequest);
+        return ResponseEntity.ok(response);
+    }
+	
+	@PostMapping("/change-password")
+    public ResponseEntity<?> changePassword(@Valid @RequestBody ChangePasswordRequestDto request) {
+        MessageResponse response = authService.changePassword(request);
+        return ResponseEntity.ok(response);
     }
 }
