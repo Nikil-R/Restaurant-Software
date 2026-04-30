@@ -130,10 +130,10 @@ export const apiCall = async (
 // Authentication API Functions
 // ========================================
 export const authAPI = {
-  login: async (identifier: string, password: string) => {
+  login: async (identifier: string, password: string, role: string) => {
     return apiCall(API_ENDPOINTS.AUTH.LOGIN, {
       method: 'POST',
-      body: { identifier, password },
+      body: { identifier, password, role },
       includeAuth: false,
     })
   },
