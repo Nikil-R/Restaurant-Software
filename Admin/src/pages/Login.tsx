@@ -3,13 +3,13 @@ import { useNavigate } from 'react-router-dom'
 import { loginService, authContextManager } from '../services/loginservice'
 
 const Login: React.FC = () => {
-  const [email, setEmail]       = useState('')
+  const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [role, setRole]         = useState('ADMIN')
   const [error, setError]       = useState('')
   const [loading, setLoading]   = useState(false)
   const [showPass, setShowPass] = useState(false)
-  const navigate                = useNavigate()
+  const navigate = useNavigate()
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -24,6 +24,17 @@ const Login: React.FC = () => {
       })
 
       if (result.success) {
+
+        localStorage.setItem('isAdminLoggedIn', 'true')
+
+        localStorage.setItem(
+          'user',
+          JSON.stringify({
+            name: email,
+            role: 'Admin'
+          })
+        )
+
         authContextManager.onLoginSuccess()
         navigate('/dashboard')
       } else {

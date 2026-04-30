@@ -14,6 +14,7 @@ import Orders from './pages/Orders'
 import Staff from './pages/Staff'
 import Reports from './pages/Reports'
 import Settings, { SettingsProvider } from './pages/Settings'
+import ChangePassword from './pages/ChangePassword'
 
 const App: React.FC = () => {
   return (
@@ -33,6 +34,8 @@ const App: React.FC = () => {
             <Route path="reports" element={<Reports />} />
             <Route path="integrations" element={<Integrations />} />
             <Route path="settings" element={<Settings />} />
+            <Route path="/dashboard" element={<DashboardLayout />}></Route>
+            <Route path="change-password" element={<ChangePassword />} />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
