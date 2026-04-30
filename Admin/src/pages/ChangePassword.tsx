@@ -28,26 +28,50 @@ const ChangePassword = () => {
     navigate('/dashboard')
   }
 
+  const inputStyle = {
+    width: '100%',
+    padding: '14px',
+    paddingRight: '45px',
+    borderRadius: '12px',
+    border: '1px solid #cbd5e1',
+    background: '#ffffff',
+    color: '#0f172a',
+    outline: 'none',
+    fontSize: '14px',
+    boxSizing: 'border-box' as const
+  }
+
   return (
-    <div
-      style={{
-        minHeight: '100vh',
-        background: 'rgba(0,0,0,0.7)',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        padding: '20px'
-      }}
-    >
+    <>
+      {/* BLUR SCREEN */}
       <div
         style={{
-          width: '420px',
-          background: '#1e293b',
-          borderRadius: '18px',
-          padding: '28px',
-          color: '#fff',
-          boxShadow: '0 10px 30px rgba(0,0,0,0.4)',
-          position: 'relative'
+          position: 'fixed',
+          top: 0,
+          left: 0,
+          width: '100%',
+          height: '100%',
+          backdropFilter: 'blur(5px)',
+          WebkitBackdropFilter: 'blur(5px)',
+          zIndex: 999
+        }}
+      />
+
+      {/* MODAL */}
+      <div
+        style={{
+          position: 'fixed',
+          top: '50%',
+          left: '50%',
+          transform: 'translate(-50%, -50%)',
+          width: '430px',
+          background: '#ffffff',
+          borderRadius: '22px',
+          padding: '30px',
+          color: '#0f172a',
+          boxShadow: '0 20px 50px rgba(0,0,0,0.18)',
+          border: '1px solid #e2e8f0',
+          zIndex: 1000
         }}
       >
         {/* Close Button */}
@@ -59,33 +83,34 @@ const ChangePassword = () => {
             top: '18px',
             background: 'transparent',
             border: 'none',
-            color: '#94a3b8',
+            color: '#64748b',
             cursor: 'pointer'
           }}
         >
-          <X size={20} />
+          <X size={22} />
         </button>
 
         {/* Header */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
           <div
             style={{
-              width: '38px',
-              height: '38px',
-              borderRadius: '10px',
-              background: '#84cc16',
+              width: '46px',
+              height: '46px',
+              borderRadius: '14px',
+              background: '#2563eb',
               display: 'flex',
               alignItems: 'center',
-              justifyContent: 'center'
+              justifyContent: 'center',
+              boxShadow: '0 8px 20px rgba(37,99,235,0.25)'
             }}
           >
-            <Lock size={20} color="#fff" />
+            <Lock size={22} color="#fff" />
           </div>
 
           <h2
             style={{
               margin: 0,
-              fontSize: '28px',
+              fontSize: '24px',
               fontWeight: '700'
             }}
           >
@@ -95,21 +120,21 @@ const ChangePassword = () => {
 
         <p
           style={{
-            color: '#94a3b8',
-            marginTop: '12px',
+            color: '#64748b',
+            marginTop: '14px',
             fontSize: '14px',
-            lineHeight: '22px'
+            lineHeight: '24px'
           }}
         >
-          For your security, please enter your current password before
-          setting a new one.
+          For your security, please enter your current password
+          before setting a new one.
         </p>
 
         <hr
           style={{
             border: 'none',
-            borderTop: '1px solid #334155',
-            margin: '20px 0'
+            borderTop: '1px solid #e2e8f0',
+            margin: '22px 0'
           }}
         />
 
@@ -132,17 +157,7 @@ const ChangePassword = () => {
               placeholder="Enter your current password"
               value={currentPassword}
               onChange={(e) => setCurrentPassword(e.target.value)}
-              style={{
-                width: '100%',
-                padding: '14px',
-                paddingRight: '45px',
-                borderRadius: '10px',
-                border: '1px solid #475569',
-                background: '#0f172a',
-                color: '#fff',
-                outline: 'none',
-                fontSize: '14px'
-              }}
+              style={inputStyle}
             />
 
             <button
@@ -154,7 +169,7 @@ const ChangePassword = () => {
                 transform: 'translateY(-50%)',
                 background: 'transparent',
                 border: 'none',
-                color: '#94a3b8',
+                color: '#64748b',
                 cursor: 'pointer'
               }}
             >
@@ -182,17 +197,7 @@ const ChangePassword = () => {
               placeholder="Enter your new password"
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
-              style={{
-                width: '100%',
-                padding: '14px',
-                paddingRight: '45px',
-                borderRadius: '10px',
-                border: '1px solid #475569',
-                background: '#0f172a',
-                color: '#fff',
-                outline: 'none',
-                fontSize: '14px'
-              }}
+              style={inputStyle}
             />
 
             <button
@@ -204,7 +209,7 @@ const ChangePassword = () => {
                 transform: 'translateY(-50%)',
                 background: 'transparent',
                 border: 'none',
-                color: '#94a3b8',
+                color: '#64748b',
                 cursor: 'pointer'
               }}
             >
@@ -224,7 +229,7 @@ const ChangePassword = () => {
         </p>
 
         {/* Confirm Password */}
-        <div style={{ marginBottom: '24px' }}>
+        <div style={{ marginBottom: '26px' }}>
           <label
             style={{
               display: 'block',
@@ -242,17 +247,7 @@ const ChangePassword = () => {
               placeholder="Confirm your new password"
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
-              style={{
-                width: '100%',
-                padding: '14px',
-                paddingRight: '45px',
-                borderRadius: '10px',
-                border: '1px solid #475569',
-                background: '#0f172a',
-                color: '#fff',
-                outline: 'none',
-                fontSize: '14px'
-              }}
+              style={inputStyle}
             />
 
             <button
@@ -264,7 +259,7 @@ const ChangePassword = () => {
                 transform: 'translateY(-50%)',
                 background: 'transparent',
                 border: 'none',
-                color: '#94a3b8',
+                color: '#64748b',
                 cursor: 'pointer'
               }}
             >
@@ -277,8 +272,7 @@ const ChangePassword = () => {
         <div
           style={{
             display: 'flex',
-            justifyContent: 'space-between',
-            gap: '12px'
+            gap: '14px'
           }}
         >
           <button
@@ -286,12 +280,13 @@ const ChangePassword = () => {
             style={{
               flex: 1,
               padding: '14px',
-              borderRadius: '10px',
-              border: '1px solid #475569',
-              background: '#334155',
-              color: '#fff',
+              borderRadius: '12px',
+              border: '1px solid #cbd5e1',
+              background: '#f1f5f9',
+              color: '#0f172a',
               fontWeight: '600',
-              cursor: 'pointer'
+              cursor: 'pointer',
+              fontSize: '15px'
             }}
           >
             Cancel
@@ -302,19 +297,21 @@ const ChangePassword = () => {
             style={{
               flex: 1,
               padding: '14px',
-              borderRadius: '10px',
+              borderRadius: '12px',
               border: 'none',
-              background: '#84cc16',
-              color: '#fff',
+              background: '#2563eb',
+              color: '#ffffff',
               fontWeight: '700',
-              cursor: 'pointer'
+              cursor: 'pointer',
+              fontSize: '15px',
+              boxShadow: '0 8px 20px rgba(37,99,235,0.25)'
             }}
           >
             Update Password
           </button>
         </div>
       </div>
-    </div>
+    </>
   )
 }
 
