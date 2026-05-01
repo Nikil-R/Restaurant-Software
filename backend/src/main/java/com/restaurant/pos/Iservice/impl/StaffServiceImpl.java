@@ -130,8 +130,15 @@ public class StaffServiceImpl implements IStaffService {
 	// ─── GET ALL — List all active staff ───────────────────────────────
 	@Override
 	public StaffListResponseDto getAllStaff() {
-
-		List<Staff> staffEntities = staffRepository.findAllByIsActiveTrue();
+		// Use findAll() and filter to be 100% sure we handle the boolean mapping
+		// correctly across all environments
+		List<Staff> allStaff = staffRepository.findAll();
+		List<Staff> staffEntities = new ArrayList<>();
+		for (Staff s : allStaff) {
+			if (Boolean.TRUE.equals(s.getIsActive())) {
+				staffEntities.add(s);
+			}
+		}
 
 		List<StaffDetailsDto> staffDtoList = new ArrayList<>();
 		for (Staff staff : staffEntities) {
@@ -290,9 +297,13 @@ public class StaffServiceImpl implements IStaffService {
 		Staff existingStaff = staffRepository.findByStaffIdAndIsActiveTrue(staffId)
 				.orElseThrow(() -> new StaffNotFoundException("Staff not found with ID: " + staffId));
 
-		// Soft delete — set isActive to false and clear status
+		// Soft delete — set isActive to false.
+		// We keep the status as is (or OFF_SHIFT) instead of null to avoid non-nullable
+		// constraint violations
 		existingStaff.setIsActive(false);
-		existingStaff.setStatus(null);
+		if (existingStaff.getStatus() != null) {
+			existingStaff.setStatus(StaffStatus.REMOVED);
+		}
 		staffRepository.save(existingStaff);
 
 		StaffResponseWithMessageDto response = new StaffResponseWithMessageDto();
