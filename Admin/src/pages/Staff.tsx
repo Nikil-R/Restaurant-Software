@@ -14,13 +14,16 @@ import { staffService, StaffItem } from '../services/staffService'
 const Staff: React.FC = () => {
   const navigate = useNavigate();
   // State Management
-  const [userRole, setUserRole] = useState<'Admin' | 'Cashier' | 'Floor Staff'>('Admin');
-  const [activeTab, setActiveTab] = useState(userRole === 'Admin' ? 'Directory' : 'Leave Request'); 
+  const [userRole] = useState((localStorage.getItem('userRole') || 'Admin').toUpperCase());
+  const isAdmin = userRole === 'ADMIN' || userRole === 'ADMINISTRATOR' || userRole === 'SUPER_ADMIN' || userRole === 'RESTAURANT_ADMIN';
+  const [activeTab, setActiveTab] = useState(isAdmin ? 'Directory' : 'Leave Request'); 
+  const [filterOnShift, setFilterOnShift] = useState(false);
   const [isFilterOpen, setIsFilterOpen] = useState(false);
   const [showAddStaff, setShowAddStaff] = useState(false);
   const [staffName, setStaffName] = useState('')
   const [staffEmail, setStaffEmail] = useState('')
   const [staffPhone, setStaffPhone] = useState('')
+  const [staffPassword, setStaffPassword] = useState('')
   const [staffRole, setStaffRole] = useState('Cashier')
   const [staffFile, setStaffFile] = useState<File | null>(null)
   const [imagePreview, setImagePreview] = useState<string | null>(null);
@@ -164,7 +167,15 @@ const Staff: React.FC = () => {
 
   const systemModules = ['Dashboard', 'POS / Billing', 'Orders', 'Inventory', 'Staff Management', 'Reports', 'Settings'];
   const availableRoles = ['Cashier', 'Chef', 'Manager', 'Admin', 'Senior Cashier', 'Store Manager', 'Employee'];
-  const roleToBackend: Record<string, string> = { 'Cashier': 'Cashier', 'Chef': 'Chef', 'Manager': 'Manager', 'Admin': 'Admin', 'Senior Cashier': 'SeniorCashier', 'Store Manager': 'StoreManager', 'Employee': 'Empolyee' };
+  const roleToBackend: Record<string, string> = { 
+    'Cashier': 'CASHIER', 
+    'Chef': 'CHEF', 
+    'Manager': 'MANAGER', 
+    'Admin': 'ADMIN', 
+    'Senior Cashier': 'CASHIER', 
+    'Store Manager': 'STORE_MANAGER', 
+    'Employee': 'EMPLOYEE' 
+  };
 
   // Permissions state
   const [rolePermissions, setRolePermissions] = useState(() => {
@@ -429,6 +440,7 @@ const Staff: React.FC = () => {
     formData.append('email', staffEmail.trim())
     formData.append('role', roleToBackend[staffRole] || staffRole)
     formData.append('phoneNumber', staffPhone.trim())
+    formData.append('password', staffPassword)
     if (staffFile) {
       formData.append('file', staffFile)
     }
@@ -448,6 +460,7 @@ const Staff: React.FC = () => {
         setStaffName('')
         setStaffEmail('')
         setStaffPhone('')
+        setStaffPassword('')
         setStaffRole('Cashier')
         setStaffFile(null)
         setImagePreview(null)
@@ -548,6 +561,7 @@ const Staff: React.FC = () => {
     setSelectedStatuses([])
     setAppliedRoles([])
     setAppliedStatuses([])
+    setFilterOnShift(false)
   }
 
   const filteredStaff = staffData.filter(person => {
@@ -563,8 +577,10 @@ const Staff: React.FC = () => {
                        appliedRoles.some(ar => roleToBackend[ar] === person.role)
 
     const matchesStatus = appliedStatuses.length === 0 || appliedStatuses.includes(person.status)
+    
+    const matchesOnShift = !filterOnShift || person.status === 'On Shift';
 
-    return matchesSearch && matchesRole && matchesStatus
+    return matchesSearch && matchesRole && matchesStatus && matchesOnShift
   })
 
   useEffect(() => {
@@ -579,6 +595,13 @@ const Staff: React.FC = () => {
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
+
+  // Password Auto-generation Logic (Matches Backend)
+  useEffect(() => {
+    const namePart = staffName.length >= 5 ? staffName.substring(0, 5) : staffName;
+    const phonePart = staffPhone.length >= 4 ? staffPhone.substring(staffPhone.length - 4) : staffPhone;
+    setStaffPassword(namePart + phonePart);
+  }, [staffName, staffPhone]);
 
   const openUpdateModal = async (person: typeof staffData[0]) => {
     setUpdateStaffId(person.staffId)
@@ -709,66 +732,72 @@ const Staff: React.FC = () => {
   }
 
   const refreshStaffData = async () => {
+    setStaffLoading(true)
     try {
-      // Fetch staff and shifts in parallel
-      const [staffResponse, shiftsResponse] = await Promise.all([
-        staffService.getAllStaff(),
-        staffService.getAllShifts(),
-      ])
-
-      // Build a map of staffId -> shift details for today
-      const now = new Date()
-      const todayName = now.toLocaleDateString('en-US', { weekday: 'long' })
-      const currentMinutes = now.getHours() * 60 + now.getMinutes()
-      
       const shiftMap: Record<number, string> = {}
       const activeStatusMap: Record<number, boolean> = {}
 
-      if (shiftsResponse.success) {
-        const shiftList = shiftsResponse.data?.shiftList || shiftsResponse.data?.details || shiftsResponse.data?.data || shiftsResponse.data || []
-        setShiftsData(Array.isArray(shiftList) ? shiftList : [])
-        
-        ;(Array.isArray(shiftList) ? shiftList : []).forEach((sh: any) => {
-          const shiftDay: string = sh.shiftDay || ''
-          const isToday = shiftDay.toLowerCase() === todayName.toLowerCase()
+      // 1. Fetch Shifts (Independent)
+      try {
+        const shiftsResponse = await staffService.getAllShifts()
+        if (shiftsResponse.success) {
+          const shiftList = shiftsResponse.data?.shiftList || 
+                           shiftsResponse.data?.data || 
+                           (Array.isArray(shiftsResponse.data) ? shiftsResponse.data : [])
           
-          if (isToday && sh.isActive !== false) {
-            const fmt = (t: any) => {
-              if (!t) return ''
-              let h = 0, m = '00'
-              if (Array.isArray(t)) { h = t[0]; m = String(t[1] || 0).padStart(2, '0') }
-              else if (typeof t === 'string') { const p = t.split(':'); h = parseInt(p[0]); m = p[1] || '00' }
-              const ampm = h >= 12 ? 'PM' : 'AM'
-              const h12 = h % 12 || 12
-              return `${h12}:${m} ${ampm}`
-            }
+          setShiftsData(Array.isArray(shiftList) ? shiftList : [])
+          
+          const now = new Date()
+          const todayName = now.toLocaleDateString('en-US', { weekday: 'long' })
+          const currentMinutes = now.getHours() * 60 + now.getMinutes()
 
-            const getMin = (t: any) => {
-              if (Array.isArray(t)) return t[0] * 60 + (t[1] || 0)
-              if (typeof t === 'string') { const p = t.split(':').map(Number); return p[0] * 60 + (p[1] || 0) }
-              return 0
-            }
-
-            const startMin = getMin(sh.startTime)
-            const endMin = getMin(sh.endTime)
-            
-            // Store timing string for display
-            shiftMap[sh.staffId] = `${fmt(sh.startTime)} – ${fmt(sh.endTime)}`
-            
-            // Mark as active only if current time is within shift bounds
-            if (currentMinutes >= startMin && currentMinutes <= endMin) {
-              activeStatusMap[sh.staffId] = true
-            }
+          const fmt = (t: any) => {
+            if (!t) return ''
+            let h = 0, m = '00'
+            if (Array.isArray(t)) { h = t[0]; m = String(t[1] || 0).padStart(2, '0') }
+            else if (typeof t === 'string') { const p = t.split(':'); h = parseInt(p[0]); m = p[1] || '00' }
+            const ampm = h >= 12 ? 'PM' : 'AM'
+            const h12 = h % 12 || 12
+            return `${h12}:${m} ${ampm}`
           }
-        })
+
+          const getMin = (t: any) => {
+            if (Array.isArray(t)) return t[0] * 60 + (t[1] || 0)
+            if (typeof t === 'string') { const p = t.split(':').map(Number); return p[0] * 60 + (p[1] || 0) }
+            return 0
+          }
+
+          (Array.isArray(shiftList) ? shiftList : []).forEach((sh: any) => {
+            if (sh.staffId && (sh.shiftDay || '').toLowerCase() === todayName.toLowerCase()) {
+              const startMin = getMin(sh.startTime)
+              const endMin = getMin(sh.endTime)
+              shiftMap[sh.staffId] = `${fmt(sh.startTime)} – ${fmt(sh.endTime)}`
+              if (currentMinutes >= startMin && currentMinutes <= endMin) {
+                activeStatusMap[sh.staffId] = true
+              }
+            }
+          })
+        }
+      } catch (e) {
+        console.error('[Staff] Shift fetch error:', e)
       }
 
+      // 2. Fetch Staff (Independent)
+      const staffResponse = await staffService.getAllStaff()
+      
       if (staffResponse.success) {
-        const staffList = staffResponse.data?.staffList || staffResponse.data?.details || staffResponse.data?.data || staffResponse.data || []
+        const rawData = staffResponse.data;
+        const staffList = rawData?.staffList || 
+                          rawData?.data?.staffList || 
+                          rawData?.data?.data || 
+                          rawData?.data || 
+                          (Array.isArray(rawData) ? rawData : []);
+        
+        console.log('[Staff] Data:', staffList);
+
         const onShiftRoles: Record<string, number> = {}
         const mapped = (Array.isArray(staffList) ? staffList : []).map((s: any) => {
           const staffId = s.staffId ?? s.id ?? 0
-          const hasTodayShift = !!shiftMap[staffId]
           const isCurrentlyActive = !!activeStatusMap[staffId]
           
           if (isCurrentlyActive) {
@@ -777,9 +806,9 @@ const Staff: React.FC = () => {
           }
           return {
             staffId: staffId,
-            name: s.name || '',
-            email: s.email || '',
-            role: s.role || '',
+            name: s.name || 'Unnamed',
+            email: s.email || 'No Email',
+            role: s.role || 'Staff',
             status: isCurrentlyActive ? 'On Shift' : 'Off Shift',
             shift: shiftMap[staffId] || '—',
             perf: '--',
@@ -787,18 +816,19 @@ const Staff: React.FC = () => {
           }
         })
         
-        const actualOnShift = mapped.filter(s => s.status === 'On Shift').length
         setStaffData(mapped)
         setTotalStaffCount(mapped.length)
-        setActiveShiftCount(actualOnShift)
+        setActiveShiftCount(mapped.filter(s => s.status === 'On Shift').length)
         
         const summary = Object.entries(onShiftRoles)
           .map(([role, count]) => `${count} ${role.toLowerCase()}${count !== 1 ? 's' : ''}`)
           .join(', ')
         setActiveRolesSummary(summary || 'No staff on shift today')
+      } else {
+        console.warn('[Staff] Fetch failed:', staffResponse)
       }
     } catch (error) {
-      console.error('Error refreshing staff data:', error)
+      console.error('[Staff] Critical Refresh Error:', error)
     } finally {
       setStaffLoading(false)
     }
@@ -828,10 +858,18 @@ const Staff: React.FC = () => {
               type="button"
               onClick={() => setIsUserMenuOpen(!isUserMenuOpen)}
             >
-              <div className="db-user-avatar">SJ</div>
+              <div className="db-user-avatar">
+                {(() => {
+                  const user = JSON.parse(localStorage.getItem('user') || '{}');
+                  const name = user.name || 'User';
+                  return name.split(' ').map((n: string) => n[0]).join('').toUpperCase().substring(0, 2);
+                })()}
+              </div>
               <div className="db-user-info">
-                <div className="db-user-name">Sarah Jenkins</div>
-                <div className="db-user-role">Manager · Main Branch</div>
+                <div className="db-user-name">
+                  {JSON.parse(localStorage.getItem('user') || '{}').name || 'Admin User'}
+                </div>
+                <div className="db-user-role">{userRole.replace(/_/g, ' ')} · Main Branch</div>
               </div>
               <ChevronDown size={14} />
             </button>
@@ -847,7 +885,7 @@ const Staff: React.FC = () => {
       <div className="db-main-content">
         <nav className="staff-nav-tabs">
           {['Directory', 'Shift Schedule', 'Roles & Access', 'Leave Request']
-            .filter(tab => userRole === 'Admin' || tab === 'Leave Request')
+            .filter(tab => isAdmin || tab === 'Leave Request')
             .map((tab) => (
               <button key={tab} className={`nav-tab ${activeTab === tab ? 'active' : ''}`} onClick={() => {
                 setActiveTab(tab);
@@ -860,7 +898,7 @@ const Staff: React.FC = () => {
             ))}
         </nav>
 
-        {activeTab === 'Directory' && userRole === 'Admin' ? (
+        {activeTab === 'Directory' && isAdmin ? (
           <>
             <div className="stats-cards-grid">
               <div className="stat-item-card">
@@ -868,10 +906,20 @@ const Staff: React.FC = () => {
                 <div className="stat-item-value">{totalStaffCount}</div>
                 <div className="stat-item-trend">Across all roles</div>
               </div>
-              <div className="stat-item-card">
+              <div 
+                className={`stat-item-card ${filterOnShift ? 'filter-active' : ''}`}
+                onClick={() => setFilterOnShift(!filterOnShift)}
+                style={{ 
+                  cursor: 'pointer', 
+                  transition: 'all 0.2s ease',
+                  border: filterOnShift ? '2px solid #3b82f6' : '1px solid #e2e8f0',
+                  backgroundColor: filterOnShift ? '#eff6ff' : '#fff',
+                  boxShadow: filterOnShift ? '0 4px 6px -1px rgba(59, 130, 246, 0.1)' : 'none'
+                }}
+              >
                 <div className="stat-item-label"><span>CURRENTLY ON SHIFT</span> <Clock size={16}/></div>
                 <div className="stat-item-value">{activeShiftCount}</div>
-                <div className="stat-item-trend" style={{color: '#3b82f6'}}>{activeRolesSummary}</div>
+                <div className="stat-item-trend" style={{color: '#3b82f6'}}>{filterOnShift ? 'Filtering active' : activeRolesSummary}</div>
               </div>
               <div className="stat-item-card">
                 <div className="stat-item-label"><span>TODAY'S CASHIER SALES</span> <IndianRupee size={16}/></div>
@@ -968,7 +1016,7 @@ const Staff: React.FC = () => {
                   </div>
                   <table className="staff-data-table">
                     <thead>
-                      <tr><th>Employee</th><th>Role</th><th>Status</th><th>Today's Shift</th><th style={{textAlign: 'right'}}>Performance</th><th></th></tr>
+                      <tr><th>Employee</th><th>Role</th><th>Status</th><th>Today's Shift</th><th></th></tr>
                     </thead>
                     <tbody>
                       {filteredStaff.map((person, i) => (
@@ -986,7 +1034,6 @@ const Staff: React.FC = () => {
                           <td className="cell-role"><strong>{person.role}</strong></td>
                           <td><span className={`status-tag ${person.status.toLowerCase().replace(' ', '-')}`}>{person.status}</span></td>
                           <td className="cell-shift"><strong>{person.shift}</strong></td>
-                          <td className="cell-perf"><strong>{person.perf}</strong></td>
                           <td className="cell-more" style={{position:'relative'}}>
                             <button
                               className="btn-row-menu"
@@ -1043,7 +1090,7 @@ const Staff: React.FC = () => {
               </aside>
             </div>
           </>
-        ) : activeTab === 'Shift Schedule' && userRole === 'Admin' ? (
+        ) : activeTab === 'Shift Schedule' && isAdmin ? (
           <div className="staff-main-layout">
             <div className="staff-left-pane">
               <div className="staff-table-wrapper">
@@ -1115,7 +1162,7 @@ const Staff: React.FC = () => {
               </div>
             </div>
           </div>
-        ) : activeTab === 'Roles & Access' && userRole === 'Admin' ? (
+        ) : activeTab === 'Roles & Access' && isAdmin ? (
           <div className="roles-full-container">
             <div className="roles-access-container">
               <div className="roles-table-header">
@@ -1394,7 +1441,7 @@ const Staff: React.FC = () => {
               </>
             )}
           </div>
-        ) : activeTab === 'Admin' && userRole === 'Admin' ? (
+        ) : activeTab === 'Admin' && (userRole === 'ADMIN' || userRole === 'ADMINISTRATOR') ? (
           /* ---- ADMIN TAB - MINIMALIST VIEW ---- */
           <div className="admin-tab-container-minimal">
             <div className="admin-requests-container-minimal">
@@ -1599,6 +1646,20 @@ const Staff: React.FC = () => {
                 <div className="form-input-group"><label><strong>Full Name</strong></label><input type="text" placeholder="Enter full name" value={staffName} onChange={(e) => setStaffName(e.target.value)} /></div>
                 <div className="form-input-group"><label><strong>Email Address</strong></label><input type="email" placeholder="Enter email address" value={staffEmail} onChange={(e) => setStaffEmail(e.target.value)} /></div>
                 <div className="form-input-group"><label><strong>Phone Number</strong></label><input type="tel" placeholder="Enter 10-digit number" value={staffPhone} onChange={(e) => setStaffPhone(e.target.value)} /></div>
+                <div className="form-input-group">
+                  <label><strong>Auto-generated Password</strong></label>
+                  <div style={{ position: 'relative' }}>
+                    <input 
+                      type="text" 
+                      readOnly 
+                      value={staffPassword} 
+                      style={{ backgroundColor: '#f3f4f6', cursor: 'not-allowed' }}
+                    />
+                    <small style={{ color: '#6b7280', fontSize: '11px', marginTop: '4px', display: 'block' }}>
+                      (First 5 chars of name + last 4 digits of phone)
+                    </small>
+                  </div>
+                </div>
               </div>
               <div className="form-column">
                 <h3>Professional Details</h3>

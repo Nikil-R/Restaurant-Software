@@ -23,6 +23,9 @@ import jakarta.persistence.Table;
 @Entity
 @Table(name = "staff_table")
 public class Staff {
+	public Staff() {
+		super();
+	}
 
 	@Id
 	@GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -51,12 +54,11 @@ public class Staff {
 	private String avatarUrl;
 	private Boolean isActive = true; // soft delete
 
-	//RelationShip (1)Staff -----> (M)Shift
-	@Column(name ="Shift_id")
-	@OneToMany(mappedBy = "staff",fetch = FetchType.LAZY,cascade = CascadeType.ALL, orphanRemoval = true)
+	// RelationShip (1)Staff -----> (M)Shift
+	@Column(name = "Shift_id")
+	@OneToMany(mappedBy = "staff", fetch = FetchType.LAZY, cascade = CascadeType.ALL, orphanRemoval = true)
 	List<Shift> lisOfShift;
-	
-	
+
 	@Column(updatable = false)
 	private LocalDateTime createdAt;
 	private LocalDateTime updatedAt;
