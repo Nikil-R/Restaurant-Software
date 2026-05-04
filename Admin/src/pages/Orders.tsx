@@ -44,28 +44,32 @@ interface Order {
   type: 'Dine-In' | 'Takeaway' | 'Delivery'
   detail: string
   customer: string
-  amount: number
-  status: 'Accepted' | 'Preparing' | 'Ready' | 'Served' | 'Cancelled'
-  items: OrderItem[]
-  addressLabel?: 'Home' | 'Work' | 'Other'
-  deliveryHouseBlock?: string
-  deliveryLandmark?: string
-  deliveryStreet?: string
-  deliveryLocality?: string
-  deliveryCityPinCode?: string
-  acceptedAt?: string
-  preparingAt?: string
-  readyAt?: string
-  servedAt?: string
-  cancelledAt?: string
-  cancelledAtStage?: string
-  customerPhone?: string
-  deliveryCharges?: number
-  paymentMethod: 'Cash' | 'UPI' | 'Card' | 'Split'
-  paymentSplit?: {
-    method: 'Cash' | 'UPI' | 'Card'
     amount: number
-  }[]
+    subTotal: number
+    totalTax: number
+    taxPercentage: number
+    discount: number
+    status: 'Accepted' | 'Preparing' | 'Ready' | 'Served' | 'Cancelled'
+    items: OrderItem[]
+    addressLabel?: 'Home' | 'Work' | 'Other'
+    deliveryHouseBlock?: string
+    deliveryLandmark?: string
+    deliveryStreet?: string
+    deliveryLocality?: string
+    deliveryCityPinCode?: string
+    acceptedAt?: string
+    preparingAt?: string
+    readyAt?: string
+    servedAt?: string
+    cancelledAt?: string
+    cancelledAtStage?: string
+    customerPhone?: string
+    deliveryCharges?: number
+    paymentMethod: 'Cash' | 'UPI' | 'Card' | 'Split'
+    paymentSplit?: {
+      method: 'Cash' | 'UPI' | 'Card'
+      amount: number
+    }[]
 }
 
 // Initial Mock Data with Indian Rupee Prices from BillingPOS.tsx
@@ -79,6 +83,10 @@ const INITIAL_ORDERS: Order[] = [
     customer: 'Steve',
     customerPhone: '+91 98765 43210',
     amount: 826,
+    subTotal: 786.67,
+    totalTax: 39.33,
+    taxPercentage: 5,
+    discount: 0,
     status: 'Preparing',
     paymentMethod: 'Split',
     paymentSplit: [
@@ -102,6 +110,10 @@ const INITIAL_ORDERS: Order[] = [
     customer: 'John D.',
     customerPhone: '+91 91234 56789',
     amount: 528,
+    subTotal: 502.86,
+    totalTax: 25.14,
+    taxPercentage: 5,
+    discount: 0,
     status: 'Preparing',
     paymentMethod: 'UPI',
     items: [
@@ -121,6 +133,10 @@ const INITIAL_ORDERS: Order[] = [
     customerPhone: '+91 99887 76655',
     deliveryCharges: 40,
     amount: 627,
+    subTotal: 559.05,
+    totalTax: 27.95,
+    taxPercentage: 5,
+    discount: 0,
     status: 'Ready',
     paymentMethod: 'Card',
     items: [
@@ -146,6 +162,10 @@ const INITIAL_ORDERS: Order[] = [
     detail: 'Personal',
     customer: 'Mike R.',
     amount: 249,
+    subTotal: 237.14,
+    totalTax: 11.86,
+    taxPercentage: 5,
+    discount: 0,
     status: 'Ready',
     paymentMethod: 'Cash',
     items: [
@@ -230,13 +250,17 @@ const Orders: React.FC = () => {
           const createdAt = new Date(bo.createdAt)
           return {
             id: `#ORD-${bo.orderId}`,
-            date: createdAt.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' }),
-            time: createdAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' }),
+            date: createdAt.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' }),
+            time: createdAt.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true, timeZone: 'Asia/Kolkata' }),
             type: bo.orderType === OrderType.DINE_IN ? 'Dine-In' : bo.orderType === OrderType.TAKEAWAY ? 'Takeaway' : 'Delivery',
             detail: bo.tableName || bo.areaName || '',
             customer: bo.name,
             customerPhone: bo.phoneNumber,
             amount: bo.totalAmount,
+            subTotal: bo.subTotal,
+            totalTax: bo.totalTax,
+            taxPercentage: bo.taxPercentage,
+            discount: bo.discount,
             status: mapStatus(bo.status),
             items: bo.orderItems.map(item => ({
               name: item.foodName,
@@ -249,7 +273,7 @@ const Orders: React.FC = () => {
             deliveryLocality: bo.areaName,
             deliveryCityPinCode: bo.pincode?.toString(),
             paymentMethod: mapPaymentMethod(bo.paymentMethod),
-            acceptedAt: bo.status !== OrderStatus.CANCEL ? createdAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' }) : undefined,
+            acceptedAt: bo.status !== OrderStatus.CANCEL ? createdAt.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true, timeZone: 'Asia/Kolkata' }) : undefined,
           }
         })
         setOrders(mappedOrders)
@@ -297,7 +321,7 @@ const Orders: React.FC = () => {
       if (activeTab === 'History') {
         // Format historyDate (YYYY-MM-DD) to compare with order.date (DD Mon YYYY)
         const hDate = new Date(historyDate);
-        const formattedHDate = hDate.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' });
+        const formattedHDate = hDate.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' });
         if (order.date !== formattedHDate) return false;
         
         // Apply other filters in History tab too
@@ -347,7 +371,7 @@ const Orders: React.FC = () => {
   const selectedOrder = orders.find(o => o.id === selectedOrderId) || filteredOrders[0]
 
   const handleUpdateStatus = (id: string, newStatus: Order['status']) => {
-    const now = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' })
+    const now = new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true, timeZone: 'Asia/Kolkata' })
     setOrders(prev => prev.map(o => {
       if (o.id === id) {
         const updated = { ...o, status: newStatus }
@@ -1226,12 +1250,18 @@ const Orders: React.FC = () => {
                       <strong>{selectedOrder.items.reduce((sum, item) => sum + item.quantity, 0)}</strong>
                     </div>
                     <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '4px' }}>
-                      <span>Total MRP</span>
-                      <strong>₹{selectedOrder.amount.toFixed(2)}</strong>
+                      <span>Subtotal</span>
+                      <strong>₹{(selectedOrder.subTotal || 0).toFixed(2)}</strong>
                     </div>
+                    {(selectedOrder.discount || 0) > 0 && (
+                      <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '4px', color: '#dc2626' }}>
+                        <span>Discount</span>
+                        <strong>-₹{selectedOrder.discount.toFixed(2)}</strong>
+                      </div>
+                    )}
                     <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '4px' }}>
-                      <span>GST (5%)</span>
-                      <strong>₹{(selectedOrder.amount * 0.05).toFixed(2)}</strong>
+                      <span>GST ({selectedOrder.taxPercentage || 5}%)</span>
+                      <strong>₹{(selectedOrder.totalTax || 0).toFixed(2)}</strong>
                     </div>
                     {selectedOrder.type === 'Delivery' && (
                       <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '4px' }}>
@@ -1241,7 +1271,7 @@ const Orders: React.FC = () => {
                     )}
                     <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '8px', paddingTop: '8px', borderTop: '1px dashed #000', fontSize: '16px' }}>
                       <strong>Total Bill</strong>
-                      <strong>₹{(selectedOrder.amount * 1.05 + (selectedOrder.type === 'Delivery' ? (selectedOrder.deliveryCharges || 0) : 0)).toFixed(2)}</strong>
+                      <strong>₹{selectedOrder.amount.toFixed(2)}</strong>
                     </div>
 
                     <div style={{ marginTop: '12px', borderTop: '1px solid #eee', paddingTop: '8px', fontSize: '14px' }}>
@@ -1464,6 +1494,37 @@ const Orders: React.FC = () => {
               </div>
 
               <div className="details-section">
+                <h4 style={{ fontSize: '13px', fontWeight: '800', color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.8px', marginBottom: '12px' }}>Ordered Items ({selectedOrder.items.length})</h4>
+                <div style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: '12px', overflow: 'hidden' }}>
+                  <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+                    <thead>
+                      <tr style={{ background: '#f8fafc', borderBottom: '1px solid #e2e8f0' }}>
+                        <th style={{ padding: '12px 16px', textAlign: 'left', fontSize: '11px', fontWeight: '700', color: '#64748b' }}>ITEM</th>
+                        <th style={{ padding: '12px 16px', textAlign: 'center', fontSize: '11px', fontWeight: '700', color: '#64748b' }}>QTY</th>
+                        <th style={{ padding: '12px 16px', textAlign: 'right', fontSize: '11px', fontWeight: '700', color: '#64748b' }}>PRICE</th>
+                        <th style={{ padding: '12px 16px', textAlign: 'right', fontSize: '11px', fontWeight: '700', color: '#64748b' }}>TOTAL</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {selectedOrder.items.map((item, idx) => (
+                        <tr key={idx} style={{ borderBottom: idx === selectedOrder.items.length - 1 ? 'none' : '1px solid #f1f5f9' }}>
+                          <td style={{ padding: '12px 16px' }}>
+                            <span style={{ fontSize: '13.5px', fontWeight: '600', color: '#1e293b' }}>{item.name}</span>
+                            {item.note && <div style={{ fontSize: '11px', color: '#64748b', marginTop: '2px' }}>Note: {item.note}</div>}
+                          </td>
+                          <td style={{ padding: '12px 16px', textAlign: 'center' }}>
+                            <span style={{ fontSize: '13.5px', fontWeight: '700', color: '#1e293b' }}>{item.quantity}</span>
+                          </td>
+                          <td style={{ padding: '12px 16px', textAlign: 'right', fontSize: '13.5px', color: '#64748b' }}>₹{item.price}</td>
+                          <td style={{ padding: '12px 16px', textAlign: 'right', fontSize: '13.5px', fontWeight: '700', color: '#1e293b' }}>₹{item.quantity * item.price}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              <div className="details-section">
                 <h4 style={{ fontSize: '13px', fontWeight: '800', color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.8px', marginBottom: '12px' }}>Timeline & Status</h4>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: '16px', padding: '0 4px' }}>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', borderBottom: '1px solid #f1f5f9', paddingBottom: '10px' }}>
@@ -1509,27 +1570,33 @@ const Orders: React.FC = () => {
                 </div>
               </div>
 
-              <div className="details-section">
-                <h4 style={{ fontSize: '13px', fontWeight: '800', color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.8px', marginBottom: '12px' }}>Payment Summary</h4>
-                <div style={{ background: '#f8fafc', padding: '20px', borderRadius: '12px', border: '1px solid #e2e8f0', display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <span style={{ fontSize: '14px', color: '#64748b', fontWeight: '600' }}>Total MRP</span>
-                    <strong style={{ fontSize: '15px', color: '#0f172a' }}>₹{selectedOrder.amount.toFixed(2)}</strong>
-                  </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <span style={{ fontSize: '14px', color: '#64748b', fontWeight: '600' }}>GST (5%)</span>
-                    <strong style={{ fontSize: '15px', color: '#0f172a' }}>₹{(selectedOrder.amount * 0.05).toFixed(2)}</strong>
-                  </div>
-                  {selectedOrder.type === 'Delivery' && (
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                      <span style={{ fontSize: '14px', color: '#64748b', fontWeight: '600' }}>Delivery Charges</span>
-                      <strong style={{ fontSize: '15px', color: '#0f172a' }}>₹{(selectedOrder.deliveryCharges || 0).toFixed(2)}</strong>
-                    </div>
-                  )}
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderTop: '1px solid #e2e8f0', paddingTop: '12px' }}>
-                    <span style={{ color: '#0f172a', fontWeight: '800', fontSize: '16px' }}>Total Bill</span>
-                    <strong style={{ color: '#2563eb', fontWeight: '800', fontSize: '20px' }}>₹{(selectedOrder.amount * 1.05 + (selectedOrder.type === 'Delivery' ? (selectedOrder.deliveryCharges || 0) : 0)).toFixed(2)}</strong>
-                  </div>
+                  <div className="details-section">
+                    <h4 style={{ fontSize: '13px', fontWeight: '800', color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.8px', marginBottom: '12px' }}>Payment Summary</h4>
+                    <div style={{ background: '#f8fafc', padding: '20px', borderRadius: '12px', border: '1px solid #e2e8f0', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                        <span style={{ fontSize: '14px', color: '#64748b', fontWeight: '600' }}>Subtotal</span>
+                        <strong style={{ fontSize: '15px', color: '#0f172a' }}>₹{(selectedOrder.subTotal || 0).toFixed(2)}</strong>
+                      </div>
+                      {(selectedOrder.discount || 0) > 0 && (
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', color: '#dc2626' }}>
+                          <span style={{ fontSize: '14px', fontWeight: '600' }}>Discount</span>
+                          <strong style={{ fontSize: '15px' }}>-₹{selectedOrder.discount.toFixed(2)}</strong>
+                        </div>
+                      )}
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                        <span style={{ fontSize: '14px', color: '#64748b', fontWeight: '600' }}>GST ({selectedOrder.taxPercentage || 5}%)</span>
+                        <strong style={{ fontSize: '15px', color: '#0f172a' }}>₹{(selectedOrder.totalTax || 0).toFixed(2)}</strong>
+                      </div>
+                      {selectedOrder.type === 'Delivery' && (
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                          <span style={{ fontSize: '14px', color: '#64748b', fontWeight: '600' }}>Delivery Charges</span>
+                          <strong style={{ fontSize: '15px', color: '#0f172a' }}>₹{(selectedOrder.deliveryCharges || 0).toFixed(2)}</strong>
+                        </div>
+                      )}
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderTop: '1px solid #e2e8f0', paddingTop: '12px' }}>
+                        <span style={{ color: '#0f172a', fontWeight: '800', fontSize: '16px' }}>Total Bill</span>
+                        <strong style={{ color: '#2563eb', fontWeight: '800', fontSize: '20px' }}>₹{selectedOrder.amount.toFixed(2)}</strong>
+                      </div>
 
                   <div style={{ marginTop: '8px', padding: '12px', background: '#fff', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: selectedOrder.paymentMethod === 'Split' ? '8px' : 0 }}>
