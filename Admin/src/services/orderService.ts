@@ -47,11 +47,53 @@ export interface OrdersRequestDto {
   orderItemReqdtos: OrderItemRequestDto[];
 }
 
+export interface OrderFoodItemDto {
+  foodItemId: number;
+  foodName: string;
+  foodItemPrice: number;
+  quantity: number;
+  total: number;
+}
+
+export interface OrderResponseDto {
+  orderId: number;
+  orderType: OrderType;
+  name: string;
+  phoneNumber?: string;
+  addressLabel?: AddressLabel;
+  houseNo?: string;
+  street?: string;
+  areaName?: string;
+  pincode?: number;
+  discount: number;
+  paymentMethod: PaymentMethod;
+  totalAmount: number;
+  subTotal: number;
+  totalTax: number;
+  taxPercentage: number;
+  status: OrderStatus;
+  createdAt: string;
+  tableName?: string;
+  orderItems: OrderFoodItemDto[];
+}
+
 export const orderService = {
   createOrder: async (orderData: OrdersRequestDto) => {
     return apiCall(API_ENDPOINTS.ORDERS, {
       method: 'POST',
       body: orderData,
+    });
+  },
+
+  getTodaysOrders: async () => {
+    return apiCall(`${API_ENDPOINTS.ORDERS}/today`, {
+      method: 'GET',
+    });
+  },
+
+  getAllOrders: async () => {
+    return apiCall(`${API_ENDPOINTS.ORDERS}/all`, {
+      method: 'GET',
     });
   },
 };
