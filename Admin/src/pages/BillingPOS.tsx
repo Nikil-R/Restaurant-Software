@@ -1290,7 +1290,12 @@ const BillingPOS: React.FC = () => {
                     type="checkbox"
                     id="showTablesCheckbox"
                     checked={showTables}
-                    onChange={(e) => setShowTables(e.target.checked)}
+                    onChange={(e) => {
+                      setShowTables(e.target.checked)
+                      if (!e.target.checked) {
+                        setSelectedTable(DEFAULT_TABLE)
+                      }
+                    }}
                     style={{ cursor: 'pointer', width: '18px', height: '18px' }}
                   />
                 </div>
