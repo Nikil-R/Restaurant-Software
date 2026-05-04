@@ -112,7 +112,9 @@ export const useSettings = () => {
 
 const Settings: React.FC = () => {
   const { settings, updateSettings, resetToDefaults } = useSettings();
-  
+  const userData = JSON.parse(localStorage.getItem('userData') || '{}');
+const authEmail = userData?.email || 'admin@gmail.com';
+const authRole = userData?.role || 'Admin';
   const [activeTab, setActiveTab] = useState('General');
   const [darkMode, setDarkMode] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
@@ -260,13 +262,13 @@ const Settings: React.FC = () => {
             <Bell size={18} />
           </button>
           <div className="pos-user-pill">
-            <div className="pos-user-avatar">{settings.contactPerson.substring(0, 2).toUpperCase()}</div>
-            <div className="pos-user-info">
-              <div className="pos-user-name">{settings.contactPerson}</div>
-              <div className="pos-user-role">{settings.jobTitle} · {settings.city}</div>
-            </div>
-            <ChevronDown size={16} />
-          </div>
+  <div className="pos-user-avatar">{authEmail.substring(0, 2).toUpperCase()}</div>
+  <div className="pos-user-info">
+    <div className="pos-user-name">{authEmail}</div>
+    <div className="pos-user-role">{authRole}</div>
+  </div>
+  <ChevronDown size={16} />
+</div>
         </div>
       </div>
 

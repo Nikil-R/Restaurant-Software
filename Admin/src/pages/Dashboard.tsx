@@ -215,7 +215,7 @@ const Dashboard: React.FC = () => {
   const stored = localStorage.getItem('userData')
   const user = stored ? JSON.parse(stored) : null
   return {
-    name: user?.name || 'Admin',
+    name: user?.email || user?.name || 'Admin',
     role: user?.role || 'Admin',
     email: user?.email || 'admin@gmail.com',
   }
@@ -362,7 +362,7 @@ const Dashboard: React.FC = () => {
             >
               <div className="db-user-avatar">SJ</div>
               <div className="db-user-info">
-                <div className="db-user-name">{profileData.name}</div>
+                <div className="db-user-name">{profileData.email}</div>
                 <div className="db-user-role">{profileData.role}</div>
               </div>
               <ChevronDownIcon />

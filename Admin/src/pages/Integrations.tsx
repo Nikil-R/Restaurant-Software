@@ -98,7 +98,7 @@ const profileData = {
   role: storedUser?.role || 'Admin',
   email: storedUser?.email || 'admin@gmail.com',
 }
-const userInitials = profileData.name.split(' ').map((n: string) => n[0]).join('').toUpperCase().slice(0, 2)
+const userInitials = profileData.email.slice(0, 2).toUpperCase()
 
   const syncAll = () => {
     setIntegrations(prev => prev.map(item => ({ ...item, status: 'Connected', enabled: true })))
@@ -236,10 +236,12 @@ const userInitials = profileData.name.split(' ').map((n: string) => n[0]).join('
               className="integration-user-pill"
               onClick={() => { setIsAdminMenuOpen(!isAdminMenuOpen); setIsBellMenuOpen(false) }}
             >
-              <div className="integration-user-avatar">{userInitials}</div>
-<div className="integration-user-info">
-  <span className="integration-user-name">{profileData.name}</span>
-  <span className="integration-user-role">{profileData.role}</span>
+              className="pos-user-pill"
+...
+<div className="pos-user-avatar">{userInitials}</div>
+<div className="pos-user-info">
+  <div className="pos-user-name">{profileData.email}</div>
+  <div className="pos-user-role">{profileData.role}</div>
 </div>
               <ChevronDown size={18} />
             </button>

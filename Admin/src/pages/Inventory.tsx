@@ -151,9 +151,9 @@ const computeStatus = (stock: number, minStock: number): InventoryItem['status']
   return 'In Stock';
 };
 const storedUser = JSON.parse(localStorage.getItem('userData') || '{}')
-const userName = storedUser?.name || 'Admin'
+const userEmail = storedUser?.email || 'admin@gmail.com'
 const userRole = storedUser?.role || 'Admin'
-const userInitials = userName.split(' ').map((n: string) => n[0]).join('').toUpperCase().slice(0, 2)
+const userInitials = userEmail.slice(0, 2).toUpperCase()
 /* ═══════════════ Component ═══════════════ */
 const Inventory: React.FC = () => {
   /* ── State ── */
@@ -1303,12 +1303,12 @@ const Inventory: React.FC = () => {
         <div className="db-header-right">
           <button className="db-bell-btn" type="button" aria-label="Notifications"><Bell size={18} /></button>
           <div className="db-dropdown-container" ref={userMenuRef}>
-            <button className="db-user-pill" type="button" onClick={() => setShowUserMenu(p => !p)}>
-              <div className="db-user-avatar">{userInitials}</div>
-<div className="db-user-info">
-  <div className="db-user-name">{userName}</div>
-  <div className="db-user-role">{userRole}</div>
-</div>
+         <button className="pos-user-pill" type="button" onClick={() => setShowUserMenu(p => !p)}>
+  <div className="pos-user-avatar">{userInitials}</div>
+  <div className="pos-user-info">
+    <div className="pos-user-name">{userEmail}</div>
+    <div className="pos-user-role">{userRole}</div>
+  </div>
               <ChevronDown size={14} />
             </button>
             {showUserMenu && (
