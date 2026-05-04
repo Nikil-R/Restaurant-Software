@@ -43,7 +43,7 @@ public class AppAuthServiceImpl implements AppAuthService {
     @Transactional
     public ApiResponse<OtpSendResponseData> forgotPassword(ForgotPasswordRequest request) {
         String email = request.getEmail();
-        Optional<SignUpUser> user = userRepository.findByEmail(email);
+        Optional<SignUpUser> user = userRepository.findByEmailOrPhone(email);
 
         if (user.isEmpty()) {
             return new ApiResponse<OtpSendResponseData>(false, null, "Email not found.", 404);
@@ -102,7 +102,7 @@ public class AppAuthServiceImpl implements AppAuthService {
             return new ApiResponse<ResetPasswordResponseData>(false, null, "Reset token has expired.", 400);
         }
 
-        Optional<SignUpUser> userOpt = userRepository.findByEmail(token.getEmail());
+        Optional<SignUpUser> userOpt = userRepository.findByEmailOrPhone(token.getEmail());
         if (userOpt.isPresent()) {
             SignUpUser user = userOpt.get();
             user.setPassword(passwordEncoder.encode(request.getNewPassword()));

@@ -5,6 +5,7 @@ public class JwtResponse {
     private String name;
     private String role;
     private String avatarUrl;
+    private String initials;
 
     // Default Constructor (For Jackson)
     public JwtResponse() {
@@ -12,11 +13,12 @@ public class JwtResponse {
     }
 
     // Constructor with all fields
-    public JwtResponse(String token, String name, String role, String avatarUrl) {
+    public JwtResponse(String token, String name, String role, String avatarUrl, String initials) {
         this.token = token;
         this.name = name;
         this.role = role;
         this.avatarUrl = avatarUrl;
+        this.initials = initials;
     }
 
     public String getToken() {
@@ -49,5 +51,13 @@ public class JwtResponse {
 
     public void setAvatarUrl(String avatarUrl) {
         this.avatarUrl = avatarUrl;
+    }
+
+    public String getInitials() {
+        return initials;
+    }
+
+    public void setInitials(String initials) {
+        this.initials = initials;
     }
 }

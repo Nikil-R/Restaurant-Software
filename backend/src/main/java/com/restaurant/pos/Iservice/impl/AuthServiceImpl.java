@@ -52,7 +52,8 @@ public class AuthServiceImpl implements AuthService {
 
 	@Autowired
 	public AuthServiceImpl(AuthenticationManager authenticationManager, ISignUpUserService iSignUpUserService,
-			PasswordEncoder encoder, JwtUtils jwtUtils, ITokenService tokenService, SignUpUserRepository userRepo, StaffRepository staffRepo) {
+			PasswordEncoder encoder, JwtUtils jwtUtils, ITokenService tokenService, SignUpUserRepository userRepo,
+			StaffRepository staffRepo) {
 		this.authenticationManager = authenticationManager;
 		this.iSignUpUserService = iSignUpUserService;
 		this.encoder = encoder;
@@ -65,15 +66,16 @@ public class AuthServiceImpl implements AuthService {
 	@Override
 	public JwtResponse authenticateUser(LoginRequest loginRequest) {
 		String identifier = loginRequest.getIdentifier();
-		
+
 		boolean userExists = userRepo.findByEmailOrPhone(identifier).isPresent();
 		boolean staffExists = staffRepo.findByEmailOrPhoneNumber(identifier, identifier).isPresent();
-		
+
 		if (!userExists && !staffExists) {
 			if (identifier != null && identifier.contains("@")) {
 				throw new EmailAlreadyExistsException("Error: Email is incorrect or not registered.");
 			} else {
-				throw new com.restaurant.pos.CustomException.PhoneWrongException("Error: Phone number is incorrect or not registered.");
+				throw new com.restaurant.pos.CustomException.PhoneWrongException(
+						"Error: Phone number is incorrect or not registered.");
 			}
 		}
 
@@ -84,20 +86,15 @@ public class AuthServiceImpl implements AuthService {
 
 		UserDetailsImpl userDetails = (UserDetailsImpl) authentication.getPrincipal();
 
-		String expectedRole = "ROLE_" + loginRequest.getRole();
-		if (!userDetails.getAuthorities().iterator().next().getAuthority().equalsIgnoreCase(expectedRole)) {
-			throw new InvalidLoginException("Role does not match.");
-		}
-
 		String jwt = jwtUtils.generateJwtToken(authentication);
 
 		Token token = new Token();
 		token.setAccessToken(jwt);
-		
+
 		String name = userDetails.getName();
 		String roleName = userDetails.getAuthorities().iterator().next().getAuthority().replace("ROLE_", "");
 		String avatarUrl = null;
-		
+
 		if ("STAFF".equals(userDetails.getUserType())) {
 			Staff staff = staffRepo.findById(userDetails.getId())
 					.orElseThrow(() -> new RuntimeException("Error: Staff not found."));
@@ -115,8 +112,18 @@ public class AuthServiceImpl implements AuthService {
 		token.setExpiresAt(LocalDateTime.now().plusSeconds(jwtExpirationMs / 1000));
 
 		tokenService.saveToken(token);
-		
-		return new JwtResponse(jwt, name, roleName, avatarUrl);
+
+		String initials = getInitials(name);
+		return new JwtResponse(jwt, name, roleName, avatarUrl, initials);
+	}
+
+	private String getInitials(String name) {
+		if (name == null || name.isEmpty())
+			return "";
+		name = name.trim();
+		if (name.length() == 1)
+			return name.toUpperCase();
+		return (name.substring(0, 1) + name.substring(name.length() - 1)).toUpperCase();
 	}
 
 	@Override
@@ -191,16 +198,16 @@ public class AuthServiceImpl implements AuthService {
 		if (ip == null || ip.isEmpty() || "unknown".equalsIgnoreCase(ip)) {
 			ip = request.getRemoteAddr();
 		}
-		
+
 		// If multiple IPs are present (comma-separated), take the first one
 		if (ip != null && ip.contains(",")) {
 			ip = ip.split(",")[0].trim();
 		}
-		
+
 		if ("0:0:0:0:0:0:0:1".equals(ip)) {
 			ip = "127.0.0.1";
 		}
-		
+
 		return ip;
 	}
 
