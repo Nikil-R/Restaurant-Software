@@ -312,6 +312,7 @@ const BillingPOS: React.FC = () => {
   const [draggingCategory, setDraggingCategory] = useState<string | null>(null)
   const [dropTargetCategory, setDropTargetCategory] = useState<string | null>(null)
   const [dropTargetPosition, setDropTargetPosition] = useState<'before' | 'after' | null>(null)
+  const [showTables, setShowTables] = useState(true)
   const [loading, setLoading] = useState(true)
   const [tableToDelete, setTableToDelete] = useState<string | null>(null)
   const [tableIdMap, setTableIdMap] = useState<Record<string, number>>({})
@@ -1283,24 +1284,35 @@ const BillingPOS: React.FC = () => {
           <div className="pos-service-panel">
             {serviceMode === 'Dine-in' && (
               <>
-                <p>Select Table</p>
-                <div className="pos-service-options">
-                  {tableOptions.map((table) => (
-                    <button
-                      key={table}
-                      className={selectedTable === table ? 'active' : ''}
-                      onClick={() => handleSelectTable(table)}
-                    >
-                      {table.replace('Table ', '')}
-                    </button>
-                  ))}
-                  <button type="button" className="pos-add-table-btn" onClick={handleAddTable}>
-                    + Add Table
-                  </button>
-                  <button type="button" className="pos-remove-table-btn" onClick={handleRemoveTable}>
-                    - Remove Table
-                  </button>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', marginBottom: '16px' }}>
+                  <p style={{ margin: 0, flex: 1 }}>Select Table</p>
+                  <input
+                    type="checkbox"
+                    id="showTablesCheckbox"
+                    checked={showTables}
+                    onChange={(e) => setShowTables(e.target.checked)}
+                    style={{ cursor: 'pointer', width: '18px', height: '18px' }}
+                  />
                 </div>
+                {showTables && (
+                  <div className="pos-service-options">
+                    {tableOptions.map((table) => (
+                      <button
+                        key={table}
+                        className={selectedTable === table ? 'active' : ''}
+                        onClick={() => handleSelectTable(table)}
+                      >
+                        {table.replace('Table ', '')}
+                      </button>
+                    ))}
+                    <button type="button" className="pos-add-table-btn" onClick={handleAddTable}>
+                      + Add Table
+                    </button>
+                    <button type="button" className="pos-remove-table-btn" onClick={handleRemoveTable}>
+                      - Remove Table
+                    </button>
+                  </div>
+                )}
               </>
             )}
 
