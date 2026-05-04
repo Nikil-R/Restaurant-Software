@@ -151,7 +151,10 @@ const INITIAL_ORDERS: Order[] = [
 ]
 
 const SERVICE_MODES = ['Dine-in', 'Takeaway', 'Delivery']
-
+const storedUser = JSON.parse(localStorage.getItem('userData') || '{}')
+const userName = storedUser?.name || 'Admin'
+const userRole = storedUser?.role || 'Admin'
+const userInitials = userName.split(' ').map((n: string) => n[0]).join('').toUpperCase().slice(0, 2)
 const Orders: React.FC = () => {
   const navigate = useNavigate()
   const userMenuRef = useRef<HTMLDivElement>(null)
@@ -349,11 +352,11 @@ const Orders: React.FC = () => {
               type="button"
               onClick={() => setShowUserMenu((prev) => !prev)}
             >
-              <div className="db-user-avatar">SJ</div>
-              <div className="db-user-info">
-                <div className="db-user-name">Sarah Jenkins</div>
-                <div className="db-user-role">Manager · Main Branch</div>
-              </div>
+              <div className="db-user-avatar">{userInitials}</div>
+<div className="db-user-info">
+  <div className="db-user-name">{userName}</div>
+  <div className="db-user-role">{userRole}</div>
+</div>
               <ChevronDown size={14} />
             </button>
 

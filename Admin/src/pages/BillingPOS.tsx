@@ -261,6 +261,10 @@ const hasSameOrder = (left: string[], right: string[]): boolean => {
 }
 
 const BillingPOS: React.FC = () => {
+  const storedUser = JSON.parse(localStorage.getItem('userData') || '{}')
+const userName = storedUser?.name || 'Admin'
+const userRole = storedUser?.role || 'Admin'
+const userInitials = userName.split(' ').map((n: string) => n[0]).join('').toUpperCase().slice(0, 2)
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const userMenuRef = useRef<HTMLDivElement>(null)

@@ -150,7 +150,10 @@ const computeStatus = (stock: number, minStock: number): InventoryItem['status']
   if (stock < minStock * 1.5) return 'Adequate';
   return 'In Stock';
 };
-
+const storedUser = JSON.parse(localStorage.getItem('userData') || '{}')
+const userName = storedUser?.name || 'Admin'
+const userRole = storedUser?.role || 'Admin'
+const userInitials = userName.split(' ').map((n: string) => n[0]).join('').toUpperCase().slice(0, 2)
 /* ═══════════════ Component ═══════════════ */
 const Inventory: React.FC = () => {
   /* ── State ── */
@@ -1301,11 +1304,11 @@ const Inventory: React.FC = () => {
           <button className="db-bell-btn" type="button" aria-label="Notifications"><Bell size={18} /></button>
           <div className="db-dropdown-container" ref={userMenuRef}>
             <button className="db-user-pill" type="button" onClick={() => setShowUserMenu(p => !p)}>
-              <div className="db-user-avatar">SJ</div>
-              <div className="db-user-info">
-                <div className="db-user-name">Sarah Jenkins</div>
-                <div className="db-user-role">Manager · Main Branch</div>
-              </div>
+              <div className="db-user-avatar">{userInitials}</div>
+<div className="db-user-info">
+  <div className="db-user-name">{userName}</div>
+  <div className="db-user-role">{userRole}</div>
+</div>
               <ChevronDown size={14} />
             </button>
             {showUserMenu && (

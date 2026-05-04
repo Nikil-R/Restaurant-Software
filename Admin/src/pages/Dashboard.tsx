@@ -211,7 +211,15 @@ const Dashboard: React.FC = () => {
   const [selectedTable, setSelectedTable] = useState<TableItem | null>(null)
 
   // Profile Data
-  const [profileData, setProfileData] = useState({ name: 'Sarah Jenkins', role: 'Manager · Main Branch', email: 'admin@os' })
+  const [profileData, setProfileData] = useState(() => {
+  const stored = localStorage.getItem('userData')
+  const user = stored ? JSON.parse(stored) : null
+  return {
+    name: user?.name || 'Admin',
+    role: user?.role || 'Admin',
+    email: user?.email || 'admin@gmail.com',
+  }
+})
   const [editProfileData, setEditProfileData] = useState(profileData)
 
   // Form entries

@@ -54,7 +54,7 @@ const DEFAULT_SETTINGS: AppSettings = {
   state: 'Karnataka',
   postalCode: '560034',
   country: 'India',
-  contactPerson: 'Sarah Jenkins',
+  contactPerson: JSON.parse(localStorage.getItem('userData') || '{}')?.name || 'Admin',
   jobTitle: 'General Manager',
   contactMobile: '+91 98888 77777',
   logoUrl: '',

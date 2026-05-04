@@ -92,11 +92,13 @@ const Integrations: React.FC = () => {
   const [customServiceName, setCustomServiceName] = useState('')
   const [customServiceDescription, setCustomServiceDescription] = useState('')
 
-  const profileData = {
-    name: 'Sarah Jenkins',
-    role: 'Manager · Main Branch',
-    email: 'sarah.jenkins@posapp.com'
-  }
+ const storedUser = JSON.parse(localStorage.getItem('userData') || '{}')
+const profileData = {
+  name: storedUser?.name || 'Admin',
+  role: storedUser?.role || 'Admin',
+  email: storedUser?.email || 'admin@gmail.com',
+}
+const userInitials = profileData.name.split(' ').map((n: string) => n[0]).join('').toUpperCase().slice(0, 2)
 
   const syncAll = () => {
     setIntegrations(prev => prev.map(item => ({ ...item, status: 'Connected', enabled: true })))
@@ -234,11 +236,11 @@ const Integrations: React.FC = () => {
               className="integration-user-pill"
               onClick={() => { setIsAdminMenuOpen(!isAdminMenuOpen); setIsBellMenuOpen(false) }}
             >
-              <div className="integration-user-avatar">SJ</div>
-              <div className="integration-user-info">
-                <span className="integration-user-name">Sarah Jenkins</span>
-                <span className="integration-user-role">Manager · Main Branch</span>
-              </div>
+              <div className="integration-user-avatar">{userInitials}</div>
+<div className="integration-user-info">
+  <span className="integration-user-name">{profileData.name}</span>
+  <span className="integration-user-role">{profileData.role}</span>
+</div>
               <ChevronDown size={18} />
             </button>
             {isAdminMenuOpen && (
