@@ -1,6 +1,9 @@
 package com.restaurant.pos.Iservice.impl;
 
 import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.time.DayOfWeek;
+import java.util.List;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -22,6 +25,7 @@ import com.restaurant.pos.RequestDto.SignupRequestDto;
 import com.restaurant.pos.entity.SignUpUser;
 import com.restaurant.pos.entity.Token;
 import com.restaurant.pos.entity.Staff;
+import com.restaurant.pos.entity.Shift;
 import com.restaurant.pos.repository.SignUpUserRepository;
 import com.restaurant.pos.repository.StaffRepository;
 import com.restaurant.pos.security.JwtUtils;
@@ -98,6 +102,12 @@ public class AuthServiceImpl implements AuthService {
 		if ("STAFF".equals(userDetails.getUserType())) {
 			Staff staff = staffRepo.findById(userDetails.getId())
 					.orElseThrow(() -> new RuntimeException("Error: Staff not found."));
+			
+			// expert shift restriction check
+			if (!isShiftActive(staff)) {
+				throw new InvalidLoginException("Login Restricted: You are currently off-shift. Please login during your scheduled work hours.");
+			}
+			
 			token.setStaff(staff);
 			avatarUrl = staff.getAvatarUrl();
 		} else {
@@ -115,6 +125,39 @@ public class AuthServiceImpl implements AuthService {
 
 		String initials = getInitials(name);
 		return new JwtResponse(jwt, name, roleName, avatarUrl, initials);
+	}
+
+	private boolean isShiftActive(Staff staff) {
+		// Admin and SuperAdmin can login anytime
+		if (staff.getRole() == Role.ADMIN || staff.getRole() == Role.SUPER_ADMIN) {
+			return true;
+		}
+
+		LocalDateTime now = LocalDateTime.now();
+		String currentDay = now.getDayOfWeek().name();
+		LocalTime currentTime = now.toLocalTime();
+
+		List<Shift> shifts = staff.getLisOfShift();
+		if (shifts == null || shifts.isEmpty()) {
+			return false; // No shifts assigned, cannot login
+		}
+
+		for (Shift shift : shifts) {
+			if (shift.getIsActive() && shift.getShiftDay() != null) {
+				if (shift.getShiftDay().equalsIgnoreCase(currentDay)) {
+					LocalTime start = shift.getStartTime();
+					LocalTime end = shift.getEndTime();
+					
+					if (start != null && end != null) {
+						// Check if current time is within [start, end]
+						if (!currentTime.isBefore(start) && !currentTime.isAfter(end)) {
+							return true;
+						}
+					}
+				}
+			}
+		}
+		return false;
 	}
 
 	private String getInitials(String name) {

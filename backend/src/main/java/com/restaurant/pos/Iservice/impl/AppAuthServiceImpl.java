@@ -55,8 +55,9 @@ public class AppAuthServiceImpl implements AppAuthService {
         ForgotPasswordToken token = new ForgotPasswordToken(email, otp, LocalDateTime.now().plusMinutes(10));
         tokenRepository.save(token);
 
+        String userName = user.get().getName();
         try {
-            emailService.sendOtpEmail(email, otp);
+            emailService.sendOtpEmail(email, otp, userName);
         } catch (Exception e) {
             log.error("Failed to send email to {}", email, e);
             return new ApiResponse<OtpSendResponseData>(false, null, "Failed to send OTP email.", 500);

@@ -1,5 +1,9 @@
 package com.restaurant.pos.Iservice.impl;
 
+import java.time.DayOfWeek;
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -343,4 +347,54 @@ public class StaffServiceImpl implements IStaffService {
 			return name.toUpperCase();
 		return (name.substring(0, 1) + name.substring(name.length() - 1)).toUpperCase();
 	}
+	
+	@Override
+    public void calculateAndSetStatus(Staff staff) {
+        if (staff == null || !Boolean.TRUE.equals(staff.getIsActive())) {
+            return;
+        }
+
+        // Skip if they are explicitly marked as ON_LEAVE
+        if (StaffStatus.ON_LEAVE.equals(staff.getStatus())) {
+            return;
+        }
+
+        DayOfWeek currentDay = LocalDate.now(ZoneId.of("Asia/Kolkata")).getDayOfWeek();
+        String todayString = currentDay.name();
+        LocalTime currentTime = LocalTime.now(ZoneId.of("Asia/Kolkata"));
+
+        boolean isOnShift = false;
+
+        if (staff.getLisOfShift() != null) {
+            for (Shift shift : staff.getLisOfShift()) {
+                if (Boolean.TRUE.equals(shift.getIsActive())) {
+                    if (shift.getShiftDay() != null && shift.getShiftDay().equalsIgnoreCase(todayString)) {
+                        if (shift.getStartTime() != null && shift.getEndTime() != null) {
+                            // Check if current time is within shift time
+                            if (!currentTime.isBefore(shift.getStartTime()) && !currentTime.isAfter(shift.getEndTime().minusSeconds(1))) {
+                                isOnShift = true;
+                                break;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        StaffStatus newStatus = isOnShift ? StaffStatus.ON_SHIFT : StaffStatus.OFF_SHIFT;
+        staff.setStatus(newStatus);
+    }
+
+    @Override
+    public void updateStaffStatus(Staff staff) {
+        if (staff == null) return;
+        StaffStatus oldStatus = staff.getStatus();
+        calculateAndSetStatus(staff);
+        
+        if (!staff.getStatus().equals(oldStatus)) {
+            staffRepository.save(staff);
+        }
+    }
+	
+	
 }
