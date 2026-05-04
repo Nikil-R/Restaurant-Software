@@ -393,8 +393,13 @@
   margin-bottom: 12px;
 }
 
+.pos-delivery-form {
+  display: grid;
+  gap: 10px;
+}
+
 .pos-service-panel p {
-  margin: 0 0 8px;
+  margin: 0 0 4px;
   font-size: 12px;
   font-weight: 700;
   color: #475569;
@@ -463,6 +468,7 @@
   font-family: inherit;
   padding: 7px 8px;
   outline: none;
+  margin: 0;
 }
 
 .pos-service-panel textarea {
@@ -477,19 +483,20 @@
 }
 
 .pos-service-panel small {
-  margin-top: 6px;
-  display: inline-block;
+  margin-top: -2px;
+  display: block;
   font-size: 11px;
   color: #64748b;
+  line-height: 1.45;
 }
 
 .pos-delivery-label-row {
-  margin-top: 8px;
+  margin-top: 2px;
 }
 
 .pos-delivery-label-row label {
   display: block;
-  margin-bottom: 6px;
+  margin-bottom: 8px;
   font-size: 11px;
   font-weight: 700;
   color: #52627a;
@@ -1050,7 +1057,8 @@
 
 .pos-payment-dropdown-menu {
   position: absolute;
-  top: calc(100% + 2px);
+  top: auto;
+  bottom: calc(100% + 2px);
   left: 0;
   right: 0;
   background: #ffffff;
