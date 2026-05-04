@@ -1,17 +1,19 @@
 package com.restaurant.pos.CustomException;
 
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
-import org.springframework.dao.DataIntegrityViolationException;
 
 import com.restaurant.pos.ResponseDto.CategoryResponseWithMessDto;
 import com.restaurant.pos.ResponseDto.DineInResponseWithMessDto;
 import com.restaurant.pos.ResponseDto.FoodItemResponseWithMessDto;
 import com.restaurant.pos.ResponseDto.ImageUploadResponseExceptionWithMessDto;
-import com.restaurant.pos.ResponseDto.StaffResponseWithMessageDto;
+import com.restaurant.pos.ResponseDto.OrderItemResponseDto;
+import com.restaurant.pos.ResponseDto.OrdersMessResponseDto;
 import com.restaurant.pos.ResponseDto.ShiftResponseWithMessageDto;
+import com.restaurant.pos.ResponseDto.StaffResponseWithMessageDto;
 
 @RestControllerAdvice
 public class GobalException {
@@ -33,10 +35,12 @@ public class GobalException {
 	}
 
 	@ExceptionHandler(CategoryHasFoodItemsException.class)
-	public ResponseEntity<CategoryResponseWithMessDto> handleCategoryHasFoodItemsException(CategoryHasFoodItemsException ex) {
+	public ResponseEntity<CategoryResponseWithMessDto> handleCategoryHasFoodItemsException(
+			CategoryHasFoodItemsException ex) {
 		CategoryResponseWithMessDto response = new CategoryResponseWithMessDto();
 		response.setMessage(ex.getMessage());
-		response.setStatus(400); // Bad Request or 409 Conflict as requested. The user didn't specify code, 400 is fine. Let's use 400.
+		response.setStatus(400); // Bad Request or 409 Conflict as requested. The user didn't specify code, 400
+									// is fine. Let's use 400.
 		return new ResponseEntity<CategoryResponseWithMessDto>(response, HttpStatus.BAD_REQUEST);
 	}
 
@@ -45,31 +49,34 @@ public class GobalException {
 		FoodItemResponseWithMessDto response = new FoodItemResponseWithMessDto();
 		response.setMessage(ex.getMessage());
 		response.setStatus(404);
-		return new ResponseEntity<FoodItemResponseWithMessDto>(response,HttpStatus.NOT_FOUND);
+		return new ResponseEntity<FoodItemResponseWithMessDto>(response, HttpStatus.NOT_FOUND);
 	}
 
 	@ExceptionHandler(ImageDeleteException.class)
-	public ResponseEntity<FoodItemResponseWithMessDto> handleInvalidImageFormatException(InvalidImageFormatException ex) {
+	public ResponseEntity<FoodItemResponseWithMessDto> handleInvalidImageFormatException(
+			InvalidImageFormatException ex) {
 		FoodItemResponseWithMessDto response = new FoodItemResponseWithMessDto();
 		response.setMessage(ex.getMessage());
 		response.setStatus(404);
 		return new ResponseEntity<FoodItemResponseWithMessDto>(response, HttpStatus.BAD_REQUEST);
 	}
-		
-	@ExceptionHandler(FoodItemAlreadyExistsException.class)	
-	public ResponseEntity<FoodItemResponseWithMessDto> handleFoodItemAlreadyExistsException (FoodItemAlreadyExistsException ex) {
+
+	@ExceptionHandler(FoodItemAlreadyExistsException.class)
+	public ResponseEntity<FoodItemResponseWithMessDto> handleFoodItemAlreadyExistsException(
+			FoodItemAlreadyExistsException ex) {
 		FoodItemResponseWithMessDto foodItemResponseWithMessDto = new FoodItemResponseWithMessDto();
 		foodItemResponseWithMessDto.setMessage(ex.getMessage());
 		foodItemResponseWithMessDto.setStatus(404);
-		return new ResponseEntity<FoodItemResponseWithMessDto>(foodItemResponseWithMessDto,HttpStatus.NOT_FOUND);
+		return new ResponseEntity<FoodItemResponseWithMessDto>(foodItemResponseWithMessDto, HttpStatus.NOT_FOUND);
 	}
-	
-	@ExceptionHandler(ImageUploadException.class)	
-	public ResponseEntity<ImageUploadResponseExceptionWithMessDto> handleImageUploadException (ImageUploadException ex) {
+
+	@ExceptionHandler(ImageUploadException.class)
+	public ResponseEntity<ImageUploadResponseExceptionWithMessDto> handleImageUploadException(ImageUploadException ex) {
 		ImageUploadResponseExceptionWithMessDto imageUploadResponsedto = new ImageUploadResponseExceptionWithMessDto();
 		imageUploadResponsedto.setMessage(ex.getMessage());
-		imageUploadResponsedto .setStatus(404);
-		return new ResponseEntity<ImageUploadResponseExceptionWithMessDto>(imageUploadResponsedto,HttpStatus.NOT_FOUND);
+		imageUploadResponsedto.setStatus(404);
+		return new ResponseEntity<ImageUploadResponseExceptionWithMessDto>(imageUploadResponsedto,
+				HttpStatus.NOT_FOUND);
 	}
 
 	@ExceptionHandler(StaffNotFoundException.class)
@@ -81,7 +88,8 @@ public class GobalException {
 	}
 
 	@ExceptionHandler(StaffAlreadyExistsException.class)
-	public ResponseEntity<StaffResponseWithMessageDto> handleStaffAlreadyExistsException(StaffAlreadyExistsException ex) {
+	public ResponseEntity<StaffResponseWithMessageDto> handleStaffAlreadyExistsException(
+			StaffAlreadyExistsException ex) {
 		StaffResponseWithMessageDto response = new StaffResponseWithMessageDto();
 		response.setMessage(ex.getMessage());
 		response.setStatus(409);
@@ -89,7 +97,8 @@ public class GobalException {
 	}
 
 	@ExceptionHandler(StaffPhoneNumberAlreadyExistsException.class)
-	public ResponseEntity<StaffResponseWithMessageDto> handleStaffPhoneNumberAlreadyExistsException(StaffPhoneNumberAlreadyExistsException ex) {
+	public ResponseEntity<StaffResponseWithMessageDto> handleStaffPhoneNumberAlreadyExistsException(
+			StaffPhoneNumberAlreadyExistsException ex) {
 		StaffResponseWithMessageDto response = new StaffResponseWithMessageDto();
 		response.setMessage(ex.getMessage());
 		response.setStatus(409);
@@ -112,12 +121,79 @@ public class GobalException {
 		return new ResponseEntity<ShiftResponseWithMessageDto>(response, HttpStatus.NOT_FOUND);
 	}
 
-	@ExceptionHandler(DataIntegrityViolationException.class)
-	public ResponseEntity<StaffResponseWithMessageDto> handleDataIntegrityViolationException(DataIntegrityViolationException ex) {
-		StaffResponseWithMessageDto response = new StaffResponseWithMessageDto();
-		response.setMessage("A unique database constraint was violated. (e.g. This email is already in use!)");
-		response.setStatus(409);
-		return new ResponseEntity<StaffResponseWithMessageDto>(response, HttpStatus.CONFLICT);
+//	@ExceptionHandler(DataIntegrityViolationException.class)
+//	public ResponseEntity<StaffResponseWithMessageDto> handleDataIntegrityViolationException(
+//			DataIntegrityViolationException ex) {
+//		StaffResponseWithMessageDto response = new StaffResponseWithMessageDto();
+//		response.setMessage("A unique database constraint was violated. (e.g. This email is already in use!)");
+//		response.setStatus(409);
+//		return new ResponseEntity<StaffResponseWithMessageDto>(response, HttpStatus.CONFLICT);
+//	}
+
+	@ExceptionHandler(PaymentNotDoneException.class)
+	public ResponseEntity<OrdersMessResponseDto> handlePaymentNotDoneException(PaymentNotDoneException ex) {
+		OrdersMessResponseDto orderMessDto = new OrdersMessResponseDto();
+		orderMessDto.setMessage(ex.getMessage());
+		orderMessDto.setStatusCode(404);
+		return new ResponseEntity<OrdersMessResponseDto>(orderMessDto, HttpStatus.NOT_FOUND);
+	}
+
+	@ExceptionHandler(OrderItemNotFoundException.class)
+	public ResponseEntity<OrderItemResponseDto> handelOrderItemException(OrderItemNotFoundException ex) {
+		OrderItemResponseDto response = new OrderItemResponseDto();
+		response.setMessage(ex.getMessage());
+		response.setStatusCode(404);
+		return new ResponseEntity<OrderItemResponseDto>(response, HttpStatus.NOT_FOUND);
+	}
+
+	@ExceptionHandler(TableAlreadyOccupiedException.class)
+	public ResponseEntity<DineInResponseWithMessDto> handleTableAlreadyOccupiedException(TableAlreadyOccupiedException ex) {
+		DineInResponseWithMessDto response = new DineInResponseWithMessDto();
+		response.setMessage(ex.getMessage());
+		response.setStatus(409); // Conflict
+		return new ResponseEntity<DineInResponseWithMessDto>(response, HttpStatus.CONFLICT);
+	}
+
+	@ExceptionHandler(InvalidLoginException.class)
+	public ResponseEntity<com.restaurant.pos.RequestDto.MessageResponse> handleInvalidLoginException(InvalidLoginException ex) {
+		com.restaurant.pos.RequestDto.MessageResponse response = new com.restaurant.pos.RequestDto.MessageResponse(401, ex.getMessage());
+		return new ResponseEntity<>(response, HttpStatus.UNAUTHORIZED);
+	}
+
+	@ExceptionHandler(InvalidOldPasswordException.class)
+	public ResponseEntity<com.restaurant.pos.RequestDto.MessageResponse> handleInvalidOldPasswordException(InvalidOldPasswordException ex) {
+		com.restaurant.pos.RequestDto.MessageResponse response = new com.restaurant.pos.RequestDto.MessageResponse(400, ex.getMessage());
+		return new ResponseEntity<>(response, HttpStatus.BAD_REQUEST);
+	}
+
+	@ExceptionHandler(EmailAlreadyExistsException.class)
+	public ResponseEntity<com.restaurant.pos.RequestDto.MessageResponse> handleEmailAlreadyExistsException(EmailAlreadyExistsException ex) {
+		com.restaurant.pos.RequestDto.MessageResponse response = new com.restaurant.pos.RequestDto.MessageResponse(409, ex.getMessage());
+		return new ResponseEntity<>(response, HttpStatus.CONFLICT);
+	}
+
+	@ExceptionHandler(RoleNotFoundException.class)
+	public ResponseEntity<com.restaurant.pos.RequestDto.MessageResponse> handleRoleNotFoundException(RoleNotFoundException ex) {
+		com.restaurant.pos.RequestDto.MessageResponse response = new com.restaurant.pos.RequestDto.MessageResponse(400, ex.getMessage());
+		return new ResponseEntity<>(response, HttpStatus.BAD_REQUEST);
+	}
+
+	// This handler intercepts Spring's internal Binding errors.
+	// When the DTO expects an Enum (like Role) but receives an invalid string (like "Store_Manger" with a typo),
+	// Spring fails to convert it and immediately throws a BindException BEFORE reaching our service logic.
+	// This handler catches that early crash, checks if it was caused by the 'role' field failing to map,
+	// and returns our clean, custom error message instead of Spring's default trace.
+	@ExceptionHandler(org.springframework.validation.BindException.class)
+	public ResponseEntity<com.restaurant.pos.RequestDto.MessageResponse> handleBindException(org.springframework.validation.BindException ex) {
+		for (org.springframework.validation.FieldError error : ex.getFieldErrors()) {
+			if ("role".equals(error.getField()) && "typeMismatch".equals(error.getCode())) {
+				String badValue = error.getRejectedValue() != null ? error.getRejectedValue().toString() : "null";
+				com.restaurant.pos.RequestDto.MessageResponse response = new com.restaurant.pos.RequestDto.MessageResponse(400, "Role '" + badValue + "' is not a valid role.");
+				return new ResponseEntity<>(response, HttpStatus.BAD_REQUEST);
+			}
+		}
+		com.restaurant.pos.RequestDto.MessageResponse response = new com.restaurant.pos.RequestDto.MessageResponse(400, "Validation Error: " + ex.getAllErrors().get(0).getDefaultMessage());
+		return new ResponseEntity<>(response, HttpStatus.BAD_REQUEST);
 	}
 
 }

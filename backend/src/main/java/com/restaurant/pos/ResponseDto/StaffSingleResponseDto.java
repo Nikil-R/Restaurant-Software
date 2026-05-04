@@ -2,8 +2,8 @@ package com.restaurant.pos.ResponseDto;
 
 import java.util.List;
 
+import com.restaurant.pos.Enum.Role;
 import com.restaurant.pos.Enum.StaffStatus;
-import com.restaurant.pos.Enum.Staffroles;
 
 // Used for GET BY ID Staff — separate DTO with full staff details
 public class StaffSingleResponseDto {
@@ -13,7 +13,7 @@ public class StaffSingleResponseDto {
 	private Integer staffId;
 	private String name;
 	private String email;
-	private Staffroles role;
+	private Role role;
 	private StaffStatus staffStatus;
 	private String avatarUrl;
 	private Boolean isActive;
@@ -61,11 +61,11 @@ public class StaffSingleResponseDto {
 		this.email = email;
 	}
 
-	public Staffroles getRole() {
+	public Role getRole() {
 		return role;
 	}
 
-	public void setRole(Staffroles role) {
+	public void setRole(Role role) {
 		this.role = role;
 	}
 

@@ -21,5 +21,6 @@ public class ImageUploadResponseExceptionWithMessDto {
 	public void setStatus(Integer status) {
 		this.status = status;
 	}
-
+	
+	
 }

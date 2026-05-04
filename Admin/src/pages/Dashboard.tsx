@@ -211,6 +211,7 @@ const Dashboard: React.FC = () => {
   const [selectedTable, setSelectedTable] = useState<TableItem | null>(null)
 
   // Profile Data
+<<<<<<< HEAD
   const [profileData, setProfileData] = useState(() => {
   const stored = localStorage.getItem('userData')
   const user = stored ? JSON.parse(stored) : null
@@ -221,6 +222,15 @@ const Dashboard: React.FC = () => {
   }
 })
   const [editProfileData, setEditProfileData] = useState(profileData)
+=======
+  const storedUser = JSON.parse(localStorage.getItem('user') || '{}')
+
+const [profileData, setProfileData] = useState({
+  name: storedUser.name || 'Admin',
+  role: storedUser.role || 'Manager',
+  email: storedUser.name || ''
+})
+>>>>>>> a113c41a2802f69ec2a158d45c83e573f98aebce
 
   // Form entries
   const [customerName, setCustomerName] = useState('')
@@ -369,8 +379,35 @@ const Dashboard: React.FC = () => {
             </div>
             {isAdminMenuOpen && (
               <div className="db-dropdown-menu">
-                <button className="db-dropdown-item" onClick={() => { setIsAdminMenuOpen(false); setEditProfileData(profileData); setActiveModal('profile'); }}>Profile</button>
-                <button className="db-dropdown-item db-dropdown-item--danger" onClick={handleLogout}>Logout</button>
+
+                <button
+                  className="db-dropdown-item"
+                  onClick={() => {
+                    setIsAdminMenuOpen(false)
+                    setEditProfileData(profileData)
+                    setActiveModal('profile')
+                  }}
+                >
+                  Profile
+                </button>
+
+                <button
+                  className="db-dropdown-item"
+                  onClick={() => {
+                    setIsAdminMenuOpen(false)
+                    navigate('/dashboard/change-password')
+                  }}
+                >
+                  Change Password
+                </button>
+
+                <button
+                  className="db-dropdown-item db-dropdown-item--danger"
+                  onClick={handleLogout}
+                >
+                  Logout
+                </button>
+
               </div>
             )}
           </div>

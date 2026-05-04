@@ -1,10 +1,10 @@
 package com.restaurant.pos.entity;
 
 import java.time.LocalDateTime;
-
+import java.util.List;
 import com.fasterxml.jackson.annotation.JsonPropertyOrder;
 import com.restaurant.pos.Enum.FoodType;
-
+import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -14,13 +14,16 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
+import jakarta.persistence.OneToMany;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
 
 @Entity
 @Table(name = "food_item_table")
-@JsonPropertyOrder({"foodItemId" ,"category", "name", "description", "sku", "mrp", "price", "taxRate", "imageUrl", "type", "availableDineIn", "availableTakeaway", "availableDelivery", "stockQuantity", "lowStockAlertQuantity", "isLowStock", "created_at", "updated_at" })
+@JsonPropertyOrder({ "foodItemId", "category", "name", "description", "sku", "mrp", "price", "taxRate", "imageUrl",
+		"type", "availableDineIn", "availableTakeaway", "availableDelivery", "stockQuantity", "lowStockAlertQuantity",
+		"isLowStock", "created_at", "updated_at" })
 public class FoodItem {
 
 	@Id
@@ -28,9 +31,14 @@ public class FoodItem {
 	@Column(unique = true)
 	private Integer foodItemId;
 
+	// RelationShip
 	@ManyToOne
 	@JoinColumn(name = "category_id", nullable = false)
 	private Category category;
+
+	// RealtionShip
+	@OneToMany(mappedBy = "foodItem", cascade = CascadeType.ALL)
+	private List<OrderItem> orderitem;
 
 	@Column(name = "is_active")
 	private Boolean isActive = true;
@@ -47,11 +55,8 @@ public class FoodItem {
 	@Column(nullable = false)
 	private Double price;
 
-    @Column(name = "image_url")
-    private String imageUrl;
-
-//    @Column(name = "s3_key")
-//    private String s3Key;
+	@Column(name = "image_url")
+	private String imageUrl;
 
 	@Enumerated(EnumType.STRING)
 	@Column(nullable = false)
@@ -76,7 +81,7 @@ public class FoodItem {
 	private LocalDateTime created_at;
 
 	@Column(nullable = false)
-	private LocalDateTime updated_at;  
+	private LocalDateTime updated_at;
 
 	@PrePersist
 	public void onCreate() {
@@ -146,21 +151,21 @@ public class FoodItem {
 		this.price = price;
 	}
 
-    public String getImageUrl() {
-        return imageUrl;
-    }
+	public String getImageUrl() {
+		return imageUrl;
+	}
 
-    public void setImageUrl(String imageUrl) {
-        this.imageUrl = imageUrl;
-    }
+	public void setImageUrl(String imageUrl) {
+		this.imageUrl = imageUrl;
+	}
 
-//    public String getS3Key() {
-//        return s3Key;
-//    }
-//
-//    public void setS3Key(String s3Key) {
-//        this.s3Key = s3Key;
-//    }
+	public List<OrderItem> getOrderitem() {
+		return orderitem;
+	}
+
+	public void setOrderitem(List<OrderItem> orderitem) {
+		this.orderitem = orderitem;
+	}
 
 	public FoodType getType() {
 		return type;

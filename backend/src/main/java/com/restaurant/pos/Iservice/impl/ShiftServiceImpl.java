@@ -26,11 +26,13 @@ public class ShiftServiceImpl implements IShiftService {
 
 	private final ShiftRepository shiftRepository;
 	private final StaffRepository staffRepository;
+	private final com.restaurant.pos.Iservice.IStaffStatusService staffStatusService;
 
 	@Autowired
-	public ShiftServiceImpl(ShiftRepository shiftRepository, StaffRepository staffRepository) {
+	public ShiftServiceImpl(ShiftRepository shiftRepository, StaffRepository staffRepository, com.restaurant.pos.Iservice.IStaffStatusService staffStatusService) {
 		this.shiftRepository = shiftRepository;
 		this.staffRepository = staffRepository;
+		this.staffStatusService = staffStatusService;
 	}
 
 	// ─── POST — Create Shift ───────────────────────────────────────────
@@ -47,9 +49,13 @@ public class ShiftServiceImpl implements IShiftService {
 		shift.setStartTime(shiftRequestDto.getStartTime());
 		shift.setEndTime(shiftRequestDto.getEndTime());
 		shift.setShiftDay(shiftRequestDto.getShiftDay());
+		shift.setStaffName(staff.getName()); // Set staffName for DB visibility
 		shift.setIsActive(true);
 
 		shiftRepository.save(shift);
+
+		// Immediately update staff status
+		staffStatusService.updateStaffStatus(staff);
 
 		ShiftMessageDto response = new ShiftMessageDto();
 		response.setMessage("Shift created successfully");
@@ -67,6 +73,7 @@ public class ShiftServiceImpl implements IShiftService {
 		for (Shift shift : shiftEntities) {
 			ShiftDetailsDto dto = new ShiftDetailsDto();
 			dto.setShiftId(shift.getShiftId());
+			dto.setStaffId(shift.getStaff() != null ? shift.getStaff().getStaffId() : null);
 			dto.setStaffName(shift.getStaff() != null ? shift.getStaff().getName() : null);
 			dto.setStartTime(shift.getStartTime());
 			dto.setEndTime(shift.getEndTime());
@@ -115,6 +122,7 @@ public class ShiftServiceImpl implements IShiftService {
 					.orElseThrow(() -> new StaffNotFoundException(
 							"Staff not found with ID: " + shiftUpdateRequestDto.getStaffId()));
 			existingShift.setStaff(staff);
+			existingShift.setStaffName(staff.getName()); // Update staffName if staff changed
 		}
 
 		if (shiftUpdateRequestDto.getStartTime() != null)
@@ -130,6 +138,9 @@ public class ShiftServiceImpl implements IShiftService {
 			existingShift.setIsActive(shiftUpdateRequestDto.getIsActive());
 
 		shiftRepository.save(existingShift);
+
+		// Immediately update staff status
+		staffStatusService.updateStaffStatus(existingShift.getStaff());
 
 		ShiftResponseWithMessageDto response = new ShiftResponseWithMessageDto();
 		response.setMessage("Shift updated successfully with ID: " + shiftId);
@@ -147,6 +158,9 @@ public class ShiftServiceImpl implements IShiftService {
 		// Soft delete — set isActive to false
 		existingShift.setIsActive(false);
 		shiftRepository.save(existingShift);
+
+		// Immediately update staff status
+		staffStatusService.updateStaffStatus(existingShift.getStaff());
 
 		ShiftResponseWithMessageDto response = new ShiftResponseWithMessageDto();
 		response.setMessage("Shift deleted successfully with ID: " + shiftId);

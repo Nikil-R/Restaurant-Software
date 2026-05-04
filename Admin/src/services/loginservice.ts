@@ -27,6 +27,7 @@ const isValidIdentifier = (identifier: string): boolean => {
 interface LoginCredentials {
   identifier: string
   password: string
+  role: string
 }
 
 interface AuthUser {
@@ -63,10 +64,10 @@ class LoginService {
    */
   async login(credentials: LoginCredentials): Promise<LoginResponse> {
     // Validate identifier (email or phone)
-    if (!credentials.identifier || !credentials.password) {
+    if (!credentials.identifier || !credentials.password || !credentials.role) {
       return {
         success: false,
-        message: 'Please enter both email/phone and password',
+        message: 'Please enter email/phone, password, and select a role',
       }
     }
 
@@ -85,7 +86,7 @@ class LoginService {
     }
 
     try {
-      const result = await authAPI.login(credentials.identifier, credentials.password)
+      const result = await authAPI.login(credentials.identifier, credentials.password, credentials.role)
 
       if (result.success && result.data?.token) {
         // Store token and user data

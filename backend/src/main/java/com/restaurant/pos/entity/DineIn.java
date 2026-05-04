@@ -1,16 +1,19 @@
 package com.restaurant.pos.entity;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
 
+import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.OneToMany;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
-
-import jakarta.persistence.Id;
 
 @Entity
 @Table(name = "dineIn_table")
@@ -24,9 +27,15 @@ public class DineIn {
 	@Column(name="is_active")
 	private Boolean isActive = true;
 
+	@Column(name="is_occupied")
+	private Boolean isOccupied = false;
+
 	@Column(nullable = false, updatable = false)
 	private LocalDateTime created_at;
 
+	@OneToMany(cascade = CascadeType.ALL,mappedBy = "dineIn")
+	private List<Orders> orders = new ArrayList<Orders>();
+	
 //	private  created_bY; this comes with relationShip User
 
 //	private updated_by;  this comes with relationShip User
@@ -70,6 +79,14 @@ public class DineIn {
 		this.isActive = isActive;
 	}
 
+	public Boolean getIsOccupied() {
+		return isOccupied;
+	}
+
+	public void setIsOccupied(Boolean isOccupied) {
+		this.isOccupied = isOccupied;
+	}
+
 	public LocalDateTime getCreated_at() {
 		return created_at;
 	}
@@ -90,12 +107,13 @@ public class DineIn {
 		// TODO Auto-generated constructor stub
 	}
 
-	public DineIn(Integer dineIn_Id, String name, Boolean isActive, LocalDateTime created_at,
+	public DineIn(Integer dineIn_Id, String name, Boolean isActive, Boolean isOccupied, LocalDateTime created_at,
 			LocalDateTime updated_at) {
 		super();
 		this.dineIn_Id = dineIn_Id;
 		this.name = name;
 		this.isActive = isActive;
+		this.isOccupied = isOccupied;
 		this.created_at = created_at;
 		this.updated_at = updated_at;
 	}

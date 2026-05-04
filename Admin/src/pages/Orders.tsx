@@ -18,8 +18,15 @@ import {
   PackageCheck,
   Check,
   X,
-  Printer
+  Printer,
+  ArrowUpRight,
+  DollarSign,
+  TrendingUp,
+  TrendingDown,
+  Download,
+  Calendar
 } from 'lucide-react'
+import { orderService, OrderResponseDto, OrderType, OrderStatus, PaymentMethod } from '../services/orderService'
 import '../styles/orders.css'
 import '../styles/dashboard-new.css' // Import dashboard styles for the header
 
@@ -37,28 +44,32 @@ interface Order {
   type: 'Dine-In' | 'Takeaway' | 'Delivery'
   detail: string
   customer: string
-  amount: number
-  status: 'Accepted' | 'Preparing' | 'Ready' | 'Served' | 'Cancelled'
-  items: OrderItem[]
-  addressLabel?: 'Home' | 'Work' | 'Other'
-  deliveryHouseBlock?: string
-  deliveryLandmark?: string
-  deliveryStreet?: string
-  deliveryLocality?: string
-  deliveryCityPinCode?: string
-  acceptedAt?: string
-  preparingAt?: string
-  readyAt?: string
-  servedAt?: string
-  cancelledAt?: string
-  cancelledAtStage?: string
-  customerPhone?: string
-  deliveryCharges?: number
-  paymentMethod: 'Cash' | 'UPI' | 'Card' | 'Split'
-  paymentSplit?: {
-    method: 'Cash' | 'UPI' | 'Card'
     amount: number
-  }[]
+    subTotal: number
+    totalTax: number
+    taxPercentage: number
+    discount: number
+    status: 'Accepted' | 'Preparing' | 'Ready' | 'Served' | 'Cancelled'
+    items: OrderItem[]
+    addressLabel?: 'Home' | 'Work' | 'Other'
+    deliveryHouseBlock?: string
+    deliveryLandmark?: string
+    deliveryStreet?: string
+    deliveryLocality?: string
+    deliveryCityPinCode?: string
+    acceptedAt?: string
+    preparingAt?: string
+    readyAt?: string
+    servedAt?: string
+    cancelledAt?: string
+    cancelledAtStage?: string
+    customerPhone?: string
+    deliveryCharges?: number
+    paymentMethod: 'Cash' | 'UPI' | 'Card' | 'Split'
+    paymentSplit?: {
+      method: 'Cash' | 'UPI' | 'Card'
+      amount: number
+    }[]
 }
 
 // Initial Mock Data with Indian Rupee Prices from BillingPOS.tsx
@@ -72,6 +83,10 @@ const INITIAL_ORDERS: Order[] = [
     customer: 'Steve',
     customerPhone: '+91 98765 43210',
     amount: 826,
+    subTotal: 786.67,
+    totalTax: 39.33,
+    taxPercentage: 5,
+    discount: 0,
     status: 'Preparing',
     paymentMethod: 'Split',
     paymentSplit: [
@@ -95,6 +110,10 @@ const INITIAL_ORDERS: Order[] = [
     customer: 'John D.',
     customerPhone: '+91 91234 56789',
     amount: 528,
+    subTotal: 502.86,
+    totalTax: 25.14,
+    taxPercentage: 5,
+    discount: 0,
     status: 'Preparing',
     paymentMethod: 'UPI',
     items: [
@@ -114,6 +133,10 @@ const INITIAL_ORDERS: Order[] = [
     customerPhone: '+91 99887 76655',
     deliveryCharges: 40,
     amount: 627,
+    subTotal: 559.05,
+    totalTax: 27.95,
+    taxPercentage: 5,
+    discount: 0,
     status: 'Ready',
     paymentMethod: 'Card',
     items: [
@@ -139,6 +162,10 @@ const INITIAL_ORDERS: Order[] = [
     detail: 'Personal',
     customer: 'Mike R.',
     amount: 249,
+    subTotal: 237.14,
+    totalTax: 11.86,
+    taxPercentage: 5,
+    discount: 0,
     status: 'Ready',
     paymentMethod: 'Cash',
     items: [
@@ -158,9 +185,11 @@ const userInitials = userName.split(' ').map((n: string) => n[0]).join('').toUpp
 const Orders: React.FC = () => {
   const navigate = useNavigate()
   const userMenuRef = useRef<HTMLDivElement>(null)
-  const [orders, setOrders] = useState<Order[]>(INITIAL_ORDERS)
-  const [selectedOrderId, setSelectedOrderId] = useState<string>('#ORD-1045')
-  const [activeTab, setActiveTab] = useState<'Active' | 'Completed' | 'Cancelled'>('Active')
+  const [orders, setOrders] = useState<Order[]>([])
+  const [todayOrders, setTodayOrders] = useState<Order[]>([])
+  const [selectedOrderId, setSelectedOrderId] = useState<string>('')
+  const [activeTab, setActiveTab] = useState<'Active' | 'Completed' | 'Cancelled' | 'History'>('Active')
+  const [historyDate, setHistoryDate] = useState(new Date().toISOString().split('T')[0])
   const [filterType, setFilterType] = useState<string>('All')
   const [searchQuery, setSearchQuery] = useState('')
   const [isMobileView, setIsMobileView] = useState(false)
@@ -192,6 +221,21 @@ const Orders: React.FC = () => {
     deliveryCharges: '',
     paymentMethod: 'Cash' as Order['paymentMethod']
   })
+  const [isLoading, setIsLoading] = useState(true)
+  const dateInputRef = useRef<HTMLInputElement>(null)
+
+  const handlePrevDay = () => {
+    const d = new Date(historyDate)
+    d.setDate(d.getDate() - 1)
+    setHistoryDate(d.toISOString().split('T')[0])
+  }
+
+  const handleNextDay = () => {
+    const d = new Date(historyDate)
+    d.setDate(d.getDate() + 1)
+    setHistoryDate(d.toISOString().split('T')[0])
+  }
+
   React.useEffect(() => {
     const checkMobile = () => setIsMobileView(window.innerWidth < 1024)
     checkMobile()
@@ -199,8 +243,98 @@ const Orders: React.FC = () => {
     return () => window.removeEventListener('resize', checkMobile)
   }, [])
 
+  // Fetch orders from backend
+  const fetchOrders = async (all = false) => {
+    setIsLoading(true)
+    try {
+      const response = all ? await orderService.getAllOrders() : await orderService.getTodaysOrders()
+      if (response.success && response.data) {
+        const mappedOrders: Order[] = response.data.map((bo: OrderResponseDto): Order => {
+          const createdAt = new Date(bo.createdAt)
+          return {
+            id: `#ORD-${bo.orderId}`,
+            date: createdAt.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' }),
+            time: createdAt.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true, timeZone: 'Asia/Kolkata' }),
+            type: bo.orderType === OrderType.DINE_IN ? 'Dine-In' : bo.orderType === OrderType.TAKEAWAY ? 'Takeaway' : 'Delivery',
+            detail: bo.tableName || bo.areaName || '',
+            customer: bo.name,
+            customerPhone: bo.phoneNumber,
+            amount: bo.totalAmount,
+            subTotal: bo.subTotal,
+            totalTax: bo.totalTax,
+            taxPercentage: bo.taxPercentage,
+            discount: bo.discount,
+            status: mapStatus(bo.status),
+            items: bo.orderItems.map(item => ({
+              name: item.foodName,
+              quantity: item.quantity,
+              price: item.foodItemPrice,
+            })),
+            addressLabel: bo.addressLabel ? (bo.addressLabel.charAt(0) + bo.addressLabel.slice(1).toLowerCase()) as any : undefined,
+            deliveryHouseBlock: bo.houseNo,
+            deliveryStreet: bo.street,
+            deliveryLocality: bo.areaName,
+            deliveryCityPinCode: bo.pincode?.toString(),
+            paymentMethod: mapPaymentMethod(bo.paymentMethod),
+            acceptedAt: bo.status !== OrderStatus.CANCEL ? createdAt.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true, timeZone: 'Asia/Kolkata' }) : undefined,
+          }
+        })
+        setOrders(mappedOrders)
+        if (!all) {
+          setTodayOrders(mappedOrders)
+        }
+        if (mappedOrders.length > 0 && !selectedOrderId) {
+          setSelectedOrderId(mappedOrders[0].id)
+        }
+      }
+    } catch (error) {
+      console.error('Failed to fetch orders:', error)
+    } finally {
+      setIsLoading(false)
+    }
+  }
+
+  const mapStatus = (status: OrderStatus): Order['status'] => {
+    switch (status) {
+      case OrderStatus.ACCEPTED: return 'Accepted'
+      case OrderStatus.PREPARING: return 'Preparing'
+      case OrderStatus.READY: return 'Ready'
+      case OrderStatus.SERVED: return 'Served'
+      case OrderStatus.CANCEL: return 'Cancelled'
+      default: return 'Accepted'
+    }
+  }
+
+  const mapPaymentMethod = (method: PaymentMethod): Order['paymentMethod'] => {
+    switch (method) {
+      case PaymentMethod.CASH: return 'Cash'
+      case PaymentMethod.UPI: return 'UPI'
+      case PaymentMethod.CARD: return 'Card'
+      case PaymentMethod.SPLIT: return 'Split'
+      default: return 'Cash'
+    }
+  }
+
+  React.useEffect(() => {
+    fetchOrders(activeTab === 'History')
+  }, [activeTab])
+
   const filteredOrders = useMemo(() => {
     const filtered = orders.filter(order => {
+      if (activeTab === 'History') {
+        // Format historyDate (YYYY-MM-DD) to compare with order.date (DD Mon YYYY)
+        const hDate = new Date(historyDate);
+        const formattedHDate = hDate.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' });
+        if (order.date !== formattedHDate) return false;
+        
+        // Apply other filters in History tab too
+        if (filterType !== 'All' && order.type !== filterType) return false
+        if (searchQuery) {
+          const query = searchQuery.toLowerCase().trim()
+          return order.id.toLowerCase().includes(query) || order.customer.toLowerCase().includes(query)
+        }
+        return true;
+      }
       if (activeTab === 'Active' && (order.status === 'Served' || order.status === 'Cancelled')) return false
       if (activeTab === 'Completed' && order.status !== 'Served') return false
       if (activeTab === 'Cancelled' && order.status !== 'Cancelled') return false
@@ -227,12 +361,20 @@ const Orders: React.FC = () => {
       }
       return timeToDate(b.time, b.date) - timeToDate(a.time, a.date)
     })
-  }, [orders, activeTab, filterType, searchQuery])
+  }, [orders, activeTab, filterType, searchQuery, historyDate])
+
+  const historyStats = useMemo(() => {
+    const totalOrders = filteredOrders.length;
+    const totalRevenue = filteredOrders.reduce((sum, o) => o.status !== 'Cancelled' ? sum + o.amount : sum, 0);
+    const avgOrderValue = totalOrders > 0 ? totalRevenue / totalOrders : 0;
+    const cancelledOrders = filteredOrders.filter(o => o.status === 'Cancelled').length;
+    return { totalOrders, totalRevenue, avgOrderValue, cancelledOrders };
+  }, [filteredOrders]);
 
   const selectedOrder = orders.find(o => o.id === selectedOrderId) || filteredOrders[0]
 
   const handleUpdateStatus = (id: string, newStatus: Order['status']) => {
-    const now = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+    const now = new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true, timeZone: 'Asia/Kolkata' })
     setOrders(prev => prev.map(o => {
       if (o.id === id) {
         const updated = { ...o, status: newStatus }
@@ -370,76 +512,484 @@ const Orders: React.FC = () => {
         </div>
       </div>
 
-      {/* Action Sub Header */}
-      <div className="orders-sub-header responsive-sub-header" style={{ paddingLeft: 0, paddingRight: 0, background: 'transparent', flexShrink: 0 }}>
-        <div className="tab-group-container">
-          <div className="tab-group">
-            {(['Active', 'Completed', 'Cancelled'] as const).map(t => (
-              <button
-                key={t}
-                className={`tab-btn ${activeTab === t ? 'active' : ''}`}
-                onClick={() => setActiveTab(t)}
-              >
-                {t} Orders ({t === 'Active' ? orders.filter(o => o.status !== 'Served' && o.status !== 'Cancelled').length : t === 'Completed' ? orders.filter(o => o.status === 'Served').length : orders.filter(o => o.status === 'Cancelled').length})
-              </button>
-            ))}
-          </div>
+      {/* Action Sub Header (Exactly like the provided image) */}
+      <div className="orders-sub-header responsive-sub-header" style={{ 
+        padding: '16px 24px', 
+        background: '#fff', 
+        borderBottom: '1px solid #f1f5f9',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        gap: '20px',
+        flexShrink: 0
+      }}>
+        <div className="tab-group" style={{ 
+          background: '#fff', 
+          border: '1px solid #e2e8f0',
+          padding: '4px',
+          borderRadius: '12px',
+          display: 'flex'
+        }}>
+          {(['Active', 'Completed', 'Cancelled', 'History'] as const).map(t => (
+            <button
+              key={t}
+              className={`tab-btn ${activeTab === t ? 'active' : ''}`}
+              onClick={() => setActiveTab(t)}
+              style={{
+                fontSize: '13px',
+                padding: '8px 16px',
+                borderRadius: '8px',
+                color: activeTab === t ? '#1e293b' : '#64748b',
+                background: activeTab === t ? '#eff6ff' : 'transparent',
+                fontWeight: activeTab === t ? '700' : '600',
+                border: 'none',
+                cursor: 'pointer',
+                transition: 'all 0.2s',
+                whiteSpace: 'nowrap'
+              }}
+            >
+              {t === 'History' ? 'Order History' : 
+                `${t === 'Active' ? 'Active Orders' : t} (${todayOrders.filter(o => {
+                  if (t === 'Active') return o.status !== 'Served' && o.status !== 'Cancelled'
+                  if (t === 'Completed') return o.status === 'Served'
+                  if (t === 'Cancelled') return o.status === 'Cancelled'
+                  return false
+                }).length})`
+              }
+            </button>
+          ))}
+        </div>
+        
+        {/* Search Field */}
+        <div className="search-wrapper" style={{ 
+          flex: 1, 
+          maxWidth: '400px', 
+          position: 'relative'
+        }}>
+          <Search size={18} style={{ position: 'absolute', left: '14px', top: '50%', transform: 'translateY(-50%)', color: '#64748b' }} />
+          <input 
+            type="text" 
+            placeholder="Search order ID, customer or table..." 
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            style={{
+              width: '100%',
+              padding: '10px 16px 10px 42px',
+              borderRadius: '12px',
+              border: '1px solid #e2e8f0',
+              fontSize: '13px',
+              fontWeight: '500',
+              outline: 'none',
+              background: '#f8fafc',
+              transition: 'all 0.2s'
+            }}
+            onFocus={(e) => {
+              e.currentTarget.style.borderColor = '#2563eb';
+              e.currentTarget.style.background = '#fff';
+              e.currentTarget.style.boxShadow = '0 0 0 4px rgba(37, 99, 235, 0.1)';
+            }}
+            onBlur={(e) => {
+              e.currentTarget.style.borderColor = '#e2e8f0';
+              e.currentTarget.style.background = '#f8fafc';
+              e.currentTarget.style.boxShadow = 'none';
+            }}
+          />
         </div>
 
-        <div className="sub-header-actions" style={{ marginLeft: 'auto', display: 'flex', gap: '16px' }}>
-          {/* Search Bar (Synced Style) */}
-          <div className="pos-search-wrap" style={{ width: '320px', background: '#fff', border: '1px solid #e2e8f0' }}>
-            <Search size={18} />
-            <input
-              type="text"
-              placeholder="Search orders, customers..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-            />
-          </div>
+        <div style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
+          {activeTab === 'History' && (
+            <>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <button 
+                  onClick={handlePrevDay}
+                  style={{ padding: '8px', background: '#fff', border: '1px solid #e2e8f0', borderRadius: '8px', cursor: 'pointer', color: '#64748b' }}
+                >
+                  <ArrowRight size={14} style={{ transform: 'rotate(180deg)' }} />
+                </button>
+                
+                <div 
+                  onClick={() => dateInputRef.current?.showPicker()}
+                  style={{ 
+                    position: 'relative',
+                    display: 'flex', 
+                    alignItems: 'center', 
+                    gap: '8px', 
+                    padding: '8px 16px', 
+                    border: '1px solid #e2e8f0', 
+                    borderRadius: '10px',
+                    color: '#1e293b',
+                    fontSize: '13px',
+                    fontWeight: '600',
+                    background: '#fff',
+                    cursor: 'pointer',
+                    minWidth: '140px',
+                    justifyContent: 'center'
+                  }}>
+                  <Calendar size={16} />
+                  {new Date(historyDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
+                  <input 
+                    ref={dateInputRef}
+                    type="date" 
+                    value={historyDate}
+                    onChange={(e) => setHistoryDate(e.target.value)}
+                    style={{
+                      position: 'absolute',
+                      top: 0,
+                      left: 0,
+                      width: '100%',
+                      height: '100%',
+                      opacity: 0,
+                      cursor: 'pointer'
+                    }}
+                  />
+                </div>
 
-          <button className="new-order-btn" onClick={handleNewOrderClick}>
-            <Plus size={18} strokeWidth={2.5} />
-            <span className="btn-text">New Order</span>
-          </button>
+                <button 
+                  onClick={handleNextDay}
+                  style={{ padding: '8px', background: '#fff', border: '1px solid #e2e8f0', borderRadius: '8px', cursor: 'pointer', color: '#64748b' }}
+                >
+                  <ArrowRight size={14} />
+                </button>
+              </div>
+              <button style={{ 
+                display: 'flex', 
+                alignItems: 'center', 
+                gap: '8px', 
+                padding: '8px 16px', 
+                background: '#2563eb', 
+                color: '#fff', 
+                border: 'none', 
+                borderRadius: '10px',
+                fontSize: '13px',
+                fontWeight: '700',
+                cursor: 'pointer',
+                boxShadow: '0 4px 12px rgba(37, 99, 235, 0.2)'
+              }}>
+                <Download size={16} />
+                Export Report
+              </button>
+            </>
+          )}
+          {activeTab !== 'History' && (
+            <button className="new-order-btn" onClick={handleNewOrderClick} style={{ 
+              padding: '0 24px',
+              height: '40px',
+              borderRadius: '10px',
+              background: '#2563eb',
+              color: '#fff',
+              border: 'none',
+              fontWeight: '700',
+              fontSize: '14px',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '8px',
+              cursor: 'pointer',
+              boxShadow: '0 4px 12px rgba(37, 99, 235, 0.15)',
+              whiteSpace: 'nowrap'
+            }}>
+              <Plus size={18} strokeWidth={2.5} />
+              <span className="btn-text">New Order</span>
+            </button>
+          )}
         </div>
       </div>
 
-      {/* Main Grid View */}
-      <main className={`orders-content ${isMobileView ? 'mobile' : ''}`} style={{ paddingLeft: 0, paddingRight: 0, paddingBottom: isMobileView ? 0 : '24px', flex: 1, overflow: 'hidden' }}>
-        <div className={`order-list-pane ${isMobileView && showDetailOnMobile ? 'hidden' : ''}`} style={{ height: '100%' }}>
-          <div className="filter-pills-container">
-            <div className="filter-pills">
-              {['All', 'Dine-In', 'Takeaway', 'Delivery'].map(type => (
-                <button
-                  key={type}
-                  className={`filter-pill ${filterType === type ? 'active' : ''}`}
-                  onClick={() => setFilterType(type)}
-                >
-                  {type}
-                </button>
-              ))}
-            </div>
-          </div>
-          <div className="order-items-list">
-            {filteredOrders.length > 0 ? (
-              filteredOrders.map(order => (
-                <div
-                  key={order.id}
-                  className={`order-card ${selectedOrderId === order.id ? 'selected' : ''}`}
-                  onClick={() => {
-                    setSelectedOrderId(order.id)
-                    if (isMobileView) setShowDetailOnMobile(true)
-                  }}
-                >
-                  <div className="order-card-header">
-                    <span className="order-card-id">#{order.id.replace('#', '')}</span>
-                    <div className="order-card-time-group">
-                      <span className="order-card-date">{order.date}</span>
-                      <span className="order-card-time">{order.time}</span>
+      {/* Main Content Area */}
+      <main className={`orders-content ${isMobileView ? 'mobile' : ''}`} style={{ 
+        display: activeTab === 'History' ? 'block' : 'flex',
+        width: '100%',
+        paddingLeft: 0, 
+        paddingRight: 0, 
+        paddingBottom: isMobileView ? 0 : '24px', 
+        flex: 1, 
+        height: '100%',
+        overflowY: activeTab === 'History' ? 'auto' : 'hidden',
+        overflowX: 'hidden',
+        background: '#f8fafc'
+      }}>
+        {activeTab === 'History' ? (
+          /* ── Order History Dashboard View (Matched to Image) ── */
+          <div className="history-view-container" style={{ 
+            width: '100%',
+            padding: '24px 32px',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '32px'
+          }}>
+            {/* Performance Overview Section */}
+            <div className="performance-overview">
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '20px' }}>
+                <div>
+                  <h2 style={{ fontSize: '20px', fontWeight: '800', color: '#1e293b', marginBottom: '4px' }}>Performance Overview</h2>
+                  <p style={{ fontSize: '13px', color: '#64748b', fontWeight: '500' }}>Monitor your sales and order metrics over time.</p>
+                </div>
+                <div style={{ 
+                  display: 'flex', 
+                  background: '#f1f5f9', 
+                  padding: '4px', 
+                  borderRadius: '10px',
+                  gap: '4px'
+                }}>
+                  {['Day', 'Week', 'Month', 'Year'].map(p => (
+                    <button key={p} style={{ 
+                      padding: '6px 16px', 
+                      borderRadius: '8px', 
+                      fontSize: '12px', 
+                      fontWeight: '700', 
+                      border: 'none',
+                      background: p === 'Day' ? '#fff' : 'transparent',
+                      color: p === 'Day' ? '#1e293b' : '#64748b',
+                      cursor: 'pointer',
+                      boxShadow: p === 'Day' ? '0 1px 3px rgba(0,0,0,0.1)' : 'none'
+                    }}>{p}</button>
+                  ))}
+                </div>
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '20px' }}>
+                {/* Total Orders Card */}
+                <div style={{ background: '#fff', padding: '24px', borderRadius: '16px', border: '1px solid #e2e8f0', display: 'flex', flexDirection: 'column', gap: '16px' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <span style={{ fontSize: '13px', color: '#64748b', fontWeight: '600' }}>Total Orders</span>
+                    <div style={{ width: '40px', height: '40px', background: '#eff6ff', borderRadius: '12px', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#2563eb' }}>
+                      <ShoppingBag size={20} />
                     </div>
                   </div>
-                  <div className="order-card-detail">
+                  <div>
+                    <div style={{ fontSize: '28px', fontWeight: '800', color: '#1e293b' }}>{historyStats.totalOrders}</div>
+                    <div style={{ fontSize: '12px', color: '#22c55e', fontWeight: '600', display: 'flex', alignItems: 'center', gap: '4px', marginTop: '4px' }}>
+                      <TrendingUp size={14} /> +12% vs yesterday
+                    </div>
+                  </div>
+                </div>
+
+                {/* Revenue Card */}
+                <div style={{ background: '#fff', padding: '24px', borderRadius: '16px', border: '1px solid #e2e8f0', display: 'flex', flexDirection: 'column', gap: '16px' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <span style={{ fontSize: '13px', color: '#64748b', fontWeight: '600' }}>Revenue</span>
+                    <div style={{ width: '40px', height: '40px', background: '#f0fdf4', borderRadius: '12px', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#22c55e' }}>
+                      <DollarSign size={20} />
+                    </div>
+                  </div>
+                  <div>
+                    <div style={{ fontSize: '28px', fontWeight: '800', color: '#1e293b' }}>
+                      ₹{historyStats.totalRevenue.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    </div>
+                    <div style={{ fontSize: '12px', color: '#22c55e', fontWeight: '600', display: 'flex', alignItems: 'center', gap: '4px', marginTop: '4px' }}>
+                      <TrendingUp size={14} /> +8% vs yesterday
+                    </div>
+                  </div>
+                </div>
+
+                {/* Avg Order Value Card */}
+                <div style={{ background: '#fff', padding: '24px', borderRadius: '16px', border: '1px solid #e2e8f0', display: 'flex', flexDirection: 'column', gap: '16px' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <span style={{ fontSize: '13px', color: '#64748b', fontWeight: '600' }}>Avg Order Value</span>
+                    <div style={{ width: '40px', height: '40px', background: '#faf5ff', borderRadius: '12px', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#9333ea' }}>
+                      <TrendingUp size={20} />
+                    </div>
+                  </div>
+                  <div>
+                    <div style={{ fontSize: '28px', fontWeight: '800', color: '#1e293b' }}>
+                      ₹{historyStats.avgOrderValue.toFixed(2)}
+                    </div>
+                    <div style={{ fontSize: '12px', color: '#ef4444', fontWeight: '600', display: 'flex', alignItems: 'center', gap: '4px', marginTop: '4px' }}>
+                      <TrendingDown size={14} /> -2% vs yesterday
+                    </div>
+                  </div>
+                </div>
+
+                {/* Cancelled Card */}
+                <div style={{ background: '#fff', padding: '24px', borderRadius: '16px', border: '1px solid #e2e8f0', display: 'flex', flexDirection: 'column', gap: '16px' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <span style={{ fontSize: '13px', color: '#64748b', fontWeight: '600' }}>Cancelled</span>
+                    <div style={{ width: '40px', height: '40px', background: '#fef2f2', borderRadius: '12px', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#ef4444' }}>
+                      <XCircle size={20} />
+                    </div>
+                  </div>
+                  <div>
+                    <div style={{ fontSize: '28px', fontWeight: '800', color: '#1e293b' }}>
+                      {historyStats.cancelledOrders}
+                    </div>
+                    <div style={{ fontSize: '12px', color: '#22c55e', fontWeight: '600', display: 'flex', alignItems: 'center', gap: '4px', marginTop: '4px' }}>
+                      <TrendingDown size={14} /> No changes vs yesterday
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Filter Bar & Table Section */}
+            <div style={{ background: '#fff', borderRadius: '16px', border: '1px solid #e2e8f0', overflow: 'hidden' }}>
+              {/* Filter Bar */}
+              <div style={{ padding: '20px 24px', borderBottom: '1px solid #f1f5f9', display: 'flex', gap: '16px', alignItems: 'center' }}>
+                <div style={{ flex: 1, position: 'relative' }}>
+                  <Search size={18} style={{ position: 'absolute', left: '16px', top: '50%', transform: 'translateY(-50%)', color: '#94a3b8' }} />
+                  <input 
+                    type="text" 
+                    placeholder="Search by Order ID or Customer..." 
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    style={{ 
+                      width: '100%', 
+                      maxWidth: '320px',
+                      padding: '12px 16px 12px 48px', 
+                      borderRadius: '10px', 
+                      border: '1px solid #e2e8f0', 
+                      fontSize: '14px',
+                      fontWeight: '500',
+                      outline: 'none'
+                    }} 
+                  />
+                </div>
+                <div style={{ display: 'flex', gap: '12px' }}>
+                  <select style={{ padding: '10px 16px', borderRadius: '10px', border: '1px solid #e2e8f0', fontSize: '13px', fontWeight: '600', color: '#1e293b', background: '#fff', outline: 'none' }}>
+                    <option>Status: All</option>
+                  </select>
+                  <select style={{ padding: '10px 16px', borderRadius: '10px', border: '1px solid #e2e8f0', fontSize: '13px', fontWeight: '600', color: '#1e293b', background: '#fff', outline: 'none' }}>
+                    <option>Type: All</option>
+                  </select>
+                  <select style={{ padding: '10px 16px', borderRadius: '10px', border: '1px solid #e2e8f0', fontSize: '13px', fontWeight: '600', color: '#1e293b', background: '#fff', outline: 'none' }}>
+                    <option>Payment: All</option>
+                  </select>
+                </div>
+              </div>
+
+              {/* Table */}
+              <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+                <thead>
+                  <tr style={{ textAlign: 'left', borderBottom: '1px solid #f1f5f9' }}>
+                    <th style={{ padding: '16px 24px', fontSize: '11px', fontWeight: '700', color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.05em' }}>ORDER ID</th>
+                    <th style={{ padding: '16px 24px', fontSize: '11px', fontWeight: '700', color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.05em' }}>DATE & TIME</th>
+                    <th style={{ padding: '16px 24px', fontSize: '11px', fontWeight: '700', color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.05em' }}>ORDER TYPE</th>
+                    <th style={{ padding: '16px 24px', fontSize: '11px', fontWeight: '700', color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.05em' }}>CUSTOMER</th>
+                    <th style={{ padding: '16px 24px', fontSize: '11px', fontWeight: '700', color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.05em' }}>ITEMS</th>
+                    <th style={{ padding: '16px 24px', fontSize: '11px', fontWeight: '700', color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.05em' }}>AMOUNT</th>
+                    <th style={{ padding: '16px 24px', fontSize: '11px', fontWeight: '700', color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.05em' }}>STATUS</th>
+                    <th style={{ padding: '16px 24px', fontSize: '11px', fontWeight: '700', color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.05em', textAlign: 'right' }}>ACTION</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {isLoading ? (
+                    <tr>
+                      <td colSpan={8} style={{ padding: '60px', textAlign: 'center' }}>
+                        <div className="loading-spinner" style={{ width: '24px', height: '24px', border: '3px solid #f3f3f3', borderTop: '3px solid #2563eb', borderRadius: '50%', margin: '0 auto 12px', animation: 'spin 1s linear infinite' }}></div>
+                        <span style={{ fontSize: '13px', color: '#64748b', fontWeight: '600' }}>Loading History...</span>
+                      </td>
+                    </tr>
+                  ) : filteredOrders.map(order => (
+                    <tr key={order.id} style={{ borderBottom: '1px solid #f1f5f9', verticalAlign: 'middle' }} className="history-row">
+                      <td style={{ padding: '16px 24px', fontSize: '14px', fontWeight: '800', color: '#1e293b' }}>{order.id}</td>
+                      <td style={{ padding: '16px 24px', fontSize: '13px', color: '#64748b', fontWeight: '500' }}>
+                        {order.date} • {order.time}
+                      </td>
+                      <td style={{ padding: '16px 24px' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13px', fontWeight: '600', color: '#1e293b' }}>
+                          <span style={{ color: '#64748b' }}>{getTypeIcon(order.type)}</span>
+                          {order.type} {order.detail ? `(${order.detail.replace('Table ', 'T-')})` : ''}
+                        </div>
+                      </td>
+                      <td style={{ padding: '16px 24px', fontSize: '14px', color: '#1e293b', fontWeight: '600' }}>{order.customer}</td>
+                      <td style={{ padding: '16px 24px', fontSize: '14px', color: '#1e293b', fontWeight: '700' }}>{order.items.length}</td>
+                      <td style={{ padding: '16px 24px', fontSize: '14px', color: '#1e293b', fontWeight: '800' }}>₹{order.amount.toFixed(2)}</td>
+                      <td style={{ padding: '16px 24px' }}>
+                        <span className={`status-badge ${getStatusClass(order.status)}`} style={{ margin: 0, padding: '4px 12px', fontSize: '11px', fontWeight: '700' }}>
+                          {order.status === 'Served' ? 'Completed' : order.status}
+                        </span>
+                      </td>
+                      <td style={{ padding: '16px 24px', textAlign: 'right' }}>
+                        <button 
+                          onClick={() => {
+                            setSelectedOrderId(order.id)
+                            setIsDetailsModalOpen(true)
+                          }}
+                          style={{ 
+                            padding: '8px 16px', 
+                            borderRadius: '8px', 
+                            border: '1px solid #e2e8f0', 
+                            background: '#fff',
+                            color: '#1e293b',
+                            fontSize: '12px',
+                            fontWeight: '700',
+                            cursor: 'pointer',
+                            transition: 'all 0.2s'
+                          }}
+                          className="history-action-btn"
+                        >
+                          View Details
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+
+              {/* Pagination Footer */}
+              <div style={{ padding: '20px 24px', background: '#f8fafc', display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderTop: '1px solid #f1f5f9' }}>
+                <span style={{ fontSize: '13px', color: '#64748b', fontWeight: '500' }}>
+                  Showing 1 to {Math.min(6, filteredOrders.length)} of {filteredOrders.length} entries
+                </span>
+                <div style={{ display: 'flex', gap: '8px' }}>
+                  <button style={{ padding: '8px 12px', borderRadius: '8px', border: '1px solid #e2e8f0', background: '#fff', cursor: 'pointer' }}><ChevronDown size={16} style={{ transform: 'rotate(90deg)' }} /></button>
+                  <button style={{ width: '32px', height: '32px', borderRadius: '8px', background: '#2563eb', color: '#fff', border: 'none', fontWeight: '700', fontSize: '13px', cursor: 'pointer' }}>1</button>
+                  <button style={{ width: '32px', height: '32px', borderRadius: '8px', background: '#fff', border: '1px solid #e2e8f0', color: '#1e293b', fontWeight: '700', fontSize: '13px', cursor: 'pointer' }}>2</button>
+                  <button style={{ width: '32px', height: '32px', borderRadius: '8px', background: '#fff', border: '1px solid #e2e8f0', color: '#1e293b', fontWeight: '700', fontSize: '13px', cursor: 'pointer' }}>3</button>
+                  <span style={{ padding: '0 4px', alignSelf: 'flex-end', color: '#64748b' }}>...</span>
+                  <button style={{ width: '32px', height: '32px', borderRadius: '8px', background: '#fff', border: '1px solid #e2e8f0', color: '#1e293b', fontWeight: '700', fontSize: '13px', cursor: 'pointer' }}>21</button>
+                  <button style={{ padding: '8px 12px', borderRadius: '8px', border: '1px solid #e2e8f0', background: '#fff', cursor: 'pointer' }}><ChevronDown size={16} style={{ transform: 'rotate(-90deg)' }} /></button>
+                </div>
+              </div>
+            </div>
+          </div>
+        ) : (
+          /* ── Standard Two-Pane View (Active, Completed, Cancelled) ── */
+          <>
+            <div className={`order-list-pane ${isMobileView && showDetailOnMobile ? 'hidden' : ''}`} style={{ height: '100%' }}>
+              <div className="filter-pills-container">
+                <div className="filter-pills">
+                  {['All', 'Dine-In', 'Takeaway', 'Delivery'].map(type => (
+                    <button
+                      key={type}
+                      className={`filter-pill ${filterType === type ? 'active' : ''}`}
+                      onClick={() => setFilterType(type)}
+                    >
+                      {type}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="order-items-list">
+                {isLoading ? (
+                  <div style={{ padding: '40px', textAlign: 'center', color: '#64748b' }}>
+                    <div className="loading-spinner" style={{ 
+                      width: '30px', 
+                      height: '30px', 
+                      border: '3px solid #f3f3f3', 
+                      borderTop: '3px solid #2563eb', 
+                      borderRadius: '50%', 
+                      margin: '0 auto 10px',
+                      animation: 'spin 1s linear infinite'
+                    }}></div>
+                    <p>Loading orders...</p>
+                  </div>
+                ) : filteredOrders.length > 0 ? (
+                  filteredOrders.map(order => (
+                    <div
+                      key={order.id}
+                      className={`order-card ${selectedOrderId === order.id ? 'selected' : ''}`}
+                      onClick={() => {
+                        setSelectedOrderId(order.id)
+                        if (isMobileView) setShowDetailOnMobile(true)
+                      }}
+                    >
+                      <div className="order-card-header">
+                        <span className="order-card-id">#{order.id.replace('#', '')}</span>
+                        <div className="order-card-time-group">
+                          <span className="order-card-date">{order.date}</span>
+                          <span className="order-card-time">{order.time}</span>
+                        </div>
+                      </div>
+                      <div className="order-card-detail">
                     {getTypeIcon(order.type)}
                     <span>{order.type} {order.detail ? `• ${order.detail}` : ''}</span>
                   </div>
@@ -703,12 +1253,18 @@ const Orders: React.FC = () => {
                       <strong>{selectedOrder.items.reduce((sum, item) => sum + item.quantity, 0)}</strong>
                     </div>
                     <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '4px' }}>
-                      <span>Total MRP</span>
-                      <strong>₹{selectedOrder.amount.toFixed(2)}</strong>
+                      <span>Subtotal</span>
+                      <strong>₹{(selectedOrder.subTotal || 0).toFixed(2)}</strong>
                     </div>
+                    {(selectedOrder.discount || 0) > 0 && (
+                      <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '4px', color: '#dc2626' }}>
+                        <span>Discount</span>
+                        <strong>-₹{selectedOrder.discount.toFixed(2)}</strong>
+                      </div>
+                    )}
                     <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '4px' }}>
-                      <span>GST (5%)</span>
-                      <strong>₹{(selectedOrder.amount * 0.05).toFixed(2)}</strong>
+                      <span>GST ({selectedOrder.taxPercentage || 5}%)</span>
+                      <strong>₹{(selectedOrder.totalTax || 0).toFixed(2)}</strong>
                     </div>
                     {selectedOrder.type === 'Delivery' && (
                       <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '4px' }}>
@@ -718,7 +1274,7 @@ const Orders: React.FC = () => {
                     )}
                     <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '8px', paddingTop: '8px', borderTop: '1px dashed #000', fontSize: '16px' }}>
                       <strong>Total Bill</strong>
-                      <strong>₹{(selectedOrder.amount * 1.05 + (selectedOrder.type === 'Delivery' ? (selectedOrder.deliveryCharges || 0) : 0)).toFixed(2)}</strong>
+                      <strong>₹{selectedOrder.amount.toFixed(2)}</strong>
                     </div>
 
                     <div style={{ marginTop: '12px', borderTop: '1px solid #eee', paddingTop: '8px', fontSize: '14px' }}>
@@ -745,7 +1301,9 @@ const Orders: React.FC = () => {
             </div>
           )}
         </div>
-      </main>
+      </>
+    )}
+  </main>
 
       {/* Modals (Dashboard Styled) */}
       {isEditModalOpen && (
@@ -939,6 +1497,37 @@ const Orders: React.FC = () => {
               </div>
 
               <div className="details-section">
+                <h4 style={{ fontSize: '13px', fontWeight: '800', color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.8px', marginBottom: '12px' }}>Ordered Items ({selectedOrder.items.length})</h4>
+                <div style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: '12px', overflow: 'hidden' }}>
+                  <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+                    <thead>
+                      <tr style={{ background: '#f8fafc', borderBottom: '1px solid #e2e8f0' }}>
+                        <th style={{ padding: '12px 16px', textAlign: 'left', fontSize: '11px', fontWeight: '700', color: '#64748b' }}>ITEM</th>
+                        <th style={{ padding: '12px 16px', textAlign: 'center', fontSize: '11px', fontWeight: '700', color: '#64748b' }}>QTY</th>
+                        <th style={{ padding: '12px 16px', textAlign: 'right', fontSize: '11px', fontWeight: '700', color: '#64748b' }}>PRICE</th>
+                        <th style={{ padding: '12px 16px', textAlign: 'right', fontSize: '11px', fontWeight: '700', color: '#64748b' }}>TOTAL</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {selectedOrder.items.map((item, idx) => (
+                        <tr key={idx} style={{ borderBottom: idx === selectedOrder.items.length - 1 ? 'none' : '1px solid #f1f5f9' }}>
+                          <td style={{ padding: '12px 16px' }}>
+                            <span style={{ fontSize: '13.5px', fontWeight: '600', color: '#1e293b' }}>{item.name}</span>
+                            {item.note && <div style={{ fontSize: '11px', color: '#64748b', marginTop: '2px' }}>Note: {item.note}</div>}
+                          </td>
+                          <td style={{ padding: '12px 16px', textAlign: 'center' }}>
+                            <span style={{ fontSize: '13.5px', fontWeight: '700', color: '#1e293b' }}>{item.quantity}</span>
+                          </td>
+                          <td style={{ padding: '12px 16px', textAlign: 'right', fontSize: '13.5px', color: '#64748b' }}>₹{item.price}</td>
+                          <td style={{ padding: '12px 16px', textAlign: 'right', fontSize: '13.5px', fontWeight: '700', color: '#1e293b' }}>₹{item.quantity * item.price}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              <div className="details-section">
                 <h4 style={{ fontSize: '13px', fontWeight: '800', color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.8px', marginBottom: '12px' }}>Timeline & Status</h4>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: '16px', padding: '0 4px' }}>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', borderBottom: '1px solid #f1f5f9', paddingBottom: '10px' }}>
@@ -984,27 +1573,33 @@ const Orders: React.FC = () => {
                 </div>
               </div>
 
-              <div className="details-section">
-                <h4 style={{ fontSize: '13px', fontWeight: '800', color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.8px', marginBottom: '12px' }}>Payment Summary</h4>
-                <div style={{ background: '#f8fafc', padding: '20px', borderRadius: '12px', border: '1px solid #e2e8f0', display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <span style={{ fontSize: '14px', color: '#64748b', fontWeight: '600' }}>Total MRP</span>
-                    <strong style={{ fontSize: '15px', color: '#0f172a' }}>₹{selectedOrder.amount.toFixed(2)}</strong>
-                  </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <span style={{ fontSize: '14px', color: '#64748b', fontWeight: '600' }}>GST (5%)</span>
-                    <strong style={{ fontSize: '15px', color: '#0f172a' }}>₹{(selectedOrder.amount * 0.05).toFixed(2)}</strong>
-                  </div>
-                  {selectedOrder.type === 'Delivery' && (
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                      <span style={{ fontSize: '14px', color: '#64748b', fontWeight: '600' }}>Delivery Charges</span>
-                      <strong style={{ fontSize: '15px', color: '#0f172a' }}>₹{(selectedOrder.deliveryCharges || 0).toFixed(2)}</strong>
-                    </div>
-                  )}
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderTop: '1px solid #e2e8f0', paddingTop: '12px' }}>
-                    <span style={{ color: '#0f172a', fontWeight: '800', fontSize: '16px' }}>Total Bill</span>
-                    <strong style={{ color: '#2563eb', fontWeight: '800', fontSize: '20px' }}>₹{(selectedOrder.amount * 1.05 + (selectedOrder.type === 'Delivery' ? (selectedOrder.deliveryCharges || 0) : 0)).toFixed(2)}</strong>
-                  </div>
+                  <div className="details-section">
+                    <h4 style={{ fontSize: '13px', fontWeight: '800', color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.8px', marginBottom: '12px' }}>Payment Summary</h4>
+                    <div style={{ background: '#f8fafc', padding: '20px', borderRadius: '12px', border: '1px solid #e2e8f0', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                        <span style={{ fontSize: '14px', color: '#64748b', fontWeight: '600' }}>Subtotal</span>
+                        <strong style={{ fontSize: '15px', color: '#0f172a' }}>₹{(selectedOrder.subTotal || 0).toFixed(2)}</strong>
+                      </div>
+                      {(selectedOrder.discount || 0) > 0 && (
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', color: '#dc2626' }}>
+                          <span style={{ fontSize: '14px', fontWeight: '600' }}>Discount</span>
+                          <strong style={{ fontSize: '15px' }}>-₹{selectedOrder.discount.toFixed(2)}</strong>
+                        </div>
+                      )}
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                        <span style={{ fontSize: '14px', color: '#64748b', fontWeight: '600' }}>GST ({selectedOrder.taxPercentage || 5}%)</span>
+                        <strong style={{ fontSize: '15px', color: '#0f172a' }}>₹{(selectedOrder.totalTax || 0).toFixed(2)}</strong>
+                      </div>
+                      {selectedOrder.type === 'Delivery' && (
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                          <span style={{ fontSize: '14px', color: '#64748b', fontWeight: '600' }}>Delivery Charges</span>
+                          <strong style={{ fontSize: '15px', color: '#0f172a' }}>₹{(selectedOrder.deliveryCharges || 0).toFixed(2)}</strong>
+                        </div>
+                      )}
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderTop: '1px solid #e2e8f0', paddingTop: '12px' }}>
+                        <span style={{ color: '#0f172a', fontWeight: '800', fontSize: '16px' }}>Total Bill</span>
+                        <strong style={{ color: '#2563eb', fontWeight: '800', fontSize: '20px' }}>₹{selectedOrder.amount.toFixed(2)}</strong>
+                      </div>
 
                   <div style={{ marginTop: '8px', padding: '12px', background: '#fff', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: selectedOrder.paymentMethod === 'Split' ? '8px' : 0 }}>

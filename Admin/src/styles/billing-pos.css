@@ -383,43 +383,7 @@
   color: #96a2b6;
 }
 
-.pos-customer-pill {
-  border: 1px solid #dce4f2;
-  border-radius: 8px;
-  padding: 9px 10px;
-  background: #f8fafc;
-  color: #334155;
-  font-size: 13px;
-  font-weight: 700;
-  text-align: left;
-  margin-bottom: 12px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
 
-.pos-customer-left {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-}
-
-.pos-customer-left svg,
-.pos-customer-add svg {
-  width: 14px;
-  height: 14px;
-  color: #94a3b8;
-}
-
-.pos-customer-add {
-  width: 20px;
-  height: 20px;
-  border-radius: 5px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  background: #eff4fb;
-}
 
 .pos-service-panel {
   border: 1px solid #dce4f2;

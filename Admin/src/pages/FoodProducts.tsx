@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { useTheme } from '../layouts/DashboardLayout'
 import { useNavigate } from 'react-router-dom'
+import { categoryService } from '../services/categoryService'
 
 type ProductStatus = 'ACTIVE' | 'INACTIVE'
 
@@ -17,16 +18,16 @@ interface FoodProduct {
 
 interface ProductFormState {
   name: string
-  category: string
+  category_id: string
   price: string
   stock: string
   status: ProductStatus
   image: string | null
 }
 
-const TOTAL_PRODUCTS_BASE = 85
 const LOW_STOCK_THRESHOLD = 10
 const PAGE_SIZE = 8
+const FOOD_ITEMS_URL = 'http://localhost:8083/api/v1/food-items'
 
 const toFoodImageUrl = (name: string) => {
   const normalized = name.toLowerCase().replace(/[^a-z0-9\s]/g, ' ').trim() || 'food'
@@ -35,18 +36,7 @@ const toFoodImageUrl = (name: string) => {
   return `https://loremflickr.com/128/128/${tags}?lock=${lock}`
 }
 
-const INITIAL_PRODUCTS: FoodProduct[] = [
-  { id: 1, code: 'SKU-FP-001', name: 'Caesar Salad', category: 'Starters', price: 8.99, status: 'ACTIVE', stock: 10, image: toFoodImageUrl('Caesar Salad') },
-  { id: 2, code: 'SKU-FP-201', name: 'Butter Chicken', category: 'Main Course', price: 14.99, status: 'ACTIVE', stock: 12, image: toFoodImageUrl('Butter Chicken') },
-  { id: 3, code: 'SKU-BV-301', name: 'Mango Lassi', category: 'Beverages', price: 4.49, status: 'INACTIVE', stock: 0, image: toFoodImageUrl('Mango Lassi') },
-  { id: 4, code: 'SKU-DS-401', name: 'Chocolate Lava Cake', category: 'Desserts', price: 6.99, status: 'ACTIVE', stock: 24, image: toFoodImageUrl('Chocolate Lava Cake') },
-  { id: 5, code: 'SKU-GR-501', name: 'BBQ Ribeye Steak', category: 'Grills', price: 24.99, status: 'ACTIVE', stock: 2, image: toFoodImageUrl('BBQ Ribeye Steak') },
-  { id: 6, code: 'SKU-SP-601', name: 'Tom Yum Soup', category: 'Soups', price: 7.49, status: 'ACTIVE', stock: 32, image: toFoodImageUrl('Tom Yum Soup') },
-  { id: 7, code: 'SKU-ST-109', name: 'Paneer Tikka', category: 'Starters', price: 9.99, status: 'ACTIVE', stock: 9, image: toFoodImageUrl('Paneer Tikka') },
-  { id: 8, code: 'SKU-MC-244', name: 'Veg Biryani', category: 'Main Course', price: 11.99, status: 'ACTIVE', stock: 15, image: toFoodImageUrl('Veg Biryani') },
-  { id: 9, code: 'SKU-BV-315', name: 'Iced Coffee', category: 'Beverages', price: 3.99, status: 'ACTIVE', stock: 11, image: toFoodImageUrl('Iced Coffee') },
-  { id: 10, code: 'SKU-DS-429', name: 'Blueberry Cheesecake', category: 'Desserts', price: 7.99, status: 'INACTIVE', stock: 7, image: toFoodImageUrl('Blueberry Cheesecake') },
-]
+const INITIAL_PRODUCTS: FoodProduct[] = []
 
 const FILTERS = ['All', 'Active', 'Inactive', 'Low Stock'] as const
 type FilterType = (typeof FILTERS)[number]
@@ -136,7 +126,7 @@ const LowStockIcon = () => (
 
 const defaultForm = (): ProductFormState => ({
   name: '',
-  category: 'Main Course',
+  category_id: '',
   price: '',
   stock: '',
   status: 'ACTIVE',
@@ -149,6 +139,7 @@ const FoodProducts: React.FC = () => {
   const navigate = useNavigate()
   const { isDark, toggleTheme } = useTheme()
   const [products, setProducts] = useState<FoodProduct[]>(INITIAL_PRODUCTS)
+  const [categories, setCategories] = useState<{id: number, name: string}[]>([])
   const [search, setSearch] = useState('')
   const [activeFilter, setActiveFilter] = useState<FilterType>('All')
   const [showFilterMenu, setShowFilterMenu] = useState(false)
@@ -156,10 +147,13 @@ const FoodProducts: React.FC = () => {
   const [showModal, setShowModal] = useState(false)
   const [editingProduct, setEditingProduct] = useState<FoodProduct | null>(null)
   const [form, setForm] = useState<ProductFormState>(defaultForm)
+  const [isLoading, setIsLoading] = useState(false)
+  const [isSaving, setIsSaving] = useState(false)
+  const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
   const filterMenuRef = useRef<HTMLDivElement>(null)
 
-  const totalProducts = TOTAL_PRODUCTS_BASE + (products.length - INITIAL_PRODUCTS.length)
+  const totalProducts = products.length
 
   const filteredProducts = useMemo(() => {
     const q = search.trim().toLowerCase()
@@ -198,7 +192,7 @@ const FoodProducts: React.FC = () => {
     setEditingProduct(product)
     setForm({
       name: product.name,
-      category: product.category,
+      category_id: '', // Will just reset or fetch matched ID
       price: String(product.price),
       stock: String(product.stock),
       status: product.status,
@@ -221,50 +215,48 @@ const FoodProducts: React.FC = () => {
     reader.readAsDataURL(file)
   }
 
-  const handleSave = () => {
+  const handleSave = async () => {
     const parsedPrice = Number.parseFloat(form.price)
-    const parsedStock = Number.parseInt(form.stock, 10)
+    const parsedStock = Number.parseInt(form.stock, 10) || 0
+    const catId = Number.parseInt(form.category_id, 10)
 
-    if (!form.name.trim() || Number.isNaN(parsedPrice) || Number.isNaN(parsedStock) || parsedStock < 0) {
+    if (!form.name.trim() || Number.isNaN(parsedPrice) || Number.isNaN(catId)) {
+      alert("Please fill all required fields (Name, Category, Price)")
       return
     }
 
-    if (editingProduct) {
-      setProducts((prev) =>
-        prev.map((item) =>
-          item.id === editingProduct.id
-            ? {
-                ...item,
-                name: form.name.trim(),
-                category: form.category,
-                price: parsedPrice,
-                stock: parsedStock,
-                status: form.status,
-                image: form.image || toFoodImageUrl(form.name.trim()),
-              }
-            : item,
-        ),
-      )
-    } else {
-      const nextId = Math.max(...products.map((p) => p.id)) + 1
-      const short = form.category.slice(0, 2).toUpperCase().padEnd(2, 'X')
+    const isAvailable = form.status === 'ACTIVE'
+    const formData = new FormData()
+    formData.append('name', form.name.trim())
+    formData.append('categoryId', String(catId))
+    formData.append('price', String(parsedPrice))
+    formData.append('type', 'VEG')
+    formData.append('availableDineIn', String(isAvailable))
+    formData.append('availableTakeaway', String(isAvailable))
+    formData.append('availableDelivery', String(isAvailable))
+    
+    try {
+      setIsSaving(true)
+      const res = await fetch(FOOD_ITEMS_URL, {
+        method: 'POST',
+        body: formData,
+      })
 
-      setProducts((prev) => [
-        ...prev,
-        {
-          id: nextId,
-          code: `SKU-${short}-${600 + nextId}`,
-          name: form.name.trim(),
-          category: form.category,
-          price: parsedPrice,
-          stock: parsedStock,
-          status: form.status,
-          image: form.image || toFoodImageUrl(form.name.trim()),
-        },
-      ])
+      if (!res.ok) {
+        const errorText = await res.text()
+        throw new Error(errorText || 'API Request Failed')
+      }
+
+      alert('Food Item Added Successfully!')
+      closeModal()
+      fetchFoods()
+      window.dispatchEvent(new Event('foodItemAdded'))
+    } catch (err: any) {
+      console.error(err)
+      alert(err?.message || 'Failed to add food item.')
+    } finally {
+      setIsSaving(false)
     }
-
-    closeModal()
   }
 
   const handleDelete = (id: number) => {
@@ -275,6 +267,73 @@ const FoodProducts: React.FC = () => {
     localStorage.removeItem('isAdminLoggedIn')
     navigate('/', { replace: true })
   }
+
+  const fetchFoods = async () => {
+    setIsLoading(true)
+    setErrorMessage(null)
+
+    try {
+      const res = await fetch(FOOD_ITEMS_URL)
+      const json = await res.json()
+
+      if (!res.ok) {
+        throw new Error(json?.message || `Failed to load food items (${res.status})`)
+      }
+
+      const items = Array.isArray(json?.data) ? json.data : []
+      if (!Array.isArray(items)) {
+        throw new Error('Unexpected response format from food items API.')
+      }
+
+      setProducts(
+        items.map((item: any) => ({
+          id: item.foodItemId,
+          code: item.sku || `SKU-${item.foodItemId}`,
+          name: item.name || 'Untitled',
+          category: item.category?.categoryName || 'Unknown',
+          price: typeof item.price === 'number' ? item.price : Number(item.price) || 0,
+          status: item.availableDineIn || item.availableTakeaway || item.availableDelivery ? 'ACTIVE' : 'INACTIVE',
+          stock: item.availableDineIn || item.availableTakeaway || item.availableDelivery ? 20 : 0,
+          image: item.imageUrl || null,
+        }))
+      )
+    } catch (err: any) {
+      console.error('Fetch items error', err)
+      setErrorMessage(err?.message || 'Unable to load food items. Please try again.')
+      setProducts([])
+    } finally {
+      setIsLoading(false)
+    }
+  }
+
+  const fetchCats = async () => {
+    try {
+      const response = await categoryService.getAllCategories()
+      if (response.success && Array.isArray(response.data?.categoryResponse)) {
+        setCategories(
+          response.data.categoryResponse.map((c: any) => ({ id: c.categoryId, name: c.name }))
+        )
+      } else {
+        console.warn('Category fetch returned unexpected payload', response)
+      }
+    } catch (e) {
+      console.error('Fetch cats error', e)
+    }
+  }
+
+  useEffect(() => {
+    fetchFoods()
+    fetchCats()
+
+    const handleNewFoodItem = () => {
+      fetchFoods()
+    }
+
+    window.addEventListener('foodItemAdded', handleNewFoodItem)
+    return () => {
+      window.removeEventListener('foodItemAdded', handleNewFoodItem)
+    }
+  }, [])
 
   useEffect(() => {
     const handleOutsideClick = (event: MouseEvent) => {
@@ -427,7 +486,31 @@ const FoodProducts: React.FC = () => {
               </tr>
             </thead>
             <tbody>
-              {paginatedProducts.length === 0 && (
+              {isLoading && (
+                <tr>
+                  <td colSpan={6}>
+                    <div className="food-empty">Loading food items…</div>
+                  </td>
+                </tr>
+              )}
+
+              {!isLoading && errorMessage && (
+                <tr>
+                  <td colSpan={6}>
+                    <div className="food-empty food-error">{errorMessage}</div>
+                  </td>
+                </tr>
+              )}
+
+              {!isLoading && !errorMessage && products.length === 0 && (
+                <tr>
+                  <td colSpan={6}>
+                    <div className="food-empty">No food items available. Please add a new item.</div>
+                  </td>
+                </tr>
+              )}
+
+              {!isLoading && !errorMessage && products.length > 0 && paginatedProducts.length === 0 && (
                 <tr>
                   <td colSpan={6}>
                     <div className="food-empty">No products matched your search or filter.</div>
@@ -538,7 +621,17 @@ const FoodProducts: React.FC = () => {
               </div>
               <div className="form-field">
                 <label>Category</label>
-                <input type="text" value={form.category} onChange={(e) => setForm((p) => ({ ...p, category: e.target.value }))} />
+                <select 
+                  className="food-select"
+                  value={form.category_id} 
+                  onChange={(e) => setForm((p) => ({ ...p, category_id: e.target.value }))}
+                >
+                  <option value="">Select a Category</option>
+                  {categories.map(c => (
+                    <option key={c.id} value={c.id}>{c.name}</option>
+                  ))}
+                  {categories.length === 0 && <option value="2">Main Course (Fallback ID 2)</option>}
+                </select>
               </div>
               <div className="form-field">
                 <label>Price</label>
@@ -585,11 +678,11 @@ const FoodProducts: React.FC = () => {
               </div>
             </div>
             <div className="modal-footer">
-              <button className="btn-cancel" onClick={closeModal}>
+              <button className="btn-cancel" onClick={closeModal} disabled={isSaving}>
                 Cancel
               </button>
-              <button className="btn-save" onClick={handleSave}>
-                {editingProduct ? 'Save Changes' : 'Add Product'}
+              <button className="btn-save" onClick={handleSave} disabled={isSaving}>
+                {isSaving ? 'Saving...' : editingProduct ? 'Save Changes' : 'Add Product'}
               </button>
             </div>
           </div>

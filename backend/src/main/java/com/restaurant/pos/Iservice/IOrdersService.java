@@ -1,0 +1,16 @@
+package com.restaurant.pos.Iservice;
+
+import java.util.List;
+
+import com.restaurant.pos.RequestDto.OrdersRequestDto;
+import com.restaurant.pos.ResponseDto.OrderResponseDto;
+import com.restaurant.pos.ResponseDto.OrdersMessResponseDto;
+
+public interface IOrdersService {
+	
+	OrdersMessResponseDto createOrder(OrdersRequestDto orderRequestDto);
+	
+	List<OrderResponseDto> getAllOrders();
+	
+	List<OrderResponseDto> getAllOrdersForToday();
+}

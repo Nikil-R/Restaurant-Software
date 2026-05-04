@@ -2,8 +2,8 @@ package com.restaurant.pos.entity;
 
 import java.time.LocalDateTime;
 
+import com.restaurant.pos.Enum.Role;
 import com.restaurant.pos.Enum.StaffStatus;
-import com.restaurant.pos.Enum.Staffroles;
 import java.util.List;
 
 import jakarta.persistence.CascadeType;
@@ -23,6 +23,9 @@ import jakarta.persistence.Table;
 @Entity
 @Table(name = "staff_table")
 public class Staff {
+	public Staff() {
+		super();
+	}
 
 	@Id
 	@GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -36,7 +39,7 @@ public class Staff {
 
 	@Enumerated(EnumType.STRING)
 	@Column(nullable = false, columnDefinition = "VARCHAR(255)")
-	private Staffroles role; // Senior Cashier, Store Manager,Employee
+	private Role role; // Senior Cashier, Store Manager,Employee
 
 	@Enumerated(EnumType.STRING)
 	@Column(nullable = false, columnDefinition = "VARCHAR(255)")
@@ -45,15 +48,16 @@ public class Staff {
 	@Column(nullable = false)
 	private String phoneNumber;
 
+	@Column(name = "password_hash", nullable = false)
+	private String password;
+
 	private String avatarUrl;
 	private Boolean isActive = true; // soft delete
 
-	//RelationShip (1)Staff -----> (M)Shift
-	@Column(name ="Shift_id")
-	@OneToMany(mappedBy = "staff",fetch = FetchType.LAZY,cascade = CascadeType.ALL)
+	// RelationShip (1)Staff -----> (M)Shift
+	@OneToMany(mappedBy = "staff", fetch = FetchType.LAZY, cascade = CascadeType.ALL, orphanRemoval = true)
 	List<Shift> lisOfShift;
-	
-	
+
 	@Column(updatable = false)
 	private LocalDateTime createdAt;
 	private LocalDateTime updatedAt;
@@ -135,11 +139,11 @@ public class Staff {
 		this.status = status;
 	}
 
-	public Staffroles getRole() {
+	public Role getRole() {
 		return role;
 	}
 
-	public void setRole(Staffroles role) {
+	public void setRole(Role role) {
 		this.role = role;
 	}
 
@@ -149,6 +153,14 @@ public class Staff {
 
 	public void setPhoneNumber(String phoneNumber) {
 		this.phoneNumber = phoneNumber;
+	}
+
+	public String getPassword() {
+		return password;
+	}
+
+	public void setPassword(String password) {
+		this.password = password;
 	}
 
 	public List<Shift> getLisOfShift() {

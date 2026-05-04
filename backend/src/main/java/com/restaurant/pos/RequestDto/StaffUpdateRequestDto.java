@@ -1,16 +1,18 @@
 package com.restaurant.pos.RequestDto;
 
+import com.restaurant.pos.Enum.Role;
 import com.restaurant.pos.Enum.StaffStatus;
-import com.restaurant.pos.Enum.Staffroles;
 
 public class StaffUpdateRequestDto {
 
 	private String name;
 	private String email;
-	private Staffroles role;
+	private Role role;
 	private StaffStatus status;
 	private Boolean isActive;
 	private String phoneNumber;
+
+	private String shifts;
 
 	// Getters and Setters
 	public String getName() {
@@ -29,11 +31,11 @@ public class StaffUpdateRequestDto {
 		this.email = email;
 	}
 
-	public Staffroles getRole() {
+	public Role getRole() {
 		return role;
 	}
 
-	public void setRole(Staffroles role) {
+	public void setRole(Role role) {
 		this.role = role;
 	}
 
@@ -59,5 +61,13 @@ public class StaffUpdateRequestDto {
 
 	public void setPhoneNumber(String phoneNumber) {
 		this.phoneNumber = phoneNumber;
+	}
+
+	public String getShifts() {
+		return shifts;
+	}
+
+	public void setShifts(String shifts) {
+		this.shifts = shifts;
 	}
 }

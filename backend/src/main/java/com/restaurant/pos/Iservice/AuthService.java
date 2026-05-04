@@ -11,4 +11,5 @@ public interface AuthService {
     JwtResponse authenticateUser(LoginRequest loginRequest);
     MessageResponse registerUser(SignupRequestDto signUpRequest);
     MessageResponse logoutUser(HttpServletRequest request);
+    MessageResponse changePassword(com.restaurant.pos.RequestDto.ChangePasswordRequestDto request);
 }

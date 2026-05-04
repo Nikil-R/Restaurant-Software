@@ -21,9 +21,15 @@ import com.restaurant.pos.RequestDto.MessageResponse;
 import com.restaurant.pos.RequestDto.SignupRequestDto;
 import com.restaurant.pos.entity.SignUpUser;
 import com.restaurant.pos.entity.Token;
+import com.restaurant.pos.entity.Staff;
 import com.restaurant.pos.repository.SignUpUserRepository;
+import com.restaurant.pos.repository.StaffRepository;
 import com.restaurant.pos.security.JwtUtils;
 import com.restaurant.pos.security.UserDetailsImpl;
+import com.restaurant.pos.CustomException.InvalidLoginException;
+import com.restaurant.pos.CustomException.InvalidOldPasswordException;
+import com.restaurant.pos.CustomException.EmailAlreadyExistsException;
+import com.restaurant.pos.RequestDto.ChangePasswordRequestDto;
 
 import jakarta.servlet.http.HttpServletRequest;
 
@@ -36,6 +42,7 @@ public class AuthServiceImpl implements AuthService {
 	private final JwtUtils jwtUtils;
 	private final ITokenService tokenService;
 	private final SignUpUserRepository userRepo;
+	private final StaffRepository staffRepo;
 
 	@Value("${jwt.expiration}")
 	private long jwtExpirationMs;
@@ -45,33 +52,63 @@ public class AuthServiceImpl implements AuthService {
 
 	@Autowired
 	public AuthServiceImpl(AuthenticationManager authenticationManager, ISignUpUserService iSignUpUserService,
-			PasswordEncoder encoder, JwtUtils jwtUtils, ITokenService tokenService, SignUpUserRepository userRepo) {
+			PasswordEncoder encoder, JwtUtils jwtUtils, ITokenService tokenService, SignUpUserRepository userRepo, StaffRepository staffRepo) {
 		this.authenticationManager = authenticationManager;
 		this.iSignUpUserService = iSignUpUserService;
 		this.encoder = encoder;
 		this.jwtUtils = jwtUtils;
 		this.tokenService = tokenService;
 		this.userRepo = userRepo;
+		this.staffRepo = staffRepo;
 	}
 
 	@Override
 	public JwtResponse authenticateUser(LoginRequest loginRequest) {
+		String identifier = loginRequest.getIdentifier();
+		
+		boolean userExists = userRepo.findByEmailOrPhone(identifier).isPresent();
+		boolean staffExists = staffRepo.findByEmailOrPhoneNumber(identifier, identifier).isPresent();
+		
+		if (!userExists && !staffExists) {
+			if (identifier != null && identifier.contains("@")) {
+				throw new EmailAlreadyExistsException("Error: Email is incorrect or not registered.");
+			} else {
+				throw new com.restaurant.pos.CustomException.PhoneWrongException("Error: Phone number is incorrect or not registered.");
+			}
+		}
 
 		Authentication authentication = authenticationManager.authenticate(
 				new UsernamePasswordAuthenticationToken(loginRequest.getIdentifier(), loginRequest.getPassword()));
 
 		SecurityContextHolder.getContext().setAuthentication(authentication);
 
-		String jwt = jwtUtils.generateJwtToken(authentication);
 		UserDetailsImpl userDetails = (UserDetailsImpl) authentication.getPrincipal();
 
-		// Create and store token in database
-		SignUpUser user = userRepo.findById(userDetails.getId())
-				.orElseThrow(() -> new RuntimeException("Error: User not found."));
+		String expectedRole = "ROLE_" + loginRequest.getRole();
+		if (!userDetails.getAuthorities().iterator().next().getAuthority().equalsIgnoreCase(expectedRole)) {
+			throw new InvalidLoginException("Role does not match.");
+		}
+
+		String jwt = jwtUtils.generateJwtToken(authentication);
 
 		Token token = new Token();
 		token.setAccessToken(jwt);
-		token.setUser(user);
+		
+		String name = userDetails.getName();
+		String roleName = userDetails.getAuthorities().iterator().next().getAuthority().replace("ROLE_", "");
+		String avatarUrl = null;
+		
+		if ("STAFF".equals(userDetails.getUserType())) {
+			Staff staff = staffRepo.findById(userDetails.getId())
+					.orElseThrow(() -> new RuntimeException("Error: Staff not found."));
+			token.setStaff(staff);
+			avatarUrl = staff.getAvatarUrl();
+		} else {
+			SignUpUser user = userRepo.findById(userDetails.getId())
+					.orElseThrow(() -> new RuntimeException("Error: User not found."));
+			token.setUser(user);
+		}
+
 		token.setIsActive(true);
 		token.setIpAddress(getRemoteAddr(request));
 		token.setCreatedAt(LocalDateTime.now());
@@ -79,7 +116,7 @@ public class AuthServiceImpl implements AuthService {
 
 		tokenService.saveToken(token);
 		
-		return new JwtResponse(jwt);
+		return new JwtResponse(jwt, name, roleName, avatarUrl);
 	}
 
 	@Override
@@ -99,7 +136,7 @@ public class AuthServiceImpl implements AuthService {
 	@Override
 	public MessageResponse registerUser(SignupRequestDto signUpRequest) {
 		if (iSignUpUserService.existsByEmail(signUpRequest.getEmail())) {
-			throw new RuntimeException("Error: Email is already in use!");
+			throw new EmailAlreadyExistsException("Error: Email is already in use!");
 		}
 
 		// Create new user's account
@@ -112,7 +149,35 @@ public class AuthServiceImpl implements AuthService {
 
 		iSignUpUserService.save(user);
 
-		return new MessageResponse(200, "register succesfuly");
+		return new MessageResponse(200, "Register succesfully");
+	}
+
+	public MessageResponse changePassword(ChangePasswordRequestDto request) {
+		Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+		if (authentication == null || !(authentication.getPrincipal() instanceof UserDetailsImpl)) {
+			throw new InvalidLoginException("Error: Unauthorized. Please log in with a valid token.");
+		}
+		UserDetailsImpl userDetails = (UserDetailsImpl) authentication.getPrincipal();
+
+		if (!encoder.matches(request.getOldPassword(), userDetails.getPassword())) {
+			throw new InvalidOldPasswordException("Error: Invalid old password.");
+		}
+
+		String encodedNewPassword = encoder.encode(request.getNewPassword());
+
+		if ("STAFF".equals(userDetails.getUserType())) {
+			Staff staff = staffRepo.findById(userDetails.getId())
+					.orElseThrow(() -> new RuntimeException("Error: Staff not found."));
+			staff.setPassword(encodedNewPassword);
+			staffRepo.save(staff);
+		} else {
+			SignUpUser user = userRepo.findById(userDetails.getId())
+					.orElseThrow(() -> new RuntimeException("Error: User not found."));
+			user.setPassword(encodedNewPassword);
+			userRepo.save(user);
+		}
+
+		return new MessageResponse(200, "Password changed successfully.");
 	}
 
 	private String getRemoteAddr(HttpServletRequest request) {

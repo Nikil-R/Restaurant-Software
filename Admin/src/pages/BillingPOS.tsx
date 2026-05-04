@@ -4,6 +4,7 @@ import { Bell, ChevronDown, GripVertical, Search, User, UserPlus } from 'lucide-
 import { foodItemService } from '../services/foodItemService'
 import { categoryService, CategoryType } from '../services/categoryService'
 import { tableService, TableItem } from '../services/tableService'
+import { orderService, OrderType as ApiOrderType, PaymentMethod as ApiPaymentMethod, OrderStatus, AddressLabel } from '../services/orderService'
 
 type ServiceMode = 'Dine-in' | 'Takeaway' | 'Delivery'
 type PaymentMethod = 'Cash' | 'UPI' | 'Card'
@@ -111,21 +112,7 @@ const SearchIcon = () => (
   </svg>
 )
 
-const UserIcon = () => (
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-    <circle cx="12" cy="8" r="3" />
-    <path d="M5 19c1.5-3 4-4.5 7-4.5s5.5 1.5 7 4.5" />
-  </svg>
-)
 
-const PersonAddIcon = () => (
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-    <path d="M17 8h5" />
-    <path d="M19.5 5.5v5" />
-    <circle cx="10" cy="8" r="3" />
-    <path d="M3 19c1.5-3 4-4.5 7-4.5s5.5 1.5 7 4.5" />
-  </svg>
-)
 
 const DiscountIcon = () => (
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -301,6 +288,7 @@ const userInitials = userName.split(' ').map((n: string) => n[0]).join('').toUpp
   const [splitPrimaryAmountDraft, setSplitPrimaryAmountDraft] = useState('0')
   const [showSplitPanel, setShowSplitPanel] = useState(false)
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('Cash')
+  const [isPaying, setIsPaying] = useState(false)
   const [tableOrders, setTableOrders] = useState<Record<string, TableOrderState>>({
     [DEFAULT_TABLE]: {
       cart: [],
@@ -328,6 +316,7 @@ const userInitials = userName.split(' ').map((n: string) => n[0]).join('').toUpp
   const [draggingCategory, setDraggingCategory] = useState<string | null>(null)
   const [dropTargetCategory, setDropTargetCategory] = useState<string | null>(null)
   const [dropTargetPosition, setDropTargetPosition] = useState<'before' | 'after' | null>(null)
+  const [showTables, setShowTables] = useState(true)
   const [loading, setLoading] = useState(true)
   const [tableToDelete, setTableToDelete] = useState<string | null>(null)
   const [tableIdMap, setTableIdMap] = useState<Record<string, number>>({})
@@ -955,7 +944,7 @@ const userInitials = userName.split(' ').map((n: string) => n[0]).join('').toUpp
     navigate('/', { replace: true })
   }
 
-  const handlePay = () => {
+  const handlePay = async () => {
     if (cart.length === 0) {
       showToast('Cart is empty')
       return
@@ -994,29 +983,79 @@ const userInitials = userName.split(' ').map((n: string) => n[0]).join('').toUpp
       return
     }
 
-    showToast('Payment completed')
+    setIsPaying(true)
+    
+    try {
+      // Map ServiceMode to ApiOrderType
+      const apiOrderType = serviceMode === 'Dine-in' ? ApiOrderType.DINE_IN :
+                          serviceMode === 'Takeaway' ? ApiOrderType.TAKEAWAY :
+                          ApiOrderType.DELIVERY;
 
-    setCart([])
-    setDiscountPercent(0)
-    setDiscountDraft('0')
-    setShowSplitPanel(false)
-    setSplitPrimaryMethod('UPI')
-    setSplitSecondaryMethod('Cash')
-    setSplitPrimaryAmountDraft('0')
-    setTakeawayName('')
-    setDeliveryCustomerName('')
-    setDeliveryCustomerNumber('')
-    setDeliveryCityPinCode('')
-    setDeliveryLabel('Home')
-    setDeliveryHouseBlock('')
-    setDeliveryLandmark('')
-    setDeliveryStreet('')
-    setDeliveryLocality('')
-    setTableOrders((prev) => ({
-      ...prev,
-      [selectedTable]: { ...EMPTY_TABLE_ORDER, cart: [] },
-    }))
-    setOrderNumber((prev) => prev + 1)
+      // Map PaymentMethod to ApiPaymentMethod
+      const apiPaymentMethod = showSplitPanel ? ApiPaymentMethod.SPLIT :
+                              paymentMethod === 'Cash' ? ApiPaymentMethod.CASH :
+                              paymentMethod === 'UPI' ? ApiPaymentMethod.UPI :
+                              ApiPaymentMethod.CARD;
+
+      // Construct Order Data
+      const orderData = {
+        orderType: apiOrderType,
+        name: serviceMode === 'Dine-in' ? 'Walk-In Customer' :
+              serviceMode === 'Takeaway' ? takeawayName :
+              deliveryCustomerName,
+        phoneNumber: serviceMode === 'Delivery' ? deliveryCustomerNumber : undefined,
+        dineInId: serviceMode === 'Dine-in' ? tableIdMap[selectedTable] : undefined,
+        addressLabel: serviceMode === 'Delivery' ? 
+                      (deliveryLabel === 'Work' ? AddressLabel.WORK : AddressLabel.HOME) : 
+                      undefined,
+        houseNo: serviceMode === 'Delivery' ? deliveryHouseBlock : undefined,
+        street: serviceMode === 'Delivery' ? deliveryStreet : undefined,
+        area_name: serviceMode === 'Delivery' ? `${deliveryLandmark}, ${deliveryLocality}` : undefined,
+        pincode: serviceMode === 'Delivery' ? parseInt(deliveryCityPinCode, 10) : undefined,
+        paymentMethod: apiPaymentMethod,
+        discount: discountAmount,
+        orderStatus: OrderStatus.ACCEPTED,
+        orderItemReqdtos: cart.map(cartItem => ({
+          foodItemId: cartItem.item.id,
+          quantity: cartItem.qty
+        }))
+      };
+
+      const response = await orderService.createOrder(orderData);
+
+      if (response.success) {
+        showToast('Order created successfully')
+        
+        setCart([])
+        setDiscountPercent(0)
+        setDiscountDraft('0')
+        setShowSplitPanel(false)
+        setSplitPrimaryMethod('UPI')
+        setSplitSecondaryMethod('Cash')
+        setSplitPrimaryAmountDraft('0')
+        setTakeawayName('')
+        setDeliveryCustomerName('')
+        setDeliveryCustomerNumber('')
+        setDeliveryCityPinCode('')
+        setDeliveryLabel('Home')
+        setDeliveryHouseBlock('')
+        setDeliveryLandmark('')
+        setDeliveryStreet('')
+        setDeliveryLocality('')
+        setTableOrders((prev) => ({
+          ...prev,
+          [selectedTable]: { ...EMPTY_TABLE_ORDER, cart: [] },
+        }))
+        setOrderNumber((prev) => prev + 1)
+      } else {
+        showToast(response.error || 'Failed to create order')
+      }
+    } catch (error) {
+      console.error('Error during payment:', error)
+      showToast('Error processing payment')
+    } finally {
+      setIsPaying(false)
+    }
   }
 
   const handleCategoryDragStart = (event: React.DragEvent<HTMLButtonElement>, category: string) => {
@@ -1244,37 +1283,45 @@ const userInitials = userName.split(' ').map((n: string) => n[0]).join('').toUpp
             <span>{currentOrderId}</span>
           </div>
 
-          <button className="pos-customer-pill" type="button">
-            <span className="pos-customer-left">
-              <UserIcon />
-              Walk-in Customer
-            </span>
-            <span className="pos-customer-add">
-              <PersonAddIcon />
-            </span>
-          </button>
+
 
           <div className="pos-service-panel">
             {serviceMode === 'Dine-in' && (
               <>
-                <p>Select Table</p>
-                <div className="pos-service-options">
-                  {tableOptions.map((table) => (
-                    <button
-                      key={table}
-                      className={selectedTable === table ? 'active' : ''}
-                      onClick={() => handleSelectTable(table)}
-                    >
-                      {table.replace('Table ', '')}
-                    </button>
-                  ))}
-                  <button type="button" className="pos-add-table-btn" onClick={handleAddTable}>
-                    + Add Table
-                  </button>
-                  <button type="button" className="pos-remove-table-btn" onClick={handleRemoveTable}>
-                    - Remove Table
-                  </button>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', marginBottom: '16px' }}>
+                  <p style={{ margin: 0, flex: 1 }}>Select Table</p>
+                  <input
+                    type="checkbox"
+                    id="showTablesCheckbox"
+                    checked={showTables}
+                    onChange={(e) => {
+                      setShowTables(e.target.checked)
+                      if (!e.target.checked) {
+                        setSelectedTable(DEFAULT_TABLE)
+                      }
+                    }}
+                    style={{ cursor: 'pointer', width: '18px', height: '18px' }}
+                  />
                 </div>
+                {showTables && (
+                  <div className="pos-service-options">
+                    {tableOptions.map((table) => (
+                      <button
+                        key={table}
+                        className={selectedTable === table ? 'active' : ''}
+                        onClick={() => handleSelectTable(table)}
+                      >
+                        {table.replace('Table ', '')}
+                      </button>
+                    ))}
+                    <button type="button" className="pos-add-table-btn" onClick={handleAddTable}>
+                      + Add Table
+                    </button>
+                    <button type="button" className="pos-remove-table-btn" onClick={handleRemoveTable}>
+                      - Remove Table
+                    </button>
+                  </div>
+                )}
               </>
             )}
 
@@ -1557,7 +1604,13 @@ const userInitials = userName.split(' ').map((n: string) => n[0]).join('').toUpp
             </div>
 
             <div className="pos-action-row">
-              <button className="pos-primary" onClick={handlePay}>Pay</button>
+              <button 
+                className="pos-primary" 
+                onClick={handlePay} 
+                disabled={isPaying}
+              >
+                {isPaying ? 'Processing...' : 'Pay'}
+              </button>
             </div>
           </div>
 
