@@ -405,56 +405,91 @@
   color: #475569;
 }
 
-.pos-service-options {
+.pos-table-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 6px;
 }
 
-.pos-service-options button {
-  border: 1px solid #dce4f2;
+.pos-table-tile {
+  position: relative;
+  min-height: 34px;
+  padding: 8px 10px;
+  border: 1px solid #dbe5f0;
   border-radius: 8px;
   background: #ffffff;
   color: #64748b;
+  cursor: pointer;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 0;
+  box-shadow: none;
+  transition: all 0.15s ease;
+}
+
+.pos-table-tile:hover {
+  border-color: #c7d4e5;
+  background: #f8fbff;
+}
+
+.pos-table-tile-name {
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.pos-table-tile.state-available {
+  background: #ffffff;
+  color: #64748b;
+}
+
+.pos-table-tile.state-occupied {
+  background: #fff5f5;
+  color: #ef4444;
+  border-color: #fecaca;
+}
+
+.pos-table-tile.state-billing {
+  background: #fffbeb;
+  color: #d97706;
+  border-color: #fde68a;
+}
+
+.pos-table-tile.active {
+  border-color: #c7ddff;
+  background: #3b82f6;
+  color: #ffffff;
+  box-shadow: 0 2px 6px rgba(59, 130, 246, 0.22);
+}
+
+.pos-table-tile.state-available.active {
+  background: #3b82f6;
+  color: #ffffff;
+}
+
+.pos-table-action {
+  justify-content: center;
+  align-items: center;
+  text-align: center;
   font-size: 11px;
   font-weight: 700;
-  padding: 8px 6px;
-  min-height: 36px;
-  line-height: 1;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  cursor: pointer;
+  min-height: 34px;
 }
 
-.pos-service-options button.active {
-  border-color: #1f6de2;
-  background: #edf3ff;
-  color: #1f6de2;
-}
-
-.pos-service-options .pos-add-table-btn {
+.pos-table-action.add {
+  background: #ffffff;
+  color: #2563eb;
   border-style: dashed;
-  color: #1f6de2;
-  background: #f5f9ff;
 }
 
-.pos-service-options .pos-add-table-btn:hover {
-  border-color: #1f6de2;
-  background: #edf3ff;
-}
-
-.pos-service-options .pos-remove-table-btn {
+.pos-table-action.remove {
+  background: #fff7f7;
+  color: #ef4444;
   border-style: dashed;
   border-color: #fecaca;
-  color: #b91c1c;
-  background: #fff5f5;
-}
-
-.pos-service-options .pos-remove-table-btn:hover {
-  border-color: #ef4444;
-  color: #991b1b;
-  background: #feecec;
 }
 
 .pos-service-panel input,
@@ -583,6 +618,226 @@
   box-shadow: 0 3px 12px rgba(31, 109, 226, 0.2);
 }
 
+.pos-discount-editor-card {
+  background: linear-gradient(135deg, #ffffff 0%, #f8fafc 100%);
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+  padding: 14px;
+  margin-bottom: 12px;
+  animation: slideDown 0.2s ease-out;
+}
+
+@keyframes slideDown {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.discount-card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid #f0f4f8;
+}
+
+.discount-card-header h3 {
+  font-size: 14px;
+  font-weight: 700;
+  color: #0f172a;
+  margin: 0;
+  letter-spacing: -0.2px;
+}
+
+.discount-close-btn {
+  background: transparent;
+  border: none;
+  color: #94a3b8;
+  font-size: 18px;
+  cursor: pointer;
+  padding: 2px 6px;
+  border-radius: 4px;
+  transition: all 0.2s ease;
+  line-height: 1;
+}
+
+.discount-close-btn:hover {
+  background: #f1f5f9;
+  color: #475569;
+}
+
+.discount-type-section {
+  margin-bottom: 12px;
+}
+
+.discount-type-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: #64748b;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  margin: 0 0 8px 0;
+}
+
+.discount-type-toggle {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  background: #f1f5f9;
+  border-radius: 6px;
+  padding: 3px;
+}
+
+.discount-type-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  border: 2px solid transparent;
+  background: transparent;
+  color: #64748b;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 8px 12px;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.discount-type-btn .symbol {
+  font-size: 16px;
+  font-weight: 700;
+  display: block;
+}
+
+.discount-type-btn .label {
+  font-size: 9px;
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+}
+
+.discount-type-btn:hover:not(.active) {
+  background: #ffffff;
+  border-color: #dce4f2;
+  color: #475569;
+}
+
+.discount-type-btn.active {
+  background: #2563eb;
+  color: #ffffff;
+  border-color: #2563eb;
+  box-shadow: 0 2px 6px rgba(37, 99, 235, 0.25);
+}
+
+.discount-input-section {
+  margin-bottom: 12px;
+}
+
+.discount-input-label {
+  display: block;
+  font-size: 11px;
+  font-weight: 600;
+  color: #64748b;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  margin-bottom: 6px;
+}
+
+.discount-input-wrapper {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.discount-input {
+  width: 100%;
+  border: 1.5px solid #cfd9ea;
+  border-radius: 6px;
+  padding: 8px 36px 8px 10px;
+  font-size: 13px;
+  font-weight: 600;
+  font-family: inherit;
+  color: #0f172a;
+  background: #ffffff;
+  transition: all 0.2s ease;
+}
+
+.discount-input:focus {
+  outline: none;
+  border-color: #2563eb;
+  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.08);
+  background: #fff;
+}
+
+.discount-input::placeholder {
+  color: #cbd5e1;
+}
+
+.discount-unit {
+  position: absolute;
+  right: 10px;
+  font-size: 14px;
+  font-weight: 700;
+  color: #64748b;
+  pointer-events: none;
+}
+
+.discount-helper {
+  display: block;
+  font-size: 11px;
+  color: #94a3b8;
+  margin-top: 4px;
+  font-weight: 500;
+}
+
+.discount-preview {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+  padding: 10px;
+  margin-top: 10px;
+}
+
+.preview-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 12px;
+  color: #475569;
+  padding: 4px 0;
+}
+
+.preview-row:first-child {
+  font-weight: 500;
+  margin-bottom: 6px;
+}
+
+.preview-row strong {
+  font-weight: 700;
+  color: #0f172a;
+  font-size: 13px;
+}
+
+.preview-row.discount-amount {
+  padding-top: 6px;
+  border-top: 1px solid #e2e8f0;
+  color: #dc2626;
+  font-weight: 600;
+}
+
+.preview-row.discount-amount strong {
+  color: #dc2626;
+  font-size: 13px;
+}
+
 .pos-discount-editor {
   border: 1px solid #dce4f2;
   border-radius: 8px;
@@ -590,7 +845,7 @@
   padding: 12px;
   margin-bottom: 12px;
   display: grid;
-  grid-template-columns: 1fr auto;
+  grid-template-columns: auto 1fr auto;
   gap: 12px;
   align-items: center;
 }
