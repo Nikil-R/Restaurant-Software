@@ -23,6 +23,7 @@ public class OrdersRequestDto {
 	private BigDecimal discount;
 	private OrderStatus orderStatus;
 	private List<OrderItemRequestDto> orderItemReqdtos;
+	private List<OrderPaymentRequestDto> payments;
 
 	public OrderType getOrderType() {
 		return orderType;
@@ -126,6 +127,14 @@ public class OrdersRequestDto {
 
 	public void setOrderItemReqdtos(List<OrderItemRequestDto> orderItemReqdtos) {
 		this.orderItemReqdtos = orderItemReqdtos;
+	}
+
+	public List<OrderPaymentRequestDto> getPayments() {
+		return payments;
+	}
+
+	public void setPayments(List<OrderPaymentRequestDto> payments) {
+		this.payments = payments;
 	}
 
 }

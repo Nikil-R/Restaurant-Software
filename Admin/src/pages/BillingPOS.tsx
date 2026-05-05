@@ -11,7 +11,7 @@ type PaymentMethod = 'Cash' | 'UPI' | 'Card'
 type TableStatus = 'available' | 'occupied' | 'billing'
 type TableZone = 'Main Hall' | 'Window Side' | 'Private Booth' | 'Outdoor'
 type CategoryKey = string
-type AddressLabel = 'Home' | 'Work' | 'Other'
+type DeliveryAddressLabel = 'Home' | 'Work' | 'Other'
 
 interface MenuItem {
   id: number
@@ -74,7 +74,7 @@ interface HeldBill {
   deliveryCustomerName: string
   deliveryCustomerNumber: string
   deliveryCityPinCode: string
-  deliveryLabel: AddressLabel
+  deliveryLabel: DeliveryAddressLabel
   deliveryHouseBlock: string
   deliveryLandmark: string
   deliveryStreet: string
@@ -82,7 +82,7 @@ interface HeldBill {
   deliveryAddress: string
 }
 
-const START_ORDER_NUMBER = 1042
+const START_ORDER_NUMBER = 1
 const DEFAULT_TABLE = ''
 const INITIAL_TABLE_OPTIONS: string[] = []
 const EMPTY_TABLE_ORDER: TableOrderState = {
@@ -92,14 +92,13 @@ const EMPTY_TABLE_ORDER: TableOrderState = {
   showSplitPanel: false,
   splitPrimaryMethod: 'UPI',
   splitSecondaryMethod: 'Cash',
-  splitPrimaryAmountDraft: '0',
+  splitPrimaryAmountDraft: '',
   paymentMethod: 'Cash',
 }
 
 const SERVICE_MODES: ServiceMode[] = ['Dine-in', 'Takeaway', 'Delivery']
 const PAYMENT_METHODS: PaymentMethod[] = ['Cash', 'UPI', 'Card']
-const DELIVERY_LABELS: AddressLabel[] = ['Home', 'Work', 'Other']
-const MENU_DEBOUNCE_MS = 3000
+const DELIVERY_LABELS: DeliveryAddressLabel[] = ['Home', 'Work', 'Other']
 const CATEGORY_ORDER_DEBOUNCE_MS = 3000
 const CATEGORY_ORDER_STORAGE_KEY = 'billingPosCategoryOrder'
 
@@ -268,7 +267,7 @@ const BillingPOS: React.FC = () => {
   const [deliveryCustomerName, setDeliveryCustomerName] = useState('')
   const [deliveryCustomerNumber, setDeliveryCustomerNumber] = useState('')
   const [deliveryCityPinCode, setDeliveryCityPinCode] = useState('')
-  const [deliveryLabel, setDeliveryLabel] = useState<AddressLabel>('Home')
+  const [deliveryLabel, setDeliveryLabel] = useState<DeliveryAddressLabel>('Home')
   const [deliveryHouseBlock, setDeliveryHouseBlock] = useState('')
   const [deliveryLandmark, setDeliveryLandmark] = useState('')
   const [deliveryStreet, setDeliveryStreet] = useState('')
@@ -281,7 +280,7 @@ const BillingPOS: React.FC = () => {
   const [showDiscountEditor, setShowDiscountEditor] = useState(false)
   const [splitPrimaryMethod, setSplitPrimaryMethod] = useState<PaymentMethod>('UPI')
   const [splitSecondaryMethod, setSplitSecondaryMethod] = useState<PaymentMethod>('Cash')
-  const [splitPrimaryAmountDraft, setSplitPrimaryAmountDraft] = useState('0')
+  const [splitPrimaryAmountDraft, setSplitPrimaryAmountDraft] = useState('')
   const [showSplitPanel, setShowSplitPanel] = useState(false)
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('Cash')
   const [isPaying, setIsPaying] = useState(false)
@@ -417,23 +416,16 @@ const BillingPOS: React.FC = () => {
   }, [])
 
   useEffect(() => {
-    if (menuDebounceRef.current !== null) {
-      window.clearTimeout(menuDebounceRef.current)
-    }
-
-    setLoading(true)
-
     const requestId = ++menuRequestIdRef.current
 
-    menuDebounceRef.current = window.setTimeout(async () => {
+    const fetchMenuItems = async () => {
       try {
         const foodItemsResponse = await foodItemService.getAllFoodItems()
 
         if (menuRequestIdRef.current !== requestId) return
 
         if (foodItemsResponse.success) {
-          const allowedCategories = foodCategoryNames
-          const mappedFoodItems = mapMenuItems(getMenuItemsFromResponse(foodItemsResponse.data), allowedCategories)
+          const mappedFoodItems = mapMenuItems(getMenuItemsFromResponse(foodItemsResponse.data), foodCategoryNames)
           setFoodItems(mappedFoodItems)
         } else {
           showToast('Failed to load menu items')
@@ -448,14 +440,14 @@ const BillingPOS: React.FC = () => {
           setLoading(false)
         }
       }
-    }, MENU_DEBOUNCE_MS)
+    }
+
+    void fetchMenuItems()
 
     return () => {
-      if (menuDebounceRef.current !== null) {
-        window.clearTimeout(menuDebounceRef.current)
-      }
+      menuRequestIdRef.current += 1
     }
-  }, [search, activeCategory, foodCategoryNames])
+  }, [foodCategoryNames])
 
   useEffect(() => {
     if (categoryOrderDebounceRef.current !== null) {
@@ -552,7 +544,7 @@ const BillingPOS: React.FC = () => {
     return (weightedTax / subtotal) * 100
   }, [cart, subtotal])
 
-  const discountAmount = subtotal * (discountPercent / 100)
+  const discountAmount = Math.min(Math.max(discountPercent, 0), subtotal)
   const taxableBase = Math.max(subtotal - discountAmount, 0)
   const gstAmount = taxableBase * (weightedTaxPercent / 100)
   const deliveryAddress = useMemo(() => {
@@ -869,7 +861,7 @@ const BillingPOS: React.FC = () => {
     setShowSplitPanel(false)
     setSplitPrimaryMethod('UPI')
     setSplitSecondaryMethod('Cash')
-    setSplitPrimaryAmountDraft('0')
+    setSplitPrimaryAmountDraft('')
     setTakeawayName('')
     setDeliveryCustomerName('')
     setDeliveryCustomerNumber('')
@@ -895,7 +887,7 @@ const BillingPOS: React.FC = () => {
     setShowSplitPanel(held.splitEnabled)
     setSplitPrimaryMethod(held.splitPrimaryMethod)
     setSplitSecondaryMethod(held.splitSecondaryMethod)
-    setSplitPrimaryAmountDraft(String(held.splitPrimaryAmount))
+    setSplitPrimaryAmountDraft(held.splitPrimaryAmount > 0 ? String(held.splitPrimaryAmount) : '')
     setServiceMode(held.serviceMode)
     setSelectedTable(held.selectedTable)
     setTakeawayName(held.takeawayName)
@@ -1028,7 +1020,7 @@ const BillingPOS: React.FC = () => {
         setShowSplitPanel(false)
         setSplitPrimaryMethod('UPI')
         setSplitSecondaryMethod('Cash')
-        setSplitPrimaryAmountDraft('0')
+        setSplitPrimaryAmountDraft('')
         setTakeawayName('')
         setDeliveryCustomerName('')
         setDeliveryCustomerNumber('')
@@ -1334,7 +1326,7 @@ const BillingPOS: React.FC = () => {
             )}
 
             {serviceMode === 'Delivery' && (
-              <>
+              <div className="pos-delivery-form">
                 <p>Delivery Details</p>
                 <input
                   type="text"
@@ -1400,7 +1392,7 @@ const BillingPOS: React.FC = () => {
                 <small>
                   Address preview: {deliveryAddress || 'Enter house/building, landmark, street and locality'}
                 </small>
-              </>
+              </div>
             )}
           </div>
 
@@ -1434,18 +1426,18 @@ const BillingPOS: React.FC = () => {
 
           {showDiscountEditor && (
             <div className="pos-discount-editor">
-              <label htmlFor="discount-input">Discount %</label>
+              <label htmlFor="discount-input">Discount</label>
               <input
                 id="discount-input"
                 type="number"
                 min={0}
-                max={80}
+                max={subtotal}
                 value={discountDraft}
                 onChange={(e) => {
                   const val = e.target.value
                   setDiscountDraft(val)
                   const parsed = Number.parseInt(val, 10)
-                  if (!Number.isNaN(parsed) && parsed >= 0 && parsed <= 80) {
+                  if (!Number.isNaN(parsed) && parsed >= 0 && parsed <= subtotal) {
                     setDiscountPercent(parsed)
                   }
                 }}
@@ -1535,6 +1527,7 @@ const BillingPOS: React.FC = () => {
                 max={Math.max(grandTotal, 0)}
                 value={splitPrimaryAmountDraft}
                 onChange={(e) => setSplitPrimaryAmountDraft(e.target.value)}
+                placeholder="Enter amount"
                 aria-label={`Amount via ${splitPrimaryMethod}`}
               />
             </div>

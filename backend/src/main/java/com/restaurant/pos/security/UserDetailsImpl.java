@@ -1,13 +1,16 @@
 package com.restaurant.pos.security;
 
-import com.restaurant.pos.entity.SignUpUser;
-import com.restaurant.pos.entity.Staff;
-import com.fasterxml.jackson.annotation.JsonIgnore;
+import java.util.Collection;
+import java.util.List;
+import java.util.Objects;
+
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
-import java.util.Collection;
-import java.util.Objects;
+
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.restaurant.pos.entity.SignUpUser;
+import com.restaurant.pos.entity.Staff;
 
 public class UserDetailsImpl implements UserDetails {
 	private static final long serialVersionUID = 1L;
@@ -20,6 +23,7 @@ public class UserDetailsImpl implements UserDetails {
 	private GrantedAuthority authority;
 	private String userType;
 
+	//Because we have 2 different user types in my system:for SignUpUser normalUser, &Staff staffLogin
 	public static UserDetailsImpl build(SignUpUser user) {
 		GrantedAuthority authority = new SimpleGrantedAuthority("ROLE_" + user.getRole().name());
 
@@ -36,7 +40,6 @@ public class UserDetailsImpl implements UserDetails {
 
 	public UserDetailsImpl() {
 		super();
-		// TODO Auto-generated constructor stub
 	}
 
 	public UserDetailsImpl(Integer id, String name, String email, String password, GrantedAuthority authority,
@@ -52,7 +55,7 @@ public class UserDetailsImpl implements UserDetails {
 
 	@Override
 	public Collection<? extends GrantedAuthority> getAuthorities() {
-		return java.util.List.of(authority);
+		return List.of(authority);
 	}
 
 	@Override

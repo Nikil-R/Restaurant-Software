@@ -18,6 +18,7 @@ public class StaffSingleResponseDto {
 	private String avatarUrl;
 	private Boolean isActive;
 	private String phoneNumber;
+	private String initials;
 	private List<ShiftDetailsDto> shifts;
 
 	// Getters and Setters
@@ -99,6 +100,14 @@ public class StaffSingleResponseDto {
 
 	public void setPhoneNumber(String phoneNumber) {
 		this.phoneNumber = phoneNumber;
+	}
+
+	public String getInitials() {
+		return initials;
+	}
+
+	public void setInitials(String initials) {
+		this.initials = initials;
 	}
 
 	public List<ShiftDetailsDto> getShifts() {

@@ -25,7 +25,7 @@ public class StaffStatusServiceImpl implements IStaffStatusService {
     }
 
     @Override
-    public void updateStaffStatus(Staff staff) {
+    public void calculateAndSetStatus(Staff staff) {
         if (staff == null || !Boolean.TRUE.equals(staff.getIsActive())) {
             return;
         }
@@ -58,9 +58,16 @@ public class StaffStatusServiceImpl implements IStaffStatusService {
         }
 
         StaffStatus newStatus = isOnShift ? StaffStatus.ON_SHIFT : StaffStatus.OFF_SHIFT;
+        staff.setStatus(newStatus);
+    }
 
-        if (!newStatus.equals(staff.getStatus())) {
-            staff.setStatus(newStatus);
+    @Override
+    public void updateStaffStatus(Staff staff) {
+        if (staff == null) return;
+        StaffStatus oldStatus = staff.getStatus();
+        calculateAndSetStatus(staff);
+        
+        if (!staff.getStatus().equals(oldStatus)) {
             staffRepository.save(staff);
         }
     }
