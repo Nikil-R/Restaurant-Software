@@ -7,6 +7,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import com.restaurant.pos.CustomException.CategoryNotFoundException;
+import com.restaurant.pos.CustomException.FoodItemMissingFieldException;
 import com.restaurant.pos.CustomException.FoodItemNotFoundException;
 import com.restaurant.pos.CustomException.ImageUploadException;
 import com.restaurant.pos.Iservice.Ifood_itemService22;
@@ -40,6 +41,32 @@ public class Ifood_itemServiceimp22 implements Ifood_itemService22 {
 
 	@Override
 	public FoodItemResponseWithMessDto createFoodItem(FoodItemRequestDto foodItemDto) {
+
+		// ── Required Field Validation (before any DB call) ──────────────────────
+		if (foodItemDto.getCategoryId() == null) {
+			throw new FoodItemMissingFieldException(
+					"Category is required. Please select a category for the food item.");
+		}
+		if (foodItemDto.getName() == null || foodItemDto.getName().isBlank()) {
+			throw new FoodItemMissingFieldException("Food item name is required.");
+		}
+		if (foodItemDto.getPrice() == null) {
+			throw new FoodItemMissingFieldException("Price is required for the food item.");
+		}
+		if (foodItemDto.getMrp() == null) {
+			throw new FoodItemMissingFieldException("MRP is required for the food item.");
+		}
+		if (foodItemDto.getType() == null) {
+			throw new FoodItemMissingFieldException("Food item type is required (e.g. VEG, NON_VEG).");
+		}
+		if (foodItemDto.getStockQuantity() == null) {
+			throw new FoodItemMissingFieldException(
+					"Stock quantity is required. Please enter the current stock count.");
+		}
+		if (foodItemDto.getLowStockAlertQuantity() == null) {
+			throw new FoodItemMissingFieldException(
+					"Low stock alert quantity is required. Please enter a threshold value.");
+		}
 
 		Category categoryEntity = categoryRepo.findById(foodItemDto.getCategoryId()).orElseThrow(
 				() -> new CategoryNotFoundException("category is Not found with id :" + foodItemDto.getCategoryId()));
@@ -138,15 +165,16 @@ public class Ifood_itemServiceimp22 implements Ifood_itemService22 {
 				.orElseThrow(() -> new FoodItemNotFoundException("foodItem is not found with id: " + id));
 
 		// Soft delete: keep out of S3 deletion logic, just in case of restoring later
-		// if (ExistingFoodItem.getImageUrl() != null && !ExistingFoodItem.getImageUrl().isEmpty()) {
-		// 	s3Service.deleteFile(ExistingFoodItem.getImageUrl());// delete from S3 bucket
+		// if (ExistingFoodItem.getImageUrl() != null &&
+		// !ExistingFoodItem.getImageUrl().isEmpty()) {
+		// s3Service.deleteFile(ExistingFoodItem.getImageUrl());// delete from S3 bucket
 		// }
 
 		ExistingFoodItem.setIsActive(false);
 		foodItemRepo.save(ExistingFoodItem);
 
 		FoodItemResponseWithMessDto foodItemResponseWithMessDto = new FoodItemResponseWithMessDto();
-		foodItemResponseWithMessDto.setMessage("Successfully deleted foodItem with id: " + id);
+		foodItemResponseWithMessDto.setMessage("Successfully deleted foodItem");
 		foodItemResponseWithMessDto.setStatus(200);
 		return foodItemResponseWithMessDto;
 
@@ -160,7 +188,8 @@ public class Ifood_itemServiceimp22 implements Ifood_itemService22 {
 		Category categoryEntity = categoryRepo.findById(foodItemDto.getCategoryId())
 				.orElseThrow(() -> new CategoryNotFoundException(" "));
 
-		// CRITICAL: Preserve the original ID to prevent ModelMapper from overwriting it with categoryId
+		// CRITICAL: Preserve the original ID to prevent ModelMapper from overwriting it
+		// with categoryId
 		Integer existingId = foodEntity.getFoodItemId();
 		modelMapper.map(foodItemDto, foodEntity);
 		foodEntity.setFoodItemId(existingId);
