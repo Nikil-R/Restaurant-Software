@@ -1,6 +1,7 @@
 package com.restaurant.pos.Iservice.impl;
 //added the dateType of BEGdecimal in orderentity for dicount 
 import java.math.BigDecimal;
+import com.restaurant.pos.RequestDto.OrderPaymentRequestDto;
 import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.List;
@@ -12,7 +13,6 @@ import com.restaurant.pos.CustomException.DineInTableIsNotFoundException;
 import com.restaurant.pos.CustomException.FoodItemNotFoundException;
 import com.restaurant.pos.CustomException.OrderItemNotFoundException;
 import com.restaurant.pos.CustomException.PaymentNotDoneException;
-import com.restaurant.pos.CustomException.TableAlreadyOccupiedException;
 import com.restaurant.pos.Enum.OrderType;
 import com.restaurant.pos.Iservice.IOrdersService;
 import com.restaurant.pos.RequestDto.OrderItemRequestDto;
@@ -34,7 +34,6 @@ import com.restaurant.pos.repository.OrderPaymentRepository;
 import com.restaurant.pos.entity.OrderPayment;
 import com.restaurant.pos.Enum.PaymentMethod;
 import com.restaurant.pos.Enum.OrderStatus;
-import com.restaurant.pos.CustomException.PaymentNotDoneException;
 import org.springframework.beans.factory.annotation.Value;
 
 @Service
@@ -166,7 +165,7 @@ public class OrdersServiceImpl implements IOrdersService {
 		
 		// Logic for SPLIT payment and OrderStatus mapping
 		if (orderRequestDto.getPaymentMethod() == PaymentMethod.SPLIT) {
-			List<com.restaurant.pos.RequestDto.OrderPaymentRequestDto> paymentDtos = orderRequestDto.getPayments();
+			List<OrderPaymentRequestDto> paymentDtos = orderRequestDto.getPayments();
 			if (paymentDtos == null || paymentDtos.isEmpty()) {
 				throw new PaymentNotDoneException("Split payment details missing");
 			}
