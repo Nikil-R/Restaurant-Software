@@ -14,6 +14,7 @@ public class StaffDetailsDto {
 	private String avatarUrl;
 	private Boolean isActive;
 	private String phoneNumber;
+	private String initials;
 
 	// Getters and Setters
 	public Integer getStaffId() {
@@ -78,5 +79,13 @@ public class StaffDetailsDto {
 
 	public void setPhoneNumber(String phoneNumber) {
 		this.phoneNumber = phoneNumber;
+	}
+
+	public String getInitials() {
+		return initials;
+	}
+
+	public void setInitials(String initials) {
+		this.initials = initials;
 	}
 }

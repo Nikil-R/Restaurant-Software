@@ -35,6 +35,7 @@ interface OrderItem {
   name: string
   quantity: number
   price: number
+  mrp: number
   note?: string
 }
 interface Order {
@@ -65,6 +66,7 @@ interface Order {
     cancelledAtStage?: string
     customerPhone?: string
     deliveryCharges?: number
+    acceptedBy?: string
     paymentMethod: 'Cash' | 'UPI' | 'Card' | 'Split'
     paymentSplit?: {
       method: 'Cash' | 'UPI' | 'Card'
@@ -72,116 +74,25 @@ interface Order {
     }[]
 }
 
-// Initial Mock Data with Indian Rupee Prices from BillingPOS.tsx
-const INITIAL_ORDERS: Order[] = [
-  {
-    id: '#ORD-1045',
-    date: '03 Apr 2026',
-    time: '10:42 AM',
-    type: 'Dine-In',
-    detail: 'Table 04',
-    customer: 'Steve',
-    customerPhone: '+91 98765 43210',
-    amount: 826,
-    subTotal: 786.67,
-    totalTax: 39.33,
-    taxPercentage: 5,
-    discount: 0,
-    status: 'Preparing',
-    paymentMethod: 'Split',
-    paymentSplit: [
-      { method: 'Cash', amount: 100 },
-      { method: 'Card', amount: 767.30 }
-    ],
-    items: [
-      { name: 'Classic Cheeseburger', quantity: 2, price: 249, note: 'No onions, extra pickles' },
-      { name: 'Crispy French Fries', quantity: 1, price: 129 },
-      { name: 'Iced Caramel Latte', quantity: 1, price: 159, note: 'Less ice' }
-    ],
-    acceptedAt: '10:42 AM',
-    preparingAt: '10:45 AM'
-  },
-  {
-    id: '#ORD-1046',
-    date: '03 Apr 2026',
-    time: '10:45 AM',
-    type: 'Dine-In',
-    detail: 'Table T12',
-    customer: 'John D.',
-    customerPhone: '+91 91234 56789',
-    amount: 528,
-    subTotal: 502.86,
-    totalTax: 25.14,
-    taxPercentage: 5,
-    discount: 0,
-    status: 'Preparing',
-    paymentMethod: 'UPI',
-    items: [
-      { name: 'Pepperoni Pizza (8")', quantity: 1, price: 399, note: 'Extra cheese' },
-      { name: 'Crispy French Fries', quantity: 1, price: 129 }
-    ],
-    acceptedAt: '10:45 AM',
-    preparingAt: '10:48 AM'
-  },
-  {
-    id: '#ORD-1044',
-    date: '03 Apr 2026',
-    time: '10:30 AM',
-    type: 'Delivery',
-    detail: 'UberEats',
-    customer: 'Sarah W.',
-    customerPhone: '+91 99887 76655',
-    deliveryCharges: 40,
-    amount: 627,
-    subTotal: 559.05,
-    totalTax: 27.95,
-    taxPercentage: 5,
-    discount: 0,
-    status: 'Ready',
-    paymentMethod: 'Card',
-    items: [
-      { name: 'Spicy Chicken Wrap', quantity: 2, price: 199 },
-      { name: 'Crispy French Fries', quantity: 1, price: 129 },
-      { name: 'Butter Croissant', quantity: 1, price: 100 }
-    ],
-    addressLabel: 'Home',
-    deliveryHouseBlock: '123, Palm Grove',
-    deliveryLandmark: 'Near Central Park',
-    deliveryStreet: 'MG Road',
-    deliveryLocality: 'Indiranagar',
-    deliveryCityPinCode: '560038',
-    acceptedAt: '10:30 AM',
-    preparingAt: '10:32 AM',
-    readyAt: '10:45 AM'
-  },
-  {
-    id: '#ORD-1043',
-    date: '03 Apr 2026',
-    time: '10:25 AM',
-    type: 'Takeaway',
-    detail: 'Personal',
-    customer: 'Mike R.',
-    amount: 249,
-    subTotal: 237.14,
-    totalTax: 11.86,
-    taxPercentage: 5,
-    discount: 0,
-    status: 'Ready',
-    paymentMethod: 'Cash',
-    items: [
-      { name: 'Classic Cheeseburger', quantity: 1, price: 249 }
-    ],
-    acceptedAt: '10:25 AM',
-    preparingAt: '10:28 AM',
-    readyAt: '10:38 AM'
-  }
-]
 
 const SERVICE_MODES = ['Dine-in', 'Takeaway', 'Delivery']
 
 const Orders: React.FC = () => {
   const navigate = useNavigate()
   const userMenuRef = useRef<HTMLDivElement>(null)
+  const [loggedInUser, setLoggedInUser] = useState<{ name: string; role: string }>(() => {
+    const saved = localStorage.getItem('user')
+    if (saved) {
+      try {
+        const parsed = JSON.parse(saved)
+        return {
+          name: parsed.name?.split('@')[0] || 'Staff',
+          role: parsed.role || 'Admin'
+        }
+      } catch (e) { console.error(e) }
+    }
+    return { name: 'Staff', role: 'Admin' }
+  })
   const [orders, setOrders] = useState<Order[]>([])
   const [todayOrders, setTodayOrders] = useState<Order[]>([])
   const [selectedOrderId, setSelectedOrderId] = useState<string>('')
@@ -266,6 +177,21 @@ const Orders: React.FC = () => {
     const checkMobile = () => setIsMobileView(window.innerWidth < 1024)
     checkMobile()
     window.addEventListener('resize', checkMobile)
+
+    // Load logged in user
+    const savedUser = localStorage.getItem('user')
+    if (savedUser) {
+      try {
+        const parsed = JSON.parse(savedUser)
+        if (parsed && parsed.name) {
+          setLoggedInUser({
+            name: parsed.name.split('@')[0] || parsed.name, // If email, take first part
+            role: parsed.role || 'Manager'
+          })
+        }
+      } catch (e) { console.error(e) }
+    }
+
     return () => window.removeEventListener('resize', checkMobile)
   }, [])
 
@@ -291,26 +217,28 @@ const Orders: React.FC = () => {
             taxPercentage: bo.taxPercentage,
             discount: bo.discount,
             status: mapStatus(bo.status),
-            items: bo.orderItems.map(item => ({
-              name: item.foodName,
-              quantity: item.quantity,
-              price: item.foodItemPrice,
-            })),
+            items: bo.orderItems.map(item => {
+              const taxFactor = 1 + (bo.taxPercentage || 0) / 100;
+              return {
+                name: item.foodName,
+                quantity: item.quantity,
+                price: item.foodItemPrice, // Base Price
+                mrp: item.foodItemPrice * taxFactor, // MRP (Inclusive)
+              };
+            }),
             addressLabel: bo.addressLabel ? (bo.addressLabel.charAt(0) + bo.addressLabel.slice(1).toLowerCase()) as any : undefined,
             deliveryHouseBlock: bo.houseNo,
             deliveryStreet: bo.street,
             deliveryLocality: bo.areaName,
             deliveryCityPinCode: bo.pincode?.toString(),
             paymentMethod: mapPaymentMethod(bo.paymentMethod),
+            acceptedBy: (bo as any).staffName || loggedInUser.name, 
             acceptedAt: bo.status !== OrderStatus.CANCEL ? createdAt.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true, timeZone: 'Asia/Kolkata' }) : undefined,
           }
         })
         setOrders(mappedOrders)
         if (!all) {
           setTodayOrders(mappedOrders)
-        }
-        if (mappedOrders.length > 0 && !selectedOrderId) {
-          setSelectedOrderId(mappedOrders[0].id)
         }
       }
     } catch (error) {
@@ -432,7 +360,7 @@ const Orders: React.FC = () => {
     return { totalOrders, totalRevenue, avgOrderValue, cancelledOrders };
   }, [filteredOrders]);
 
-  const selectedOrder = orders.find(o => o.id === selectedOrderId) || filteredOrders[0]
+  const selectedOrder = orders.find(o => o.id === selectedOrderId)
 
   const handleUpdateStatus = (id: string, newStatus: Order['status']) => {
     const now = new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true, timeZone: 'Asia/Kolkata' })
@@ -581,10 +509,10 @@ const Orders: React.FC = () => {
               type="button"
               onClick={() => setShowUserMenu((prev) => !prev)}
             >
-              <div className="db-user-avatar">SJ</div>
+              <div className="db-user-avatar">{loggedInUser.name.slice(0, 2).toUpperCase()}</div>
               <div className="db-user-info">
-                <div className="db-user-name">Sarah Jenkins</div>
-                <div className="db-user-role">Manager · Main Branch</div>
+                <div className="db-user-name">{loggedInUser.name}</div>
+                <div className="db-user-role">{loggedInUser.role} · Main Branch</div>
               </div>
               <ChevronDown size={14} />
             </button>
@@ -814,7 +742,7 @@ const Orders: React.FC = () => {
                   </div>
                   <div>
                     <div style={{ fontSize: '32px', fontWeight: '800', color: '#1e293b' }}>
-                      ₹{(historyStats?.avgOrderValue || 0).toFixed(0)}
+                      ₹{(historyStats?.avgOrderValue || 0).toFixed(2)}
                     </div>
                     <div style={{ fontSize: '13px', color: '#ef4444', fontWeight: '600', display: 'flex', alignItems: 'center', gap: '6px', marginTop: '6px' }}>
                       <TrendingDown size={16} /> <span style={{ background: '#fef2f2', padding: '2px 8px', borderRadius: '6px' }}>-2.1%</span> vs last {timeframe.toLowerCase()}
@@ -1121,7 +1049,7 @@ const Orders: React.FC = () => {
                       key={order.id}
                       className={`order-card ${selectedOrderId === order.id ? 'selected' : ''}`}
                       onClick={() => {
-                        setSelectedOrderId(order.id)
+                        setSelectedOrderId(prev => prev === order.id ? '' : order.id)
                         if (isMobileView) setShowDetailOnMobile(true)
                       }}
                     >
@@ -1139,7 +1067,7 @@ const Orders: React.FC = () => {
                   <div className="order-card-footer">
                     <span className="order-card-customer">{order.customer}</span>
                     <div className="order-card-right">
-                      <span className="order-card-price">₹{order.amount}</span>
+                      <span className="order-card-price">₹{(order.amount || 0).toFixed(2)}</span>
                       <span className={`status-badge ${getStatusClass(order.status)}`}>
                         {order.status}
                       </span>
@@ -1161,6 +1089,9 @@ const Orders: React.FC = () => {
               <div className="detail-header" style={{ flexShrink: 0, display: 'flex', justifyContent: 'space-between', padding: '24px 32px', alignItems: 'flex-start' }}>
                 <div className="detail-info" style={{ display: 'flex', flexDirection: 'column', gap: '8px', alignItems: 'flex-start' }}>
                   <h2 className="responsive-id" style={{ margin: 0, fontSize: '20px', fontWeight: '700', color: '#1e293b' }}>Order {selectedOrder.id}</h2>
+                  <div style={{ fontSize: '13px', color: '#64748b', fontWeight: '500', marginTop: '2px' }}>
+                    Accepted by: <span style={{ color: '#0f172a', fontWeight: '700' }}>{selectedOrder.acceptedBy || loggedInUser.name}</span>
+                  </div>
                   <span className={`status-badge ${getStatusClass(selectedOrder.status)}`} style={{ margin: 0 }}>
                     {selectedOrder.status}
                   </span>
@@ -1308,10 +1239,10 @@ const Orders: React.FC = () => {
                             <span className="qty-val">{item.quantity}</span>
                           </td>
                           <td style={{ textAlign: 'right' }}>
-                            <span className="price-val">₹{item.price}</span>
+                            <span className="price-val">₹{(item.price || 0).toFixed(2)}</span>
                           </td>
                           <td style={{ textAlign: 'right' }}>
-                            <span className="total-val">₹{item.quantity * item.price}</span>
+                            <span className="total-val">₹{(item.quantity * item.mrp).toFixed(2)}</span>
                           </td>
                         </tr>
                       )) : (
@@ -1349,6 +1280,7 @@ const Orders: React.FC = () => {
                       <div><strong>Type:</strong> {selectedOrder.type}</div>
                       <div><strong>Date:</strong> {selectedOrder.date}</div>
                       <div><strong>Time:</strong> {selectedOrder.time}</div>
+                      <div style={{ gridColumn: '1 / -1' }}><strong>Accepted By:</strong> {selectedOrder.acceptedBy || loggedInUser.name}</div>
                       <div style={{ gridColumn: '1 / -1', borderTop: '1px dashed #000', paddingTop: '8px', marginTop: '4px', display: 'flex', justifyContent: 'space-between' }}>
                         <strong>Customer:</strong>
                         <span>{selectedOrder.customer}</span>
@@ -1384,7 +1316,7 @@ const Orders: React.FC = () => {
                             <div className="kot-item-name">{item.name}</div>
                             {item.note && <div className="kot-item-note">Note: {item.note}</div>}
                           </td>
-                          <td className="kot-price">₹{item.price}</td>
+                          <td className="kot-price">₹{(item.price || 0).toFixed(2)}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -1440,7 +1372,7 @@ const Orders: React.FC = () => {
             </>
           ) : (
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100%', color: '#64748b' }}>
-              Select an order to view details
+              Click on a order to view details
             </div>
           )}
         </div>
@@ -1661,8 +1593,8 @@ const Orders: React.FC = () => {
                           <td style={{ padding: '12px 16px', textAlign: 'center' }}>
                             <span style={{ fontSize: '13.5px', fontWeight: '700', color: '#1e293b' }}>{item.quantity}</span>
                           </td>
-                          <td style={{ padding: '12px 16px', textAlign: 'right', fontSize: '13.5px', color: '#64748b' }}>₹{item.price}</td>
-                          <td style={{ padding: '12px 16px', textAlign: 'right', fontSize: '13.5px', fontWeight: '700', color: '#1e293b' }}>₹{item.quantity * item.price}</td>
+                          <td style={{ padding: '12px 16px', textAlign: 'right', fontSize: '13.5px', color: '#64748b' }}>₹{(item.price || 0).toFixed(2)}</td>
+                          <td style={{ padding: '12px 16px', textAlign: 'right', fontSize: '13.5px', fontWeight: '700', color: '#1e293b' }}>₹{(item.quantity * item.mrp).toFixed(2)}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -1679,8 +1611,8 @@ const Orders: React.FC = () => {
                   </div>
                   {(selectedOrder.acceptedAt || selectedOrder.time) && (
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', borderBottom: '1px solid #f1f5f9', paddingBottom: '10px' }}>
-                      <span style={{ fontSize: '12.5px', color: '#64748b', fontWeight: '600' }}>Accepted</span>
-                      <strong style={{ fontSize: '13.5px', color: '#0f172a' }}>{selectedOrder.acceptedAt || selectedOrder.time}</strong>
+                      <span style={{ fontSize: '12.5px', color: '#64748b', fontWeight: '600' }}>Accepted By</span>
+                      <strong style={{ fontSize: '13.5px', color: '#0f172a' }}>{selectedOrder.acceptedBy || loggedInUser.name} <span style={{fontWeight: '400', fontSize: '12px', color: '#64748b' }}>({selectedOrder.acceptedAt || selectedOrder.time})</span></strong>
                     </div>
                   )}
                   {selectedOrder.preparingAt && (
@@ -1716,33 +1648,33 @@ const Orders: React.FC = () => {
                 </div>
               </div>
 
-                  <div className="details-section">
-                    <h4 style={{ fontSize: '13px', fontWeight: '800', color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.8px', marginBottom: '12px' }}>Payment Summary</h4>
-                    <div style={{ background: '#f8fafc', padding: '20px', borderRadius: '12px', border: '1px solid #e2e8f0', display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                        <span style={{ fontSize: '14px', color: '#64748b', fontWeight: '600' }}>Subtotal</span>
-                        <strong style={{ fontSize: '15px', color: '#0f172a' }}>₹{(selectedOrder.subTotal || 0).toFixed(2)}</strong>
-                      </div>
-                      {(selectedOrder.discount || 0) > 0 && (
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', color: '#dc2626' }}>
-                          <span style={{ fontSize: '14px', fontWeight: '600' }}>Discount</span>
-                          <strong style={{ fontSize: '15px' }}>-₹{selectedOrder.discount.toFixed(2)}</strong>
-                        </div>
-                      )}
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                        <span style={{ fontSize: '14px', color: '#64748b', fontWeight: '600' }}>GST ({selectedOrder.taxPercentage || 5}%)</span>
-                        <strong style={{ fontSize: '15px', color: '#0f172a' }}>₹{(selectedOrder.totalTax || 0).toFixed(2)}</strong>
-                      </div>
-                      {selectedOrder.type === 'Delivery' && (
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                          <span style={{ fontSize: '14px', color: '#64748b', fontWeight: '600' }}>Delivery Charges</span>
-                          <strong style={{ fontSize: '15px', color: '#0f172a' }}>₹{(selectedOrder.deliveryCharges || 0).toFixed(2)}</strong>
-                        </div>
-                      )}
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderTop: '1px solid #e2e8f0', paddingTop: '12px' }}>
-                        <span style={{ color: '#0f172a', fontWeight: '800', fontSize: '16px' }}>Total Bill</span>
-                        <strong style={{ color: '#2563eb', fontWeight: '800', fontSize: '20px' }}>₹{selectedOrder.amount.toFixed(2)}</strong>
-                      </div>
+              <div className="details-section">
+                <h4 style={{ fontSize: '13px', fontWeight: '800', color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.8px', marginBottom: '12px' }}>Payment Summary</h4>
+                <div style={{ background: '#f8fafc', padding: '20px', borderRadius: '12px', border: '1px solid #e2e8f0', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <span style={{ fontSize: '14px', color: '#64748b', fontWeight: '600' }}>Subtotal</span>
+                    <strong style={{ fontSize: '15px', color: '#0f172a' }}>₹{(selectedOrder.subTotal || 0).toFixed(2)}</strong>
+                  </div>
+                  {(selectedOrder.discount || 0) > 0 && (
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', color: '#dc2626' }}>
+                      <span style={{ fontSize: '14px', fontWeight: '600' }}>Discount</span>
+                      <strong style={{ fontSize: '15px' }}>-₹{selectedOrder.discount.toFixed(2)}</strong>
+                    </div>
+                  )}
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <span style={{ fontSize: '14px', color: '#64748b', fontWeight: '600' }}>GST ({selectedOrder.taxPercentage || 5}%)</span>
+                    <strong style={{ fontSize: '15px', color: '#0f172a' }}>₹{(selectedOrder.totalTax || 0).toFixed(2)}</strong>
+                  </div>
+                  {selectedOrder.type === 'Delivery' && (
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <span style={{ fontSize: '14px', color: '#64748b', fontWeight: '600' }}>Delivery Charges</span>
+                      <strong style={{ fontSize: '15px', color: '#0f172a' }}>₹{(selectedOrder.deliveryCharges || 0).toFixed(2)}</strong>
+                    </div>
+                  )}
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderTop: '1px solid #e2e8f0', paddingTop: '12px' }}>
+                    <span style={{ color: '#0f172a', fontWeight: '800', fontSize: '16px' }}>Total Bill</span>
+                    <strong style={{ color: '#2563eb', fontWeight: '800', fontSize: '20px' }}>₹{selectedOrder.amount.toFixed(2)}</strong>
+                  </div>
 
                   <div style={{ marginTop: '8px', padding: '12px', background: '#fff', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: selectedOrder.paymentMethod === 'Split' ? '8px' : 0 }}>
@@ -1762,7 +1694,7 @@ const Orders: React.FC = () => {
 
                     {selectedOrder.paymentMethod === 'Split' && selectedOrder.paymentSplit && (
                       <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                        {(selectedOrder.paymentSplit || []).map((split, i) => (
+                        {(selectedOrder.paymentSplit || []).map((split: any, i: number) => (
                           <div key={i} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '4px 0', borderTop: '1px dashed #f1f5f9' }}>
                             <span style={{ fontSize: '12px', color: '#64748b' }}>{split.method}</span>
                             <strong style={{ fontSize: '13px', color: '#0f172a' }}>₹{(split.amount || 0).toFixed(2)}</strong>
@@ -1773,7 +1705,186 @@ const Orders: React.FC = () => {
                   </div>
                 </div>
               </div>
+            </div>
 
+            <div className="db-modal-actions" style={{ padding: '20px 24px', borderTop: '1px solid #e2e8f0', background: '#fff', display: 'flex', justifyContent: 'flex-end' }}>
+              <button type="button" className="db-btn db-btn--primary" style={{ padding: '12px 36px', fontSize: '15px' }} onClick={() => setIsDetailsModalOpen(false)}>Done</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {isDetailsModalOpen && selectedOrder && (
+        <div className="db-modal-overlay" onClick={() => setIsDetailsModalOpen(false)}>
+          <div className="db-modal-content" style={{ maxWidth: '600px' }} onClick={e => e.stopPropagation()}>
+            <div className="db-modal-header" style={{ padding: '20px 24px', borderBottom: '1px solid #e2e8f0' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                <h3 className="db-modal-title" style={{ fontSize: '18px', fontWeight: '800' }}>Order {selectedOrder.id}</h3>
+                <span className={`status-badge ${getStatusClass(selectedOrder.status)}`} style={{ margin: 0, fontSize: '11px', padding: '4px 10px' }}>
+                  {selectedOrder.status}
+                </span>
+              </div>
+              <button className="db-modal-close" onClick={() => setIsDetailsModalOpen(false)}><X size={18} /></button>
+            </div>
+
+            <div className="db-modal-body" style={{ padding: '24px', overflowY: 'auto', maxHeight: '65vh', display: 'flex', flexDirection: 'column', gap: '32px' }}>
+              <div className="details-section">
+                <h4 style={{ fontSize: '13px', fontWeight: '800', color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.8px', marginBottom: '12px' }}>Customer Information</h4>
+                <div style={{ display: 'grid', gridTemplateColumns: selectedOrder.type === 'Delivery' ? '1fr 1fr' : '1fr', gap: '16px', background: '#f8fafc', padding: '20px', borderRadius: '12px', border: '1px solid #e2e8f0' }}>
+                  <div>
+                    <span style={{ fontSize: '12px', color: '#64748b', fontWeight: '600', display: 'block', marginBottom: '4px' }}>Customer Name</span>
+                    <strong style={{ fontSize: '14.5px', color: '#0f172a' }}>{selectedOrder.customer}</strong>
+                  </div>
+                  {selectedOrder.type === 'Delivery' && (
+                    <div>
+                      <span style={{ fontSize: '12px', color: '#64748b', fontWeight: '600', display: 'block', marginBottom: '4px' }}>Phone Number</span>
+                      <strong style={{ fontSize: '14.5px', color: '#0f172a' }}>{selectedOrder.customerPhone || 'Not provided'}</strong>
+                    </div>
+                  )}
+                  <div style={{ gridColumn: '1 / -1', paddingTop: '12px', borderTop: '1px solid #e2e8f0' }}>
+                    <span style={{ fontSize: '12px', color: '#64748b', fontWeight: '600', display: 'block', marginBottom: '4px' }}>Order Type & Destination</span>
+                    <strong style={{ fontSize: '14.5px', color: '#0f172a' }}>
+                      {selectedOrder.type}
+                      {selectedOrder.detail ? <span style={{ color: '#64748b', fontWeight: '500' }}> • {selectedOrder.detail}</span> : ''}
+                    </strong>
+                  </div>
+                </div>
+              </div>
+
+              <div className="details-section">
+                <h4 style={{ fontSize: '13px', fontWeight: '800', color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.8px', marginBottom: '12px' }}>Ordered Items ({selectedOrder.items.length})</h4>
+                <div style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: '12px', overflow: 'hidden' }}>
+                  <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+                    <thead>
+                      <tr style={{ background: '#f8fafc', borderBottom: '1px solid #e2e8f0' }}>
+                        <th style={{ padding: '12px 16px', textAlign: 'left', fontSize: '11px', fontWeight: '700', color: '#64748b' }}>ITEM</th>
+                        <th style={{ padding: '12px 16px', textAlign: 'center', fontSize: '11px', fontWeight: '700', color: '#64748b' }}>QTY</th>
+                        <th style={{ padding: '12px 16px', textAlign: 'right', fontSize: '11px', fontWeight: '700', color: '#64748b' }}>PRICE</th>
+                        <th style={{ padding: '12px 16px', textAlign: 'right', fontSize: '11px', fontWeight: '700', color: '#64748b' }}>TOTAL</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {selectedOrder.items.map((item, idx) => (
+                        <tr key={idx} style={{ borderBottom: idx === selectedOrder.items.length - 1 ? 'none' : '1px solid #f1f5f9' }}>
+                          <td style={{ padding: '12px 16px' }}>
+                            <span style={{ fontSize: '13.5px', fontWeight: '600', color: '#1e293b' }}>{item.name}</span>
+                            {item.note && <div style={{ fontSize: '11px', color: '#64748b', marginTop: '2px' }}>Note: {item.note}</div>}
+                          </td>
+                          <td style={{ padding: '12px 16px', textAlign: 'center' }}>
+                            <span style={{ fontSize: '13.5px', fontWeight: '700', color: '#1e293b' }}>{item.quantity}</span>
+                          </td>
+                          <td style={{ padding: '12px 16px', textAlign: 'right', fontSize: '13.5px', color: '#64748b' }}>₹{(item.price || 0).toFixed(2)}</td>
+                          <td style={{ padding: '12px 16px', textAlign: 'right', fontSize: '13.5px', fontWeight: '700', color: '#1e293b' }}>₹{(item.quantity * item.mrp).toFixed(2)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              <div className="details-section">
+                <h4 style={{ fontSize: '13px', fontWeight: '800', color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.8px', marginBottom: '12px' }}>Timeline & Status</h4>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: '16px', padding: '0 4px' }}>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', borderBottom: '1px solid #f1f5f9', paddingBottom: '10px' }}>
+                    <span style={{ fontSize: '12.5px', color: '#64748b', fontWeight: '600' }}>Order Placed</span>
+                    <strong style={{ fontSize: '13.5px', color: '#0f172a' }}>{selectedOrder.date} at {selectedOrder.time}</strong>
+                  </div>
+                  {(selectedOrder.acceptedAt || selectedOrder.time) && (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', borderBottom: '1px solid #f1f5f9', paddingBottom: '10px' }}>
+                      <span style={{ fontSize: '12.5px', color: '#64748b', fontWeight: '600' }}>Accepted By</span>
+                      <strong style={{ fontSize: '13.5px', color: '#0f172a' }}>{selectedOrder.acceptedBy || loggedInUser.name} <span style={{fontWeight: '400', fontSize: '12px', color: '#64748b' }}>({selectedOrder.acceptedAt || selectedOrder.time})</span></strong>
+                    </div>
+                  )}
+                  {selectedOrder.preparingAt && (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', borderBottom: '1px solid #f1f5f9', paddingBottom: '10px' }}>
+                      <span style={{ fontSize: '12.5px', color: '#64748b', fontWeight: '600' }}>Preparing Started</span>
+                      <strong style={{ fontSize: '13.5px', color: '#0f172a' }}>{selectedOrder.preparingAt}</strong>
+                    </div>
+                  )}
+                  {selectedOrder.readyAt && (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', borderBottom: '1px solid #f1f5f9', paddingBottom: '10px' }}>
+                      <span style={{ fontSize: '12.5px', color: '#64748b', fontWeight: '600' }}>Marked Ready</span>
+                      <strong style={{ fontSize: '13.5px', color: '#10b981' }}>{selectedOrder.readyAt}</strong>
+                    </div>
+                  )}
+                  {selectedOrder.servedAt && (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', borderBottom: '1px solid #f1f5f9', paddingBottom: '10px' }}>
+                      <span style={{ fontSize: '12.5px', color: '#64748b', fontWeight: '600' }}>Served / Delivered</span>
+                      <strong style={{ fontSize: '13.5px', color: '#10b981' }}>{selectedOrder.servedAt}</strong>
+                    </div>
+                  )}
+                  {selectedOrder.status === 'Cancelled' && (
+                    <div style={{ gridColumn: '1 / -1', background: '#fef2f2', padding: '16px', borderRadius: '10px', border: '1px solid #fecaca', display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '4px' }}>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                        <span style={{ fontSize: '12.5px', color: '#dc2626', fontWeight: '700', textTransform: 'uppercase' }}>Cancelled At</span>
+                        <strong style={{ fontSize: '14px', color: '#991b1b' }}>{selectedOrder.cancelledAt}</strong>
+                      </div>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', alignItems: 'flex-end' }}>
+                        <span style={{ fontSize: '12.5px', color: '#dc2626', fontWeight: '700', textTransform: 'uppercase' }}>Stage</span>
+                        <strong style={{ fontSize: '14px', color: '#991b1b', textTransform: 'capitalize' }}>{selectedOrder.cancelledAtStage}</strong>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              <div className="details-section">
+                <h4 style={{ fontSize: '13px', fontWeight: '800', color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.8px', marginBottom: '12px' }}>Payment Summary</h4>
+                <div style={{ background: '#f8fafc', padding: '20px', borderRadius: '12px', border: '1px solid #e2e8f0', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <span style={{ fontSize: '14px', color: '#64748b', fontWeight: '600' }}>Subtotal</span>
+                    <strong style={{ fontSize: '15px', color: '#0f172a' }}>₹{(selectedOrder.subTotal || 0).toFixed(2)}</strong>
+                  </div>
+                  {(selectedOrder.discount || 0) > 0 && (
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', color: '#dc2626' }}>
+                      <span style={{ fontSize: '14px', fontWeight: '600' }}>Discount</span>
+                      <strong style={{ fontSize: '15px' }}>-₹{selectedOrder.discount.toFixed(2)}</strong>
+                    </div>
+                  )}
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <span style={{ fontSize: '14px', color: '#64748b', fontWeight: '600' }}>GST ({selectedOrder.taxPercentage || 5}%)</span>
+                    <strong style={{ fontSize: '15px', color: '#0f172a' }}>₹{(selectedOrder.totalTax || 0).toFixed(2)}</strong>
+                  </div>
+                  {selectedOrder.type === 'Delivery' && (
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <span style={{ fontSize: '14px', color: '#64748b', fontWeight: '600' }}>Delivery Charges</span>
+                      <strong style={{ fontSize: '15px', color: '#0f172a' }}>₹{(selectedOrder.deliveryCharges || 0).toFixed(2)}</strong>
+                    </div>
+                  )}
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderTop: '1px solid #e2e8f0', paddingTop: '12px' }}>
+                    <span style={{ color: '#0f172a', fontWeight: '800', fontSize: '16px' }}>Total Bill</span>
+                    <strong style={{ color: '#2563eb', fontWeight: '800', fontSize: '20px' }}>₹{selectedOrder.amount.toFixed(2)}</strong>
+                  </div>
+
+                  <div style={{ marginTop: '8px', padding: '12px', background: '#fff', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: selectedOrder.paymentMethod === 'Split' ? '8px' : 0 }}>
+                      <span style={{ fontSize: '13px', color: '#64748b', fontWeight: '600' }}>Payment Mode</span>
+                      <span style={{
+                        fontSize: '12px',
+                        fontWeight: '700',
+                        color: selectedOrder.paymentMethod === 'Cash' ? '#10b981' : selectedOrder.paymentMethod === 'UPI' ? '#8b5cf6' : '#2563eb',
+                        background: selectedOrder.paymentMethod === 'Cash' ? '#ecfdf5' : selectedOrder.paymentMethod === 'UPI' ? '#f5f3ff' : '#eff6ff',
+                        padding: '4px 10px',
+                        borderRadius: '6px',
+                        textTransform: 'uppercase'
+                      }}>
+                        {selectedOrder.paymentMethod}
+                      </span>
+                    </div>
+
+                    {selectedOrder.paymentMethod === 'Split' && selectedOrder.paymentSplit && (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                        {(selectedOrder.paymentSplit || []).map((split: any, i: number) => (
+                          <div key={i} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '4px 0', borderTop: '1px dashed #f1f5f9' }}>
+                            <span style={{ fontSize: '12px', color: '#64748b' }}>{split.method}</span>
+                            <strong style={{ fontSize: '13px', color: '#0f172a' }}>₹{(split.amount || 0).toFixed(2)}</strong>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
             </div>
 
             <div className="db-modal-actions" style={{ padding: '20px 24px', borderTop: '1px solid #e2e8f0', background: '#fff', display: 'flex', justifyContent: 'flex-end' }}>

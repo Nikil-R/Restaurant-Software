@@ -10,9 +10,9 @@ import com.restaurant.pos.entity.SignUpUser;
 @Repository
 public interface SignUpUserRepository extends JpaRepository<SignUpUser, Integer> {
 
-    Optional<SignUpUser> findByEmail(String email);
+//    Optional<SignUpUser> findByEmail(String email);
 
-    Optional<SignUpUser> findByPhone(String phone); 
+//    Optional<SignUpUser> findByPhone(String phone); 
 
     Boolean existsByEmail(String email);
 
