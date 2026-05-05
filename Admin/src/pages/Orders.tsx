@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useRef } from 'react'
+import React, { useState, useMemo, useRef, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
   Search,
@@ -44,28 +44,32 @@ interface Order {
   type: 'Dine-In' | 'Takeaway' | 'Delivery'
   detail: string
   customer: string
-  amount: number
-  status: 'Accepted' | 'Preparing' | 'Ready' | 'Served' | 'Cancelled'
-  items: OrderItem[]
-  addressLabel?: 'Home' | 'Work' | 'Other'
-  deliveryHouseBlock?: string
-  deliveryLandmark?: string
-  deliveryStreet?: string
-  deliveryLocality?: string
-  deliveryCityPinCode?: string
-  acceptedAt?: string
-  preparingAt?: string
-  readyAt?: string
-  servedAt?: string
-  cancelledAt?: string
-  cancelledAtStage?: string
-  customerPhone?: string
-  deliveryCharges?: number
-  paymentMethod: 'Cash' | 'UPI' | 'Card' | 'Split'
-  paymentSplit?: {
-    method: 'Cash' | 'UPI' | 'Card'
     amount: number
-  }[]
+    subTotal: number
+    totalTax: number
+    taxPercentage: number
+    discount: number
+    status: 'Accepted' | 'Preparing' | 'Ready' | 'Served' | 'Cancelled'
+    items: OrderItem[]
+    addressLabel?: 'Home' | 'Work' | 'Other'
+    deliveryHouseBlock?: string
+    deliveryLandmark?: string
+    deliveryStreet?: string
+    deliveryLocality?: string
+    deliveryCityPinCode?: string
+    acceptedAt?: string
+    preparingAt?: string
+    readyAt?: string
+    servedAt?: string
+    cancelledAt?: string
+    cancelledAtStage?: string
+    customerPhone?: string
+    deliveryCharges?: number
+    paymentMethod: 'Cash' | 'UPI' | 'Card' | 'Split'
+    paymentSplit?: {
+      method: 'Cash' | 'UPI' | 'Card'
+      amount: number
+    }[]
 }
 
 // Initial Mock Data with Indian Rupee Prices from BillingPOS.tsx
@@ -79,6 +83,10 @@ const INITIAL_ORDERS: Order[] = [
     customer: 'Steve',
     customerPhone: '+91 98765 43210',
     amount: 826,
+    subTotal: 786.67,
+    totalTax: 39.33,
+    taxPercentage: 5,
+    discount: 0,
     status: 'Preparing',
     paymentMethod: 'Split',
     paymentSplit: [
@@ -102,6 +110,10 @@ const INITIAL_ORDERS: Order[] = [
     customer: 'John D.',
     customerPhone: '+91 91234 56789',
     amount: 528,
+    subTotal: 502.86,
+    totalTax: 25.14,
+    taxPercentage: 5,
+    discount: 0,
     status: 'Preparing',
     paymentMethod: 'UPI',
     items: [
@@ -121,6 +133,10 @@ const INITIAL_ORDERS: Order[] = [
     customerPhone: '+91 99887 76655',
     deliveryCharges: 40,
     amount: 627,
+    subTotal: 559.05,
+    totalTax: 27.95,
+    taxPercentage: 5,
+    discount: 0,
     status: 'Ready',
     paymentMethod: 'Card',
     items: [
@@ -146,6 +162,10 @@ const INITIAL_ORDERS: Order[] = [
     detail: 'Personal',
     customer: 'Mike R.',
     amount: 249,
+    subTotal: 237.14,
+    totalTax: 11.86,
+    taxPercentage: 5,
+    discount: 0,
     status: 'Ready',
     paymentMethod: 'Cash',
     items: [
@@ -166,19 +186,25 @@ const Orders: React.FC = () => {
   const [todayOrders, setTodayOrders] = useState<Order[]>([])
   const [selectedOrderId, setSelectedOrderId] = useState<string>('')
   const [activeTab, setActiveTab] = useState<'Active' | 'Completed' | 'Cancelled' | 'History'>('Active')
-  const [historyDate, setHistoryDate] = useState(new Date().toISOString().split('T')[0])
+  const [historyFromDate, setHistoryFromDate] = useState(new Date().toISOString().split('T')[0])
+  const [historyToDate, setHistoryToDate] = useState(new Date().toISOString().split('T')[0])
   const [filterType, setFilterType] = useState<string>('All')
+  const [historyStatus, setHistoryStatus] = useState<string>('All')
+  const [historyPayment, setHistoryPayment] = useState<string>('All')
   const [searchQuery, setSearchQuery] = useState('')
   const [isMobileView, setIsMobileView] = useState(false)
   const [showDetailOnMobile, setShowDetailOnMobile] = useState(false)
   const [serviceMode, setServiceMode] = useState<string>('Dine-in')
+  const [timeframe, setTimeframe] = useState<'Day' | 'Week' | 'Month' | 'Year'>('Day')
 
   // Modal States
   // Removed isNewOrderModalOpen - will navigate to BillingPOS instead
   const [isEditModalOpen, setIsEditModalOpen] = useState(false)
   const [isDetailsModalOpen, setIsDetailsModalOpen] = useState(false)
 
-  // Dropdown States
+  // Pagination States
+  const [currentPage, setCurrentPage] = useState(1)
+  const itemsPerPage = 10
   const [showUserMenu, setShowUserMenu] = useState(false)
 
   // Form State
@@ -202,15 +228,38 @@ const Orders: React.FC = () => {
   const dateInputRef = useRef<HTMLInputElement>(null)
 
   const handlePrevDay = () => {
-    const d = new Date(historyDate)
+    const d = new Date(historyFromDate)
     d.setDate(d.getDate() - 1)
-    setHistoryDate(d.toISOString().split('T')[0])
+    const newDate = d.toISOString().split('T')[0]
+    setHistoryFromDate(newDate)
+    setHistoryToDate(newDate)
   }
 
   const handleNextDay = () => {
-    const d = new Date(historyDate)
+    const d = new Date(historyFromDate)
     d.setDate(d.getDate() + 1)
-    setHistoryDate(d.toISOString().split('T')[0])
+    const newDate = d.toISOString().split('T')[0]
+    setHistoryFromDate(newDate)
+    setHistoryToDate(newDate)
+  }
+
+  const handleTimeframeChange = (p: 'Day' | 'Week' | 'Month' | 'Year') => {
+    setTimeframe(p)
+    const to = new Date()
+    const from = new Date()
+    
+    if (p === 'Day') {
+      // already same
+    } else if (p === 'Week') {
+      from.setDate(to.getDate() - 7)
+    } else if (p === 'Month') {
+      from.setDate(to.getDate() - 30)
+    } else if (p === 'Year') {
+      from.setDate(to.getDate() - 365)
+    }
+    
+    setHistoryFromDate(from.toISOString().split('T')[0])
+    setHistoryToDate(to.toISOString().split('T')[0])
   }
 
   React.useEffect(() => {
@@ -230,13 +279,17 @@ const Orders: React.FC = () => {
           const createdAt = new Date(bo.createdAt)
           return {
             id: `#ORD-${bo.orderId}`,
-            date: createdAt.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' }),
-            time: createdAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' }),
+            date: createdAt.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' }),
+            time: createdAt.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true, timeZone: 'Asia/Kolkata' }),
             type: bo.orderType === OrderType.DINE_IN ? 'Dine-In' : bo.orderType === OrderType.TAKEAWAY ? 'Takeaway' : 'Delivery',
             detail: bo.tableName || bo.areaName || '',
             customer: bo.name,
             customerPhone: bo.phoneNumber,
             amount: bo.totalAmount,
+            subTotal: bo.subTotal,
+            totalTax: bo.totalTax,
+            taxPercentage: bo.taxPercentage,
+            discount: bo.discount,
             status: mapStatus(bo.status),
             items: bo.orderItems.map(item => ({
               name: item.foodName,
@@ -249,7 +302,7 @@ const Orders: React.FC = () => {
             deliveryLocality: bo.areaName,
             deliveryCityPinCode: bo.pincode?.toString(),
             paymentMethod: mapPaymentMethod(bo.paymentMethod),
-            acceptedAt: bo.status !== OrderStatus.CANCEL ? createdAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' }) : undefined,
+            acceptedAt: bo.status !== OrderStatus.CANCEL ? createdAt.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true, timeZone: 'Asia/Kolkata' }) : undefined,
           }
         })
         setOrders(mappedOrders)
@@ -292,19 +345,44 @@ const Orders: React.FC = () => {
     fetchOrders(activeTab === 'History')
   }, [activeTab])
 
+  const safeParseDate = (dateStr: string | null | undefined) => {
+    if (!dateStr) return 0
+    try {
+      const d = new Date(dateStr)
+      if (isNaN(d.getTime())) return 0
+      return d.setHours(0, 0, 0, 0)
+    } catch { return 0 }
+  }
+
+  const fromTime = useMemo(() => safeParseDate(historyFromDate), [historyFromDate])
+  const toTime = useMemo(() => {
+    if (!historyToDate) return 0
+    try {
+      const d = new Date(historyToDate)
+      if (isNaN(d.getTime())) return 0
+      return d.setHours(23, 59, 59, 999)
+    } catch { return 0 }
+  }, [historyToDate])
+
   const filteredOrders = useMemo(() => {
-    const filtered = orders.filter(order => {
+    const filtered = (orders || []).filter(order => {
+      if (!order) return false
+      // Filter by the selected date range
+      const orderTime = safeParseDate(order.date)
+      if (orderTime < fromTime || orderTime > toTime) return false
+
       if (activeTab === 'History') {
-        // Format historyDate (YYYY-MM-DD) to compare with order.date (DD Mon YYYY)
-        const hDate = new Date(historyDate);
-        const formattedHDate = hDate.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' });
-        if (order.date !== formattedHDate) return false;
-        
         // Apply other filters in History tab too
         if (filterType !== 'All' && order.type !== filterType) return false
+        if (historyStatus !== 'All') {
+          const s = historyStatus === 'Completed' ? 'Served' : historyStatus
+          if (order.status !== s) return false
+        }
+        if (historyPayment !== 'All' && order.paymentMethod !== historyPayment) return false
+
         if (searchQuery) {
           const query = searchQuery.toLowerCase().trim()
-          return order.id.toLowerCase().includes(query) || order.customer.toLowerCase().includes(query)
+          return (order.id || '').toLowerCase().includes(query) || (order.customer || '').toLowerCase().includes(query)
         }
         return true;
       }
@@ -314,10 +392,10 @@ const Orders: React.FC = () => {
       if (filterType !== 'All' && order.type !== filterType) return false
       if (searchQuery) {
         const query = searchQuery.toLowerCase().trim()
-        const matchesId = order.id.toLowerCase().includes(query)
-        const matchesCustomer = order.customer.toLowerCase().includes(query)
-        const matchesDetail = order.detail?.toLowerCase().includes(query)
-        const matchesPhone = order.customerPhone?.replace(/\s/g, '').includes(query.replace(/\s/g, ''))
+        const matchesId = (order.id || '').toLowerCase().includes(query)
+        const matchesCustomer = (order.customer || '').toLowerCase().includes(query)
+        const matchesDetail = (order.detail || '').toLowerCase().includes(query)
+        const matchesPhone = (order.customerPhone || '').replace(/\s/g, '').includes(query.replace(/\s/g, ''))
         if (!matchesId && !matchesCustomer && !matchesDetail && !matchesPhone) return false
       }
       return true
@@ -334,20 +412,30 @@ const Orders: React.FC = () => {
       }
       return timeToDate(b.time, b.date) - timeToDate(a.time, a.date)
     })
-  }, [orders, activeTab, filterType, searchQuery, historyDate])
+  }, [orders, activeTab, filterType, searchQuery, fromTime, toTime, historyStatus, historyPayment])
+
+  const paginatedOrders = useMemo(() => {
+    const start = (currentPage - 1) * itemsPerPage
+    return filteredOrders.slice(start, start + itemsPerPage)
+  }, [filteredOrders, currentPage])
+
+  useEffect(() => {
+    setCurrentPage(1)
+  }, [activeTab, filterType, searchQuery, historyFromDate, historyToDate, historyStatus, historyPayment])
 
   const historyStats = useMemo(() => {
-    const totalOrders = filteredOrders.length;
-    const totalRevenue = filteredOrders.reduce((sum, o) => o.status !== 'Cancelled' ? sum + o.amount : sum, 0);
+    const list = filteredOrders || [];
+    const totalOrders = list.length;
+    const totalRevenue = list.reduce((sum, o) => o.status !== 'Cancelled' ? sum + (o.amount || 0) : sum, 0);
     const avgOrderValue = totalOrders > 0 ? totalRevenue / totalOrders : 0;
-    const cancelledOrders = filteredOrders.filter(o => o.status === 'Cancelled').length;
+    const cancelledOrders = list.filter(o => o.status === 'Cancelled').length;
     return { totalOrders, totalRevenue, avgOrderValue, cancelledOrders };
   }, [filteredOrders]);
 
   const selectedOrder = orders.find(o => o.id === selectedOrderId) || filteredOrders[0]
 
   const handleUpdateStatus = (id: string, newStatus: Order['status']) => {
-    const now = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' })
+    const now = new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true, timeZone: 'Asia/Kolkata' })
     setOrders(prev => prev.map(o => {
       if (o.id === id) {
         const updated = { ...o, status: newStatus }
@@ -427,6 +515,7 @@ const Orders: React.FC = () => {
 
   const getStatusClass = (status: string) => {
     switch (status.toLowerCase()) {
+      case 'accepted': return 'accepted'
       case 'preparing': return 'preparing'
       case 'ready': return 'ready'
       case 'served': return 'ready'
@@ -442,6 +531,31 @@ const Orders: React.FC = () => {
       case 'Takeaway': return <ShoppingBag size={14} />
       default: return null
     }
+  }
+
+  const handleExportCSV = () => {
+    const headers = ['Order ID', 'Date', 'Time', 'Type', 'Customer', 'Amount', 'Status', 'Payment Method']
+    const data = (filteredOrders || []).map(o => [
+      o.id,
+      o.date,
+      o.time,
+      o.type,
+      o.customer,
+      o.amount,
+      o.status,
+      o.paymentMethod
+    ])
+    
+    const csvContent = [headers, ...data].map(e => e.join(",")).join("\n")
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' })
+    const link = document.createElement("a")
+    const url = URL.createObjectURL(blob)
+    link.setAttribute("href", url)
+    link.setAttribute("download", `order_history_${historyFromDate}_to_${historyToDate}.csv`)
+    link.style.visibility = 'hidden'
+    document.body.appendChild(link)
+    link.click()
+    document.body.removeChild(link)
   }
 
   return (
@@ -522,7 +636,10 @@ const Orders: React.FC = () => {
               }}
             >
               {t === 'History' ? 'Order History' : 
-                `${t === 'Active' ? 'Active Orders' : t} (${todayOrders.filter(o => {
+                `${t === 'Active' ? 'Active Orders' : t} (${(orders || []).filter(o => {
+                  if (!o) return false
+                  const ot = safeParseDate(o.date)
+                  if (ot < fromTime || ot > toTime) return false
                   if (t === 'Active') return o.status !== 'Served' && o.status !== 'Cancelled'
                   if (t === 'Completed') return o.status === 'Served'
                   if (t === 'Cancelled') return o.status === 'Cancelled'
@@ -570,79 +687,6 @@ const Orders: React.FC = () => {
         </div>
 
         <div style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
-          {activeTab === 'History' && (
-            <>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <button 
-                  onClick={handlePrevDay}
-                  style={{ padding: '8px', background: '#fff', border: '1px solid #e2e8f0', borderRadius: '8px', cursor: 'pointer', color: '#64748b' }}
-                >
-                  <ArrowRight size={14} style={{ transform: 'rotate(180deg)' }} />
-                </button>
-                
-                <div 
-                  onClick={() => dateInputRef.current?.showPicker()}
-                  style={{ 
-                    position: 'relative',
-                    display: 'flex', 
-                    alignItems: 'center', 
-                    gap: '8px', 
-                    padding: '8px 16px', 
-                    border: '1px solid #e2e8f0', 
-                    borderRadius: '10px',
-                    color: '#1e293b',
-                    fontSize: '13px',
-                    fontWeight: '600',
-                    background: '#fff',
-                    cursor: 'pointer',
-                    minWidth: '140px',
-                    justifyContent: 'center'
-                  }}>
-                  <Calendar size={16} />
-                  {new Date(historyDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
-                  <input 
-                    ref={dateInputRef}
-                    type="date" 
-                    value={historyDate}
-                    onChange={(e) => setHistoryDate(e.target.value)}
-                    style={{
-                      position: 'absolute',
-                      top: 0,
-                      left: 0,
-                      width: '100%',
-                      height: '100%',
-                      opacity: 0,
-                      cursor: 'pointer'
-                    }}
-                  />
-                </div>
-
-                <button 
-                  onClick={handleNextDay}
-                  style={{ padding: '8px', background: '#fff', border: '1px solid #e2e8f0', borderRadius: '8px', cursor: 'pointer', color: '#64748b' }}
-                >
-                  <ArrowRight size={14} />
-                </button>
-              </div>
-              <button style={{ 
-                display: 'flex', 
-                alignItems: 'center', 
-                gap: '8px', 
-                padding: '8px 16px', 
-                background: '#2563eb', 
-                color: '#fff', 
-                border: 'none', 
-                borderRadius: '10px',
-                fontSize: '13px',
-                fontWeight: '700',
-                cursor: 'pointer',
-                boxShadow: '0 4px 12px rgba(37, 99, 235, 0.2)'
-              }}>
-                <Download size={16} />
-                Export Report
-              </button>
-            </>
-          )}
           {activeTab !== 'History' && (
             <button className="new-order-btn" onClick={handleNewOrderClick} style={{ 
               padding: '0 24px',
@@ -700,104 +744,109 @@ const Orders: React.FC = () => {
                   display: 'flex', 
                   background: '#f1f5f9', 
                   padding: '4px', 
-                  borderRadius: '10px',
+                  borderRadius: '12px',
                   gap: '4px'
                 }}>
-                  {['Day', 'Week', 'Month', 'Year'].map(p => (
-                    <button key={p} style={{ 
-                      padding: '6px 16px', 
-                      borderRadius: '8px', 
-                      fontSize: '12px', 
-                      fontWeight: '700', 
-                      border: 'none',
-                      background: p === 'Day' ? '#fff' : 'transparent',
-                      color: p === 'Day' ? '#1e293b' : '#64748b',
-                      cursor: 'pointer',
-                      boxShadow: p === 'Day' ? '0 1px 3px rgba(0,0,0,0.1)' : 'none'
-                    }}>{p}</button>
+                  {(['Day', 'Week', 'Month', 'Year'] as const).map(p => (
+                    <button key={p} 
+                      onClick={() => handleTimeframeChange(p)}
+                      style={{ 
+                        padding: '8px 18px', 
+                        borderRadius: '8px', 
+                        fontSize: '13px', 
+                        fontWeight: '700', 
+                        border: 'none',
+                        background: timeframe === p ? '#fff' : 'transparent',
+                        color: timeframe === p ? '#2563eb' : '#64748b',
+                        cursor: 'pointer',
+                        boxShadow: timeframe === p ? '0 2px 8px rgba(0,0,0,0.08)' : 'none',
+                        transition: 'all 0.2s ease'
+                      }}
+                    >
+                      {p}
+                    </button>
                   ))}
                 </div>
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '20px' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '24px' }}>
                 {/* Total Orders Card */}
-                <div style={{ background: '#fff', padding: '24px', borderRadius: '16px', border: '1px solid #e2e8f0', display: 'flex', flexDirection: 'column', gap: '16px' }}>
+                <div style={{ background: '#fff', padding: '28px', borderRadius: '20px', border: '1px solid #e2e8f0', display: 'flex', flexDirection: 'column', gap: '20px', boxShadow: '0 4px 20px rgba(0,0,0,0.02)' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <span style={{ fontSize: '13px', color: '#64748b', fontWeight: '600' }}>Total Orders</span>
-                    <div style={{ width: '40px', height: '40px', background: '#eff6ff', borderRadius: '12px', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#2563eb' }}>
-                      <ShoppingBag size={20} />
+                    <span style={{ fontSize: '14px', color: '#64748b', fontWeight: '600' }}>Total Orders</span>
+                    <div style={{ width: '44px', height: '44px', background: '#eff6ff', borderRadius: '14px', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#2563eb' }}>
+                      <ShoppingBag size={22} />
                     </div>
                   </div>
                   <div>
-                    <div style={{ fontSize: '28px', fontWeight: '800', color: '#1e293b' }}>{historyStats.totalOrders}</div>
-                    <div style={{ fontSize: '12px', color: '#22c55e', fontWeight: '600', display: 'flex', alignItems: 'center', gap: '4px', marginTop: '4px' }}>
-                      <TrendingUp size={14} /> +12% vs yesterday
+                    <div style={{ fontSize: '32px', fontWeight: '800', color: '#1e293b' }}>{(historyStats?.totalOrders || 0).toLocaleString()}</div>
+                    <div style={{ fontSize: '13px', color: '#22c55e', fontWeight: '600', display: 'flex', alignItems: 'center', gap: '6px', marginTop: '6px' }}>
+                      <TrendingUp size={16} /> <span style={{ background: '#f0fdf4', padding: '2px 8px', borderRadius: '6px' }}>+12%</span> vs last {timeframe.toLowerCase()}
                     </div>
                   </div>
                 </div>
 
                 {/* Revenue Card */}
-                <div style={{ background: '#fff', padding: '24px', borderRadius: '16px', border: '1px solid #e2e8f0', display: 'flex', flexDirection: 'column', gap: '16px' }}>
+                <div style={{ background: '#fff', padding: '28px', borderRadius: '20px', border: '1px solid #e2e8f0', display: 'flex', flexDirection: 'column', gap: '20px', boxShadow: '0 4px 20px rgba(0,0,0,0.02)' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <span style={{ fontSize: '13px', color: '#64748b', fontWeight: '600' }}>Revenue</span>
-                    <div style={{ width: '40px', height: '40px', background: '#f0fdf4', borderRadius: '12px', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#22c55e' }}>
-                      <DollarSign size={20} />
+                    <span style={{ fontSize: '14px', color: '#64748b', fontWeight: '600' }}>Total Revenue</span>
+                    <div style={{ width: '44px', height: '44px', background: '#f0fdf4', borderRadius: '14px', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#22c55e' }}>
+                      <DollarSign size={22} />
                     </div>
                   </div>
                   <div>
-                    <div style={{ fontSize: '28px', fontWeight: '800', color: '#1e293b' }}>
-                      ₹{historyStats.totalRevenue.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    <div style={{ fontSize: '32px', fontWeight: '800', color: '#1e293b' }}>
+                      ₹{(historyStats?.totalRevenue || 0).toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 0 })}
                     </div>
-                    <div style={{ fontSize: '12px', color: '#22c55e', fontWeight: '600', display: 'flex', alignItems: 'center', gap: '4px', marginTop: '4px' }}>
-                      <TrendingUp size={14} /> +8% vs yesterday
+                    <div style={{ fontSize: '13px', color: '#22c55e', fontWeight: '600', display: 'flex', alignItems: 'center', gap: '6px', marginTop: '6px' }}>
+                      <TrendingUp size={16} /> <span style={{ background: '#f0fdf4', padding: '2px 8px', borderRadius: '6px' }}>+8.4%</span> vs last {timeframe.toLowerCase()}
                     </div>
                   </div>
                 </div>
 
                 {/* Avg Order Value Card */}
-                <div style={{ background: '#fff', padding: '24px', borderRadius: '16px', border: '1px solid #e2e8f0', display: 'flex', flexDirection: 'column', gap: '16px' }}>
+                <div style={{ background: '#fff', padding: '28px', borderRadius: '20px', border: '1px solid #e2e8f0', display: 'flex', flexDirection: 'column', gap: '20px', boxShadow: '0 4px 20px rgba(0,0,0,0.02)' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <span style={{ fontSize: '13px', color: '#64748b', fontWeight: '600' }}>Avg Order Value</span>
-                    <div style={{ width: '40px', height: '40px', background: '#faf5ff', borderRadius: '12px', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#9333ea' }}>
-                      <TrendingUp size={20} />
+                    <span style={{ fontSize: '14px', color: '#64748b', fontWeight: '600' }}>Avg Order Value</span>
+                    <div style={{ width: '44px', height: '44px', background: '#faf5ff', borderRadius: '14px', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#9333ea' }}>
+                      <TrendingUp size={22} />
                     </div>
                   </div>
                   <div>
-                    <div style={{ fontSize: '28px', fontWeight: '800', color: '#1e293b' }}>
-                      ₹{historyStats.avgOrderValue.toFixed(2)}
+                    <div style={{ fontSize: '32px', fontWeight: '800', color: '#1e293b' }}>
+                      ₹{(historyStats?.avgOrderValue || 0).toFixed(0)}
                     </div>
-                    <div style={{ fontSize: '12px', color: '#ef4444', fontWeight: '600', display: 'flex', alignItems: 'center', gap: '4px', marginTop: '4px' }}>
-                      <TrendingDown size={14} /> -2% vs yesterday
+                    <div style={{ fontSize: '13px', color: '#ef4444', fontWeight: '600', display: 'flex', alignItems: 'center', gap: '6px', marginTop: '6px' }}>
+                      <TrendingDown size={16} /> <span style={{ background: '#fef2f2', padding: '2px 8px', borderRadius: '6px' }}>-2.1%</span> vs last {timeframe.toLowerCase()}
                     </div>
                   </div>
                 </div>
 
                 {/* Cancelled Card */}
-                <div style={{ background: '#fff', padding: '24px', borderRadius: '16px', border: '1px solid #e2e8f0', display: 'flex', flexDirection: 'column', gap: '16px' }}>
+                <div style={{ background: '#fff', padding: '28px', borderRadius: '20px', border: '1px solid #e2e8f0', display: 'flex', flexDirection: 'column', gap: '20px', boxShadow: '0 4px 20px rgba(0,0,0,0.02)' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <span style={{ fontSize: '13px', color: '#64748b', fontWeight: '600' }}>Cancelled</span>
-                    <div style={{ width: '40px', height: '40px', background: '#fef2f2', borderRadius: '12px', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#ef4444' }}>
-                      <XCircle size={20} />
+                    <span style={{ fontSize: '14px', color: '#64748b', fontWeight: '600' }}>Cancelled Orders</span>
+                    <div style={{ width: '44px', height: '44px', background: '#fef2f2', borderRadius: '14px', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#ef4444' }}>
+                      <XCircle size={22} />
                     </div>
                   </div>
                   <div>
-                    <div style={{ fontSize: '28px', fontWeight: '800', color: '#1e293b' }}>
-                      {historyStats.cancelledOrders}
+                    <div style={{ fontSize: '32px', fontWeight: '800', color: '#1e293b' }}>
+                      {historyStats?.cancelledOrders || 0}
                     </div>
-                    <div style={{ fontSize: '12px', color: '#22c55e', fontWeight: '600', display: 'flex', alignItems: 'center', gap: '4px', marginTop: '4px' }}>
-                      <TrendingDown size={14} /> No changes vs yesterday
+                    <div style={{ fontSize: '13px', color: '#64748b', fontWeight: '600', display: 'flex', alignItems: 'center', gap: '6px', marginTop: '6px' }}>
+                      <Clock size={16} /> <span style={{ background: '#f8fafc', padding: '2px 8px', borderRadius: '6px' }}>Stable</span> vs last {timeframe.toLowerCase()}
                     </div>
                   </div>
                 </div>
               </div>
-            </div>
-
-            {/* Filter Bar & Table Section */}
-            <div style={{ background: '#fff', borderRadius: '16px', border: '1px solid #e2e8f0', overflow: 'hidden' }}>
+             </div>
+               {/* Filter Bar & Table Section */}
+            <div style={{ background: '#fff', borderRadius: '20px', border: '1px solid #e2e8f0', overflow: 'hidden', boxShadow: '0 4px 20px rgba(0,0,0,0.02)' }}>
               {/* Filter Bar */}
-              <div style={{ padding: '20px 24px', borderBottom: '1px solid #f1f5f9', display: 'flex', gap: '16px', alignItems: 'center' }}>
-                <div style={{ flex: 1, position: 'relative' }}>
-                  <Search size={18} style={{ position: 'absolute', left: '16px', top: '50%', transform: 'translateY(-50%)', color: '#94a3b8' }} />
+              <div style={{ padding: '24px', borderBottom: '1px solid #f1f5f9', display: 'flex', gap: '20px', alignItems: 'center', flexWrap: 'wrap' }}>
+                <div style={{ flex: 1, minWidth: '300px', position: 'relative' }}>
+                  <Search size={20} style={{ position: 'absolute', left: '18px', top: '50%', transform: 'translateY(-50%)', color: '#94a3b8' }} />
                   <input 
                     type="text" 
                     placeholder="Search by Order ID or Customer..." 
@@ -805,30 +854,110 @@ const Orders: React.FC = () => {
                     onChange={(e) => setSearchQuery(e.target.value)}
                     style={{ 
                       width: '100%', 
-                      maxWidth: '320px',
-                      padding: '12px 16px 12px 48px', 
-                      borderRadius: '10px', 
+                      padding: '12px 16px 12px 52px', 
+                      borderRadius: '12px', 
                       border: '1px solid #e2e8f0', 
                       fontSize: '14px',
                       fontWeight: '500',
-                      outline: 'none'
+                      outline: 'none',
+                      background: '#f8fafc',
+                      transition: 'all 0.2s'
                     }} 
+                    onFocus={(e) => e.currentTarget.style.borderColor = '#2563eb'}
+                    onBlur={(e) => e.currentTarget.style.borderColor = '#e2e8f0'}
                   />
                 </div>
-                <div style={{ display: 'flex', gap: '12px' }}>
-                  <select style={{ padding: '10px 16px', borderRadius: '10px', border: '1px solid #e2e8f0', fontSize: '13px', fontWeight: '600', color: '#1e293b', background: '#fff', outline: 'none' }}>
-                    <option>Status: All</option>
+                
+                <div style={{ display: 'flex', gap: '12px', alignItems: 'center', flexWrap: 'wrap' }}>
+                  {/* Date Range Selector */}
+                  <div style={{ 
+                    display: 'flex', 
+                    gap: '10px', 
+                    alignItems: 'center', 
+                    background: '#f8fafc', 
+                    padding: '8px 16px', 
+                    borderRadius: '12px', 
+                    border: '1px solid #e2e8f0' 
+                  }}>
+                    <Calendar size={16} style={{ color: '#64748b' }} />
+                    <input 
+                      type="date" 
+                      value={historyFromDate}
+                      onChange={(e) => setHistoryFromDate(e.target.value)}
+                      style={{ border: 'none', background: 'transparent', fontSize: '13px', fontWeight: '600', color: '#1e293b', outline: 'none', cursor: 'pointer' }}
+                    />
+                    <span style={{ fontSize: '13px', color: '#64748b', fontWeight: '700' }}>→</span>
+                    <input 
+                      type="date" 
+                      value={historyToDate}
+                      onChange={(e) => setHistoryToDate(e.target.value)}
+                      style={{ border: 'none', background: 'transparent', fontSize: '13px', fontWeight: '600', color: '#1e293b', outline: 'none', cursor: 'pointer' }}
+                    />
+                  </div>
+
+                  <button 
+                    onClick={handleExportCSV}
+                    style={{ 
+                      display: 'flex', 
+                      alignItems: 'center', 
+                      gap: '10px', 
+                      padding: '11px 20px', 
+                      background: '#2563eb', 
+                      color: '#fff', 
+                      border: 'none', 
+                      borderRadius: '12px',
+                      fontSize: '14px',
+                      fontWeight: '700',
+                      cursor: 'pointer',
+                      boxShadow: '0 4px 12px rgba(37, 99, 235, 0.2)',
+                      whiteSpace: 'nowrap',
+                      transition: 'transform 0.2s'
+                    }}
+                    onMouseDown={(e) => e.currentTarget.style.transform = 'scale(0.96)'}
+                    onMouseUp={(e) => e.currentTarget.style.transform = 'scale(1)'}
+                  >
+                    <Download size={18} />
+                    Export CSV
+                  </button>
+                </div>
+
+                <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap' }}>
+                  <select 
+                    value={historyStatus}
+                    onChange={(e) => setHistoryStatus(e.target.value)}
+                    style={{ padding: '11px 18px', borderRadius: '12px', border: '1px solid #e2e8f0', fontSize: '13px', fontWeight: '600', color: '#1e293b', background: '#fff', outline: 'none', cursor: 'pointer' }}
+                  >
+                    <option value="All">All Status</option>
+                    <option value="Preparing">Preparing</option>
+                    <option value="Ready">Ready</option>
+                    <option value="Completed">Completed</option>
+                    <option value="Cancelled">Cancelled</option>
                   </select>
-                  <select style={{ padding: '10px 16px', borderRadius: '10px', border: '1px solid #e2e8f0', fontSize: '13px', fontWeight: '600', color: '#1e293b', background: '#fff', outline: 'none' }}>
-                    <option>Type: All</option>
+                  <select 
+                    value={filterType}
+                    onChange={(e) => setFilterType(e.target.value)}
+                    style={{ padding: '11px 18px', borderRadius: '12px', border: '1px solid #e2e8f0', fontSize: '13px', fontWeight: '600', color: '#1e293b', background: '#fff', outline: 'none', cursor: 'pointer' }}
+                  >
+                    <option value="All">All Types</option>
+                    <option value="Dine-In">Dine-In</option>
+                    <option value="Takeaway">Takeaway</option>
+                    <option value="Delivery">Delivery</option>
                   </select>
-                  <select style={{ padding: '10px 16px', borderRadius: '10px', border: '1px solid #e2e8f0', fontSize: '13px', fontWeight: '600', color: '#1e293b', background: '#fff', outline: 'none' }}>
-                    <option>Payment: All</option>
+                  <select 
+                    value={historyPayment}
+                    onChange={(e) => setHistoryPayment(e.target.value)}
+                    style={{ padding: '11px 18px', borderRadius: '12px', border: '1px solid #e2e8f0', fontSize: '13px', fontWeight: '600', color: '#1e293b', background: '#fff', outline: 'none', cursor: 'pointer' }}
+                  >
+                    <option value="All">All Payments</option>
+                    <option value="Cash">Cash</option>
+                    <option value="UPI">UPI</option>
+                    <option value="Card">Card</option>
+                    <option value="Split">Split</option>
                   </select>
                 </div>
               </div>
 
-              {/* Table */}
+               {/* Table */}
               <table style={{ width: '100%', borderCollapse: 'collapse' }}>
                 <thead>
                   <tr style={{ textAlign: 'left', borderBottom: '1px solid #f1f5f9' }}>
@@ -850,7 +979,7 @@ const Orders: React.FC = () => {
                         <span style={{ fontSize: '13px', color: '#64748b', fontWeight: '600' }}>Loading History...</span>
                       </td>
                     </tr>
-                  ) : filteredOrders.map(order => (
+                  ) : (paginatedOrders || []).map(order => (
                     <tr key={order.id} style={{ borderBottom: '1px solid #f1f5f9', verticalAlign: 'middle' }} className="history-row">
                       <td style={{ padding: '16px 24px', fontSize: '14px', fontWeight: '800', color: '#1e293b' }}>{order.id}</td>
                       <td style={{ padding: '16px 24px', fontSize: '13px', color: '#64748b', fontWeight: '500' }}>
@@ -863,8 +992,8 @@ const Orders: React.FC = () => {
                         </div>
                       </td>
                       <td style={{ padding: '16px 24px', fontSize: '14px', color: '#1e293b', fontWeight: '600' }}>{order.customer}</td>
-                      <td style={{ padding: '16px 24px', fontSize: '14px', color: '#1e293b', fontWeight: '700' }}>{order.items.length}</td>
-                      <td style={{ padding: '16px 24px', fontSize: '14px', color: '#1e293b', fontWeight: '800' }}>₹{order.amount.toFixed(2)}</td>
+                      <td style={{ padding: '16px 24px', fontSize: '14px', color: '#1e293b', fontWeight: '700' }}>{order.items?.length || 0}</td>
+                      <td style={{ padding: '16px 24px', fontSize: '14px', color: '#1e293b', fontWeight: '800' }}>₹{(order.amount || 0).toFixed(2)}</td>
                       <td style={{ padding: '16px 24px' }}>
                         <span className={`status-badge ${getStatusClass(order.status)}`} style={{ margin: 0, padding: '4px 12px', fontSize: '11px', fontWeight: '700' }}>
                           {order.status === 'Served' ? 'Completed' : order.status}
@@ -900,16 +1029,57 @@ const Orders: React.FC = () => {
               {/* Pagination Footer */}
               <div style={{ padding: '20px 24px', background: '#f8fafc', display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderTop: '1px solid #f1f5f9' }}>
                 <span style={{ fontSize: '13px', color: '#64748b', fontWeight: '500' }}>
-                  Showing 1 to {Math.min(6, filteredOrders.length)} of {filteredOrders.length} entries
+                  Showing {filteredOrders.length > 0 ? (currentPage - 1) * itemsPerPage + 1 : 0} to {Math.min(currentPage * itemsPerPage, filteredOrders.length)} of {filteredOrders.length} entries
                 </span>
-                <div style={{ display: 'flex', gap: '8px' }}>
-                  <button style={{ padding: '8px 12px', borderRadius: '8px', border: '1px solid #e2e8f0', background: '#fff', cursor: 'pointer' }}><ChevronDown size={16} style={{ transform: 'rotate(90deg)' }} /></button>
-                  <button style={{ width: '32px', height: '32px', borderRadius: '8px', background: '#2563eb', color: '#fff', border: 'none', fontWeight: '700', fontSize: '13px', cursor: 'pointer' }}>1</button>
-                  <button style={{ width: '32px', height: '32px', borderRadius: '8px', background: '#fff', border: '1px solid #e2e8f0', color: '#1e293b', fontWeight: '700', fontSize: '13px', cursor: 'pointer' }}>2</button>
-                  <button style={{ width: '32px', height: '32px', borderRadius: '8px', background: '#fff', border: '1px solid #e2e8f0', color: '#1e293b', fontWeight: '700', fontSize: '13px', cursor: 'pointer' }}>3</button>
-                  <span style={{ padding: '0 4px', alignSelf: 'flex-end', color: '#64748b' }}>...</span>
-                  <button style={{ width: '32px', height: '32px', borderRadius: '8px', background: '#fff', border: '1px solid #e2e8f0', color: '#1e293b', fontWeight: '700', fontSize: '13px', cursor: 'pointer' }}>21</button>
-                  <button style={{ padding: '8px 12px', borderRadius: '8px', border: '1px solid #e2e8f0', background: '#fff', cursor: 'pointer' }}><ChevronDown size={16} style={{ transform: 'rotate(-90deg)' }} /></button>
+                <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                  <button 
+                    onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))}
+                    disabled={currentPage === 1}
+                    style={{ padding: '8px 12px', borderRadius: '8px', border: '1px solid #e2e8f0', background: '#fff', cursor: currentPage === 1 ? 'not-allowed' : 'pointer', opacity: currentPage === 1 ? 0.5 : 1 }}
+                  >
+                    <ChevronDown size={16} style={{ transform: 'rotate(90deg)' }} />
+                  </button>
+                  
+                  {Array.from({ length: Math.ceil(filteredOrders.length / itemsPerPage) }, (_, i) => i + 1)
+                    .filter(pageNum => {
+                      const totalPages = Math.ceil(filteredOrders.length / itemsPerPage)
+                      if (totalPages <= 7) return true
+                      if (pageNum === 1 || pageNum === totalPages) return true
+                      return pageNum >= currentPage - 1 && pageNum <= currentPage + 1
+                    })
+                    .map((pageNum, index, array) => {
+                      return (
+                        <React.Fragment key={pageNum}>
+                          {index > 0 && pageNum !== array[index - 1] + 1 && (
+                            <span style={{ padding: '0 4px', color: '#64748b' }}>...</span>
+                          )}
+                          <button 
+                            onClick={() => setCurrentPage(pageNum)}
+                            style={{ 
+                              width: '32px', 
+                              height: '32px', 
+                              borderRadius: '8px', 
+                              background: currentPage === pageNum ? '#2563eb' : '#fff', 
+                              color: currentPage === pageNum ? '#fff' : '#1e293b', 
+                              border: currentPage === pageNum ? 'none' : '1px solid #e2e8f0', 
+                              fontWeight: '700', 
+                              fontSize: '13px', 
+                              cursor: 'pointer' 
+                            }}
+                          >
+                            {pageNum}
+                          </button>
+                        </React.Fragment>
+                      )
+                    })}
+
+                  <button 
+                    onClick={() => setCurrentPage(prev => Math.min(Math.ceil(filteredOrders.length / itemsPerPage), prev + 1))}
+                    disabled={currentPage === Math.ceil(filteredOrders.length / itemsPerPage) || filteredOrders.length === 0}
+                    style={{ padding: '8px 12px', borderRadius: '8px', border: '1px solid #e2e8f0', background: '#fff', cursor: (currentPage === Math.ceil(filteredOrders.length / itemsPerPage) || filteredOrders.length === 0) ? 'not-allowed' : 'pointer', opacity: (currentPage === Math.ceil(filteredOrders.length / itemsPerPage) || filteredOrders.length === 0) ? 0.5 : 1 }}
+                  >
+                    <ChevronDown size={16} style={{ transform: 'rotate(-90deg)' }} />
+                  </button>
                 </div>
               </div>
             </div>
@@ -1226,12 +1396,18 @@ const Orders: React.FC = () => {
                       <strong>{selectedOrder.items.reduce((sum, item) => sum + item.quantity, 0)}</strong>
                     </div>
                     <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '4px' }}>
-                      <span>Total MRP</span>
-                      <strong>₹{selectedOrder.amount.toFixed(2)}</strong>
+                      <span>Subtotal</span>
+                      <strong>₹{(selectedOrder.subTotal || 0).toFixed(2)}</strong>
                     </div>
+                    {(selectedOrder.discount || 0) > 0 && (
+                      <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '4px', color: '#dc2626' }}>
+                        <span>Discount</span>
+                        <strong>-₹{selectedOrder.discount.toFixed(2)}</strong>
+                      </div>
+                    )}
                     <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '4px' }}>
-                      <span>GST (5%)</span>
-                      <strong>₹{(selectedOrder.amount * 0.05).toFixed(2)}</strong>
+                      <span>GST ({selectedOrder.taxPercentage || 5}%)</span>
+                      <strong>₹{(selectedOrder.totalTax || 0).toFixed(2)}</strong>
                     </div>
                     {selectedOrder.type === 'Delivery' && (
                       <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '4px' }}>
@@ -1241,7 +1417,7 @@ const Orders: React.FC = () => {
                     )}
                     <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '8px', paddingTop: '8px', borderTop: '1px dashed #000', fontSize: '16px' }}>
                       <strong>Total Bill</strong>
-                      <strong>₹{(selectedOrder.amount * 1.05 + (selectedOrder.type === 'Delivery' ? (selectedOrder.deliveryCharges || 0) : 0)).toFixed(2)}</strong>
+                      <strong>₹{selectedOrder.amount.toFixed(2)}</strong>
                     </div>
 
                     <div style={{ marginTop: '12px', borderTop: '1px solid #eee', paddingTop: '8px', fontSize: '14px' }}>
@@ -1249,10 +1425,10 @@ const Orders: React.FC = () => {
                         <span>Payment Method:</span>
                         <strong>{selectedOrder.paymentMethod}</strong>
                       </div>
-                      {selectedOrder.paymentMethod === 'Split' && selectedOrder.paymentSplit && selectedOrder.paymentSplit.map((split, i) => (
+                      {selectedOrder.paymentMethod === 'Split' && selectedOrder.paymentSplit && Array.isArray(selectedOrder.paymentSplit) && selectedOrder.paymentSplit.map((split: any, i: number) => (
                         <div key={i} style={{ display: 'flex', justifyContent: 'space-between', marginLeft: '12px', opacity: 0.8 }}>
                           <span>- {split.method}:</span>
-                          <span>₹{split.amount.toFixed(2)}</span>
+                          <span>₹{(split.amount || 0).toFixed(2)}</span>
                         </div>
                       ))}
                     </div>
@@ -1464,6 +1640,37 @@ const Orders: React.FC = () => {
               </div>
 
               <div className="details-section">
+                <h4 style={{ fontSize: '13px', fontWeight: '800', color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.8px', marginBottom: '12px' }}>Ordered Items ({selectedOrder.items.length})</h4>
+                <div style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: '12px', overflow: 'hidden' }}>
+                  <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+                    <thead>
+                      <tr style={{ background: '#f8fafc', borderBottom: '1px solid #e2e8f0' }}>
+                        <th style={{ padding: '12px 16px', textAlign: 'left', fontSize: '11px', fontWeight: '700', color: '#64748b' }}>ITEM</th>
+                        <th style={{ padding: '12px 16px', textAlign: 'center', fontSize: '11px', fontWeight: '700', color: '#64748b' }}>QTY</th>
+                        <th style={{ padding: '12px 16px', textAlign: 'right', fontSize: '11px', fontWeight: '700', color: '#64748b' }}>PRICE</th>
+                        <th style={{ padding: '12px 16px', textAlign: 'right', fontSize: '11px', fontWeight: '700', color: '#64748b' }}>TOTAL</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {selectedOrder.items.map((item, idx) => (
+                        <tr key={idx} style={{ borderBottom: idx === selectedOrder.items.length - 1 ? 'none' : '1px solid #f1f5f9' }}>
+                          <td style={{ padding: '12px 16px' }}>
+                            <span style={{ fontSize: '13.5px', fontWeight: '600', color: '#1e293b' }}>{item.name}</span>
+                            {item.note && <div style={{ fontSize: '11px', color: '#64748b', marginTop: '2px' }}>Note: {item.note}</div>}
+                          </td>
+                          <td style={{ padding: '12px 16px', textAlign: 'center' }}>
+                            <span style={{ fontSize: '13.5px', fontWeight: '700', color: '#1e293b' }}>{item.quantity}</span>
+                          </td>
+                          <td style={{ padding: '12px 16px', textAlign: 'right', fontSize: '13.5px', color: '#64748b' }}>₹{item.price}</td>
+                          <td style={{ padding: '12px 16px', textAlign: 'right', fontSize: '13.5px', fontWeight: '700', color: '#1e293b' }}>₹{item.quantity * item.price}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              <div className="details-section">
                 <h4 style={{ fontSize: '13px', fontWeight: '800', color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.8px', marginBottom: '12px' }}>Timeline & Status</h4>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: '16px', padding: '0 4px' }}>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', borderBottom: '1px solid #f1f5f9', paddingBottom: '10px' }}>
@@ -1509,27 +1716,33 @@ const Orders: React.FC = () => {
                 </div>
               </div>
 
-              <div className="details-section">
-                <h4 style={{ fontSize: '13px', fontWeight: '800', color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.8px', marginBottom: '12px' }}>Payment Summary</h4>
-                <div style={{ background: '#f8fafc', padding: '20px', borderRadius: '12px', border: '1px solid #e2e8f0', display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <span style={{ fontSize: '14px', color: '#64748b', fontWeight: '600' }}>Total MRP</span>
-                    <strong style={{ fontSize: '15px', color: '#0f172a' }}>₹{selectedOrder.amount.toFixed(2)}</strong>
-                  </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <span style={{ fontSize: '14px', color: '#64748b', fontWeight: '600' }}>GST (5%)</span>
-                    <strong style={{ fontSize: '15px', color: '#0f172a' }}>₹{(selectedOrder.amount * 0.05).toFixed(2)}</strong>
-                  </div>
-                  {selectedOrder.type === 'Delivery' && (
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                      <span style={{ fontSize: '14px', color: '#64748b', fontWeight: '600' }}>Delivery Charges</span>
-                      <strong style={{ fontSize: '15px', color: '#0f172a' }}>₹{(selectedOrder.deliveryCharges || 0).toFixed(2)}</strong>
-                    </div>
-                  )}
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderTop: '1px solid #e2e8f0', paddingTop: '12px' }}>
-                    <span style={{ color: '#0f172a', fontWeight: '800', fontSize: '16px' }}>Total Bill</span>
-                    <strong style={{ color: '#2563eb', fontWeight: '800', fontSize: '20px' }}>₹{(selectedOrder.amount * 1.05 + (selectedOrder.type === 'Delivery' ? (selectedOrder.deliveryCharges || 0) : 0)).toFixed(2)}</strong>
-                  </div>
+                  <div className="details-section">
+                    <h4 style={{ fontSize: '13px', fontWeight: '800', color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.8px', marginBottom: '12px' }}>Payment Summary</h4>
+                    <div style={{ background: '#f8fafc', padding: '20px', borderRadius: '12px', border: '1px solid #e2e8f0', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                        <span style={{ fontSize: '14px', color: '#64748b', fontWeight: '600' }}>Subtotal</span>
+                        <strong style={{ fontSize: '15px', color: '#0f172a' }}>₹{(selectedOrder.subTotal || 0).toFixed(2)}</strong>
+                      </div>
+                      {(selectedOrder.discount || 0) > 0 && (
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', color: '#dc2626' }}>
+                          <span style={{ fontSize: '14px', fontWeight: '600' }}>Discount</span>
+                          <strong style={{ fontSize: '15px' }}>-₹{selectedOrder.discount.toFixed(2)}</strong>
+                        </div>
+                      )}
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                        <span style={{ fontSize: '14px', color: '#64748b', fontWeight: '600' }}>GST ({selectedOrder.taxPercentage || 5}%)</span>
+                        <strong style={{ fontSize: '15px', color: '#0f172a' }}>₹{(selectedOrder.totalTax || 0).toFixed(2)}</strong>
+                      </div>
+                      {selectedOrder.type === 'Delivery' && (
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                          <span style={{ fontSize: '14px', color: '#64748b', fontWeight: '600' }}>Delivery Charges</span>
+                          <strong style={{ fontSize: '15px', color: '#0f172a' }}>₹{(selectedOrder.deliveryCharges || 0).toFixed(2)}</strong>
+                        </div>
+                      )}
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderTop: '1px solid #e2e8f0', paddingTop: '12px' }}>
+                        <span style={{ color: '#0f172a', fontWeight: '800', fontSize: '16px' }}>Total Bill</span>
+                        <strong style={{ color: '#2563eb', fontWeight: '800', fontSize: '20px' }}>₹{selectedOrder.amount.toFixed(2)}</strong>
+                      </div>
 
                   <div style={{ marginTop: '8px', padding: '12px', background: '#fff', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: selectedOrder.paymentMethod === 'Split' ? '8px' : 0 }}>
@@ -1549,10 +1762,10 @@ const Orders: React.FC = () => {
 
                     {selectedOrder.paymentMethod === 'Split' && selectedOrder.paymentSplit && (
                       <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                        {selectedOrder.paymentSplit.map((split, i) => (
+                        {(selectedOrder.paymentSplit || []).map((split, i) => (
                           <div key={i} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '4px 0', borderTop: '1px dashed #f1f5f9' }}>
                             <span style={{ fontSize: '12px', color: '#64748b' }}>{split.method}</span>
-                            <strong style={{ fontSize: '13px', color: '#0f172a' }}>₹{split.amount.toFixed(2)}</strong>
+                            <strong style={{ fontSize: '13px', color: '#0f172a' }}>₹{(split.amount || 0).toFixed(2)}</strong>
                           </div>
                         ))}
                       </div>
