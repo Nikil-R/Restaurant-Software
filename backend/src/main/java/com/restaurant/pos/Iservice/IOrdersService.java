@@ -13,4 +13,6 @@ public interface IOrdersService {
 	List<OrderResponseDto> getAllOrders();
 	
 	List<OrderResponseDto> getAllOrdersForToday();
+	
+	OrdersMessResponseDto processPayment(Integer orderId, List<com.restaurant.pos.RequestDto.OrderPaymentRequestDto> payments);
 }

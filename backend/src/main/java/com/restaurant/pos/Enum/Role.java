@@ -2,13 +2,13 @@ package com.restaurant.pos.Enum;
 
 public enum Role {
     SUPER_ADMIN,
-    RESTAURANT_ADMIN,
+//    RESTAURANT_ADMIN,
     ADMIN,
     ACCOUNTER,
-    CASHER,
     STORE_MANAGER,
     CHEF,
     CASHIER,
     EMPLOYEE,
-    MANAGER
+    MANAGER,
+    SENIORCASHIER
 }

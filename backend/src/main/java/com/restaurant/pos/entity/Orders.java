@@ -75,7 +75,7 @@ public class Orders {
 	private Double taxPercentage;
 
 	@Enumerated(EnumType.STRING)
-	@Column(nullable = false)
+	@Column(nullable = false, columnDefinition = "VARCHAR(20)")
 	private OrderStatus status;
 
 	@Column(nullable = false, updatable = false)
@@ -89,6 +89,10 @@ public class Orders {
 	// One Order ---> Many OrderItems
 	@OneToMany(mappedBy = "orderTable", cascade = CascadeType.ALL)
 	private List<OrderItem> orderItems;
+
+	// One Order ---> Many Payments (for Split Bill)
+	@OneToMany(mappedBy = "order", cascade = CascadeType.ALL)
+	private List<OrderPayment> payments;
 
 	@Column(nullable = false)
 	private LocalDateTime updated_at;
@@ -267,6 +271,14 @@ public class Orders {
 
 	public void setDiscount(BigDecimal discount) {
 		this.discount = discount;
+	}
+
+	public List<OrderPayment> getPayments() {
+		return payments;
+	}
+
+	public void setPayments(List<OrderPayment> payments) {
+		this.payments = payments;
 	}
 
 }
