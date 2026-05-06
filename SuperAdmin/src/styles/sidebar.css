@@ -1,0 +1,277 @@
+/* =================================================================
+   SuperAdmin · Sidebar
+   Floating white surface with rounded corners. Distinct from Admin's
+   dark navy sidebar — the navy gradient lives in the active-item pill,
+   the brand mark, and the topbar avatar instead.
+   ================================================================= */
+
+.sa-sb {
+  position: sticky;
+  top: 16px;
+  align-self: flex-start;
+  width: 248px;
+  height: calc(100vh - 32px);
+  padding: 22px 14px 18px;
+  display: flex;
+  flex-direction: column;
+  background: var(--sa-surface);
+  border: 1px solid var(--sa-border);
+  border-radius: var(--sa-radius);
+  box-shadow: var(--sa-shadow);
+  transition: width 0.22s ease, padding 0.22s ease;
+}
+
+.sa-sb--collapsed {
+  width: 76px;
+  padding: 22px 10px 18px;
+}
+
+/* ----- Brand ----- */
+.sa-sb__brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 4px 8px 22px;
+  border-bottom: 1px solid var(--sa-border);
+  margin-bottom: 18px;
+}
+
+.sa-sb__brand-mark {
+  width: 38px;
+  height: 38px;
+  flex-shrink: 0;
+  border-radius: 12px;
+  background: linear-gradient(160deg, var(--sa-navy-800), var(--sa-navy-600));
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 800;
+  font-size: 13px;
+  letter-spacing: 0.5px;
+  box-shadow: 0 8px 20px rgba(7, 33, 65, 0.25);
+}
+
+.sa-sb__brand-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.sa-sb__brand-name {
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--sa-text);
+  letter-spacing: 0.2px;
+  white-space: nowrap;
+}
+
+.sa-sb__brand-tag {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: var(--sa-accent);
+}
+
+/* ----- Toggle button ----- */
+.sa-sb__toggle {
+  position: absolute;
+  top: 26px;
+  right: -13px;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 1px solid var(--sa-border);
+  background: var(--sa-surface);
+  color: var(--sa-text-muted);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: var(--sa-shadow-sm);
+  transition: color 0.15s ease, transform 0.15s ease;
+  z-index: 2;
+}
+
+.sa-sb__toggle:hover {
+  color: var(--sa-accent);
+  transform: scale(1.06);
+}
+
+/* ----- Section label ----- */
+.sa-sb__section-label {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 1.2px;
+  text-transform: uppercase;
+  color: var(--sa-text-dim);
+  padding: 4px 14px 8px;
+}
+
+/* ----- Nav items ----- */
+.sa-sb__nav {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.sa-sb__item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 14px;
+  border-radius: var(--sa-radius-sm);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--sa-text-muted);
+  transition: background 0.18s ease, color 0.18s ease, transform 0.12s ease;
+}
+
+.sa-sb__item:hover {
+  background: var(--sa-bg-soft);
+  color: var(--sa-text);
+  transform: translateX(2px);
+}
+
+.sa-sb__item--active {
+  background: linear-gradient(160deg, var(--sa-navy-800), var(--sa-navy-600));
+  color: #fff;
+  box-shadow: 0 10px 24px rgba(7, 33, 65, 0.28);
+  transform: none;
+}
+
+.sa-sb__item--active:hover {
+  color: #fff;
+  transform: none;
+}
+
+.sa-sb__item--active::before {
+  content: '';
+  position: absolute;
+  left: -14px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 4px;
+  height: 22px;
+  border-radius: 0 4px 4px 0;
+  background: var(--sa-accent);
+  box-shadow: 0 0 12px var(--sa-accent);
+}
+
+.sa-sb__item-icon {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.sa-sb__item-label {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ----- Collapsed adjustments ----- */
+.sa-sb--collapsed .sa-sb__brand {
+  justify-content: center;
+  padding: 4px 0 20px;
+}
+
+.sa-sb--collapsed .sa-sb__brand-text {
+  display: none;
+}
+
+.sa-sb--collapsed .sa-sb__section-label {
+  text-align: center;
+  padding: 4px 0 8px;
+}
+
+.sa-sb--collapsed .sa-sb__item {
+  justify-content: center;
+  padding: 11px 0;
+}
+
+.sa-sb--collapsed .sa-sb__item--active::before {
+  display: none;
+}
+
+/* ----- Spacer & logout ----- */
+.sa-sb__spacer {
+  flex: 1;
+}
+
+.sa-sb__logout {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 11px 14px;
+  background: transparent;
+  border: 1px solid var(--sa-border);
+  border-radius: var(--sa-radius-sm);
+  color: var(--sa-text-muted);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.2px;
+  transition: background 0.18s ease, color 0.18s ease, border-color 0.18s ease;
+}
+
+.sa-sb__logout:hover {
+  background: rgba(220, 38, 38, 0.08);
+  color: var(--sa-danger);
+  border-color: rgba(220, 38, 38, 0.4);
+}
+
+/* ----- Dark theme ----- */
+.sa-layout--dark .sa-sb__item:hover {
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.sa-layout--dark .sa-sb__item--active {
+  background: linear-gradient(160deg, var(--sa-accent-dark), var(--sa-navy-700));
+}
+
+/* ----- Responsive ----- */
+@media (max-width: 880px) {
+  .sa-sb {
+    position: static;
+    width: 100%;
+    height: auto;
+    border-radius: 0;
+    border-left: none;
+    border-right: none;
+    border-top: none;
+    box-shadow: none;
+  }
+
+  .sa-sb--collapsed {
+    width: 100%;
+    padding: 16px;
+  }
+
+  .sa-sb__toggle {
+    display: none;
+  }
+
+  .sa-sb__nav {
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+
+  .sa-sb__item--active::before {
+    display: none;
+  }
+
+  .sa-sb__spacer {
+    display: none;
+  }
+
+  .sa-sb__logout {
+    margin-top: 12px;
+  }
+}
