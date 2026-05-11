@@ -1,5 +1,5 @@
 import React, { useState } from 'react'
-import { CreditCard, Banknote, Wallet, Smartphone, BarChart3, Calendar, Clock, FileText, Bell } from 'lucide-react'
+import { CreditCard, Banknote, Wallet, Smartphone, BarChart3, Calendar, Clock, FileText, Bell, ChevronDown } from 'lucide-react'
 import { useTheme } from '../layouts/DashboardLayout'
 import DailySales from './DailySales'
 import MonthlySales from './MonthlySales'
@@ -139,7 +139,6 @@ const Reports: React.FC = () => {
           <button className="rep-notification-btn" aria-label="Notifications">
             <Bell size={18} />
           </button>
-<<<<<<< HEAD
           <div className="db-dropdown-container">
             <button className="pos-user-pill" type="button">
   <div className="pos-user-avatar">{userInitials}</div>
@@ -149,14 +148,6 @@ const Reports: React.FC = () => {
   </div>
               <ChevronDown size={14} />
             </button>
-=======
-          <div className="rep-user-menu">
-            <div className="rep-user-avatar">SJ</div>
-            <div className="rep-user-info">
-              <div className="rep-user-name">Sarah Jenkins</div>
-              <div className="rep-user-role">Manager - Main Branch</div>
-            </div>
->>>>>>> be229805b19f02c5db88fa88710a53c174ff0753
           </div>
         </div>
       </div>

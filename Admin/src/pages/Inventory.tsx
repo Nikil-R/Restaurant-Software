@@ -597,6 +597,58 @@ const Inventory: React.FC = () => {
     }
   };
 
+  /* ── Toggle Out-of-Stock ── */
+  const [togglingId, setTogglingId] = useState<number | null>(null);
+
+  const toggleOutOfStock = async (item: InventoryItem) => {
+    const allCats = [...kitchenCats, ...foodCats];
+    const catObj  = allCats.find(c => c.name === item.category);
+    if (!catObj) { addToast('error', 'Category data missing. Please refresh.'); return; }
+
+    const isCurrentlyOOS = item.status === 'Out of Stock';
+    // Toggle: if already OOS → restore to minStock, else → set to 0
+    const newStock = isCurrentlyOOS ? item.minStock : 0;
+
+    setTogglingId(item.id);
+    try {
+      const formData = new FormData();
+      formData.append('name', item.name);
+      formData.append('categoryId', catObj.categoryId.toString());
+      formData.append('price', String(item.price || 0));
+      formData.append('mrp', String(item.mrp || 0));
+      formData.append('status', 'ACTIVE');
+      formData.append('stockQuantity', String(newStock));
+      formData.append('lowStockAlertQuantity', String(item.minStock || 10));
+      formData.append('sku', item.sku || `SKU-${item.id}`);
+      formData.append('description', item.description || '');
+      formData.append('availableDineIn', 'true');
+      formData.append('availableTakeaway', 'true');
+      formData.append('availableDelivery', 'false');
+      const dietMap: Record<string, string> = { 'Veg': 'VEG', 'Non-Veg': 'NON_VEG', 'Egg': 'EGG' };
+      formData.append('type', item.dietary ? (dietMap[item.dietary] || 'VEG') : 'VEG');
+
+      const response = await foodItemService.updateFoodItem(item.id, formData);
+      if (response.success) {
+        setItems(prev => prev.map(i =>
+          i.id === item.id
+            ? { ...i, stock: newStock, status: computeStatus(newStock, i.minStock) }
+            : i
+        ));
+        addToast('success',
+          isCurrentlyOOS
+            ? `"${item.name}" restored to stock (${newStock} ${item.unit}).`
+            : `"${item.name}" marked as Out of Stock.`
+        );
+      } else {
+        addToast('error', response.error || 'Failed to update stock.');
+      }
+    } catch (err: any) {
+      addToast('error', err.message || 'Error occurred.');
+    } finally {
+      setTogglingId(null);
+    }
+  };
+
   /* ── Export CSV ── */
   const handleExport = () => {
     const rows = [
@@ -1460,6 +1512,7 @@ const Inventory: React.FC = () => {
                               <th>STATUS</th>
                               {activeSubtab === 'Kitchen Items' && <th>COST PRICE</th>}
                               {activeSubtab === 'Kitchen Items' && <th>PREFERRED VENDOR</th>}
+                              <th>OUT OF STOCK</th>
                               <th></th>
                             </tr>
                           </thead>
@@ -1491,9 +1544,29 @@ const Inventory: React.FC = () => {
                                     <div className="inv-stock-track"><div className={`inv-stock-dot ${getDotClass(item.status)}`} /></div>
                                   </div>
                                 </td>
-                                <td><span className={`status-badge ${getBadgeClass(item.status)}`}>{item.status}</span></td>
+                                <td>
+                                  <span className={`status-badge ${getBadgeClass(item.status)}`}>
+                                    <span className="badge-dot" />
+                                    {item.status}
+                                  </span>
+                                </td>
                                 {activeSubtab === 'Kitchen Items' && <td><span className="vendor-name">₹{item.price ?? '—'}</span></td>}
                                 {activeSubtab === 'Kitchen Items' && <td><span className="vendor-name">{item.vendor || '—'}</span></td>}
+                                <td>
+                                  <div className="oos-toggle-wrap">
+                                    <button
+                                      className={`oos-toggle-btn${item.status === 'Out of Stock' ? ' oos-active' : ''}`}
+                                      onClick={() => toggleOutOfStock(item)}
+                                      disabled={togglingId === item.id}
+                                      title={item.status === 'Out of Stock' ? 'Restore to stock' : 'Mark as out of stock'}
+                                    >
+                                      <span className="oos-toggle-thumb" />
+                                    </button>
+                                    <span className={`oos-toggle-label${item.status === 'Out of Stock' ? ' oos-label-active' : ''}`}>
+                                      {togglingId === item.id ? '…' : item.status === 'Out of Stock' ? 'OOS' : 'In Stock'}
+                                    </span>
+                                  </div>
+                                </td>
                                 <td style={{ position: 'relative' }}>
                                   <button className="action-dot-btn" onClick={() => setOpenActionId(openActionId === item.id ? null : item.id)}>
                                     <MoreHorizontal size={18} />
@@ -1545,28 +1618,103 @@ const Inventory: React.FC = () => {
                       </div>
                     )}
 
-                    <div className="inv-widget-card">
-                      <div className="widget-header">
-                        <span className="widget-title">Requires Action</span>
-                        <button className="widget-link">View All</button>
-                      </div>
-                      <div className="requires-action-list">
-                        {items.filter(i => (activeSubtab === 'Kitchen Items' ? i.type === 'kitchen' : i.type === 'food') && ['Low Stock', 'Critical', 'Out of Stock'].includes(i.status)).slice(0, 4).map(item => (
-                          <div key={item.id} className="action-item">
-                            <div className="action-item-left">
-                              <span className="action-item-name">{item.name}</span>
-                              <span className={`action-item-desc${item.status === 'Out of Stock' ? ' danger' : ''}`}>
-                                {item.status === 'Out of Stock' ? 'Out of stock' : `Stock: ${item.stock} ${item.unit} (Min: ${item.minStock})`}
-                              </span>
+                    {/* ── Requires Action ── */}
+                    {(() => {
+                      const alertItems = items.filter(i =>
+                        (activeSubtab === 'Kitchen Items' ? i.type === 'kitchen' : i.type === 'food') &&
+                        ['Low Stock', 'Critical', 'Out of Stock'].includes(i.status)
+                      );
+                      const outOfStock = alertItems.filter(i => i.status === 'Out of Stock' || i.status === 'Critical');
+                      const lowStock   = alertItems.filter(i => i.status === 'Low Stock');
+                      return (
+                        <div className={`requires-action-panel${alertItems.length === 0 ? ' ra-all-good' : ''}`}>
+                          {/* Header */}
+                          <div className="ra-panel-header">
+                            <div className="ra-header-left">
+                              <div className="ra-pulse-ring">
+                                <AlertTriangle size={18} />
+                              </div>
+                              <div>
+                                <span className="ra-panel-title">Requires Action</span>
+                                <span className="ra-panel-subtitle">
+                                  {alertItems.length === 0 ? 'All items are well-stocked' : `${alertItems.length} item${alertItems.length > 1 ? 's' : ''} need attention`}
+                                </span>
+                              </div>
                             </div>
-                            <button className="action-order-btn" onClick={() => { setStockUpdateItem(item); setNewStockCount(String(item.minStock * 2)); }}>Order</button>
+                            {alertItems.length > 0 && (
+                              <button className="ra-view-all-btn" onClick={() => setSelectedStatus('Requires Action')}>View All</button>
+                            )}
                           </div>
-                        ))}
-                        {items.filter(i => (activeSubtab === 'Kitchen Items' ? i.type === 'kitchen' : i.type === 'food') && ['Low Stock', 'Critical', 'Out of Stock'].includes(i.status)).length === 0 && (
-                          <p className="widget-empty">All items are well-stocked ✓</p>
-                        )}
-                      </div>
-                    </div>
+
+                          {alertItems.length === 0 ? (
+                            <div className="ra-all-good-body">
+                              <CheckCircle size={32} color="#10b981" />
+                              <span className="ra-all-good-text">All items are well-stocked ✓</span>
+                            </div>
+                          ) : (
+                            <div className="ra-sections">
+                              {/* Out of Stock / Critical */}
+                              {outOfStock.length > 0 && (
+                                <div className="ra-section ra-section-critical">
+                                  <div className="ra-section-label">
+                                    <span className="ra-section-dot ra-dot-critical" />
+                                    <span>Out of Stock / Critical</span>
+                                    <span className="ra-section-count ra-count-critical">{outOfStock.length}</span>
+                                  </div>
+                                  <div className="ra-items-list">
+                                    {outOfStock.slice(0, 3).map(item => (
+                                      <div key={item.id} className="ra-item ra-item-critical">
+                                        <div className="ra-item-info">
+                                          <span className="ra-item-name">{item.name}</span>
+                                          <span className="ra-item-meta ra-meta-critical">
+                                            {item.status === 'Out of Stock' ? '⚠ Out of stock — 0 units remaining' : `⚠ Critical — ${item.stock} ${item.unit} (Min: ${item.minStock})`}
+                                          </span>
+                                        </div>
+                                        <button
+                                          className="ra-restock-btn ra-restock-critical"
+                                          onClick={() => { setStockUpdateItem(item); setNewStockCount(String(item.minStock * 2)); }}
+                                        >
+                                          Restock
+                                        </button>
+                                      </div>
+                                    ))}
+                                  </div>
+                                </div>
+                              )}
+
+                              {/* Low Stock */}
+                              {lowStock.length > 0 && (
+                                <div className="ra-section ra-section-low">
+                                  <div className="ra-section-label">
+                                    <span className="ra-section-dot ra-dot-low" />
+                                    <span>Low Stock Warning</span>
+                                    <span className="ra-section-count ra-count-low">{lowStock.length}</span>
+                                  </div>
+                                  <div className="ra-items-list">
+                                    {lowStock.slice(0, 3).map(item => (
+                                      <div key={item.id} className="ra-item ra-item-low">
+                                        <div className="ra-item-info">
+                                          <span className="ra-item-name">{item.name}</span>
+                                          <span className="ra-item-meta ra-meta-low">
+                                            {item.stock} {item.unit} remaining · Min: {item.minStock}
+                                          </span>
+                                        </div>
+                                        <button
+                                          className="ra-restock-btn ra-restock-low"
+                                          onClick={() => { setStockUpdateItem(item); setNewStockCount(String(item.minStock * 2)); }}
+                                        >
+                                          Order
+                                        </button>
+                                      </div>
+                                    ))}
+                                  </div>
+                                </div>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })()}
 
                     <div className="inv-widget-card">
                       <div className="widget-header"><span className="widget-title">Quick Actions</span></div>

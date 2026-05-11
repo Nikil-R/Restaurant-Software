@@ -512,19 +512,11 @@ const Orders: React.FC = () => {
               type="button"
               onClick={() => setShowUserMenu((prev) => !prev)}
             >
-<<<<<<< HEAD
    <div className="pos-user-avatar">{userInitials}</div>
 <div className="pos-user-info">
   <div className="pos-user-name">{userEmail}</div>
   <div className="pos-user-role">{userRole}</div>
 </div>
-=======
-              <div className="db-user-avatar">{loggedInUser.name.slice(0, 2).toUpperCase()}</div>
-              <div className="db-user-info">
-                <div className="db-user-name">{loggedInUser.name}</div>
-                <div className="db-user-role">{loggedInUser.role} · Main Branch</div>
-              </div>
->>>>>>> be229805b19f02c5db88fa88710a53c174ff0753
               <ChevronDown size={14} />
             </button>
 
