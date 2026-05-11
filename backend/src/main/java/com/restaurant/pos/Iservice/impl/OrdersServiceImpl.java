@@ -8,6 +8,7 @@ import java.util.List;
 import org.modelmapper.ModelMapper;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import java.util.stream.Collectors;
 import org.springframework.transaction.annotation.Transactional;
 import com.restaurant.pos.CustomException.DineInTableIsNotFoundException;
 import com.restaurant.pos.CustomException.DineInTableNotSelectedException;
@@ -24,7 +25,6 @@ import com.restaurant.pos.ResponseDto.OrderResponseDto;
 import com.restaurant.pos.ResponseDto.OrdersMessResponseDto;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
-import java.util.stream.Collectors;
 import com.restaurant.pos.entity.DineIn;
 import com.restaurant.pos.entity.FoodItem;
 import com.restaurant.pos.entity.OrderItem;
@@ -100,6 +100,12 @@ public class OrdersServiceImpl implements IOrdersService {
 
 		List<OrderItem> lisorderItem = new ArrayList<OrderItem>();
 
+		// Holds food items whose stock needs to be saved after order loop
+		List<FoodItem> updatedFoodItems = new ArrayList<>();
+
+		// Accumulates low-stock warning messages to include in the response
+		List<String> lowStockWarnings = new ArrayList<>();
+
 		for (OrderItemRequestDto t : orderItemfromUser) {
 			Integer food_itemId = t.getFoodItemId();
 			Integer quantity = t.getQuantity();
@@ -124,6 +130,25 @@ public class OrdersServiceImpl implements IOrdersService {
 
 			subTotal = subTotal + itemTotal;
 			lisorderItem.add(orderItem);
+
+			// ── Stock Deduction & Low-Stock Alert ──────────────────────────────
+			Double currentStock = foodEntity.getStockQuantity();
+			Double alertThreshold = foodEntity.getLowStockAlertQuantity();
+
+			if (currentStock != null && currentStock > 0) {
+				Double newStock = currentStock - quantity;
+				if (newStock < 0) newStock = 0.0; // floor at 0, never go negative
+				foodEntity.setStockQuantity(newStock);
+				updatedFoodItems.add(foodEntity);
+
+				// Fire alert if stock has reached or dropped below the configured threshold
+				if (alertThreshold != null && alertThreshold > 0 && newStock <= alertThreshold) {
+					lowStockWarnings.add(
+							"⚠ LOW STOCK ALERT: '" + foodEntity.getName()
+							+ "' has only " + newStock + " units left"
+							+ " (threshold: " + alertThreshold);
+				}
+			}
 		}
 
 		order.setSubTotal(subTotal);
@@ -228,9 +253,17 @@ public class OrdersServiceImpl implements IOrdersService {
 
 		ordersRepo.save(order);
 
+		// Persist updated stock quantities for all touched food items
+		if (!updatedFoodItems.isEmpty()) {
+			foodItemRepo.saveAll(updatedFoodItems);
+		}
+
 		OrdersMessResponseDto response = new OrdersMessResponseDto();
 		response.setMessage("Order Created successFully");
 		response.setStatusCode(201);
+		if (!lowStockWarnings.isEmpty()) {
+			response.setLowStockWarnings(lowStockWarnings);
+		}
 		return response;
 	}
 
