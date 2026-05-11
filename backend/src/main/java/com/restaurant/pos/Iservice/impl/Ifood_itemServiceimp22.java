@@ -258,4 +258,18 @@ public class Ifood_itemServiceimp22 implements Ifood_itemService22 {
 		dto.setStatus(200);
 		return dto;
 	}
+
+	@Override
+	public FoodItemResponseWithMessDto markOutOfStock(Integer id) {
+		FoodItem foodEntity = foodItemRepo.findById(id)
+				.orElseThrow(() -> new FoodItemNotFoundException("foodItem is not found with id: " + id));
+
+		foodEntity.setStockQuantity(0.0);
+		foodItemRepo.save(foodEntity);
+
+		FoodItemResponseWithMessDto dto = new FoodItemResponseWithMessDto();
+		dto.setMessage("Item marked as OUT OF STOCK successfully");
+		dto.setStatus(200);
+		return dto;
+	}
 }
