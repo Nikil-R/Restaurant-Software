@@ -18,6 +18,7 @@ interface MenuItem {
   name: string
   category: string
   descriptor: string
+  type: 'VEG' | 'NON_VEG' | 'EGG'
   price: number
   mrp: number
   taxPercent: number
@@ -43,6 +44,7 @@ interface TableOrderState {
   cart: CartItem[]
   discountPercent: number
   discountDraft: string
+  discountType: 'percentage' | 'fixed'
   showSplitPanel: boolean
   splitPrimaryMethod: PaymentMethod
   splitSecondaryMethod: PaymentMethod
@@ -64,6 +66,7 @@ interface HeldBill {
   createdAt: string
   cart: CartItem[]
   discountPercent: number
+  discountType: 'percentage' | 'fixed'
   splitEnabled: boolean
   splitPrimaryMethod: PaymentMethod
   splitSecondaryMethod: PaymentMethod
@@ -89,6 +92,7 @@ const EMPTY_TABLE_ORDER: TableOrderState = {
   cart: [],
   discountPercent: 0,
   discountDraft: '0',
+  discountType: 'percentage',
   showSplitPanel: false,
   splitPrimaryMethod: 'UPI',
   splitSecondaryMethod: 'Cash',
@@ -108,6 +112,20 @@ const SearchIcon = () => (
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
     <circle cx="11" cy="11" r="7" />
     <line x1="20" y1="20" x2="16.8" y2="16.8" />
+  </svg>
+)
+
+const VegIcon = () => (
+  <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+    <rect x="4" y="4" width="16" height="16" rx="4" stroke="currentColor" strokeWidth="1.8" />
+    <circle cx="12" cy="12" r="3.5" fill="currentColor" />
+  </svg>
+)
+
+const NonVegIcon = () => (
+  <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+    <rect x="4" y="4" width="16" height="16" rx="4" stroke="currentColor" strokeWidth="1.8" />
+    <path d="M8 8l8 8M16 8l-8 8" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
   </svg>
 )
 
@@ -211,6 +229,7 @@ const mapMenuItems = (items: any[], allowedCategories: string[]): MenuItem[] => 
       name: item.name,
       category: item.category?.categoryName || item.categoryName || 'Uncategorized',
       descriptor: item.description || item.type,
+      type: (item.type || 'VEG') as 'VEG' | 'NON_VEG' | 'EGG',
       price: item.price,
       mrp: item.mrp || item.price * 1.2,
       taxPercent: 5,
@@ -277,6 +296,7 @@ const BillingPOS: React.FC = () => {
   const [cart, setCart] = useState<CartItem[]>([])
   const [discountPercent, setDiscountPercent] = useState(0)
   const [discountDraft, setDiscountDraft] = useState('0')
+  const [discountType, setDiscountType] = useState<'percentage' | 'fixed'>('percentage')
   const [showDiscountEditor, setShowDiscountEditor] = useState(false)
   const [splitPrimaryMethod, setSplitPrimaryMethod] = useState<PaymentMethod>('UPI')
   const [splitSecondaryMethod, setSplitSecondaryMethod] = useState<PaymentMethod>('Cash')
@@ -289,6 +309,7 @@ const BillingPOS: React.FC = () => {
       cart: [],
       discountPercent: 0,
       discountDraft: '0',
+      discountType: 'percentage',
       showSplitPanel: false,
       splitPrimaryMethod: 'UPI',
       splitSecondaryMethod: 'Cash',
@@ -329,6 +350,15 @@ const BillingPOS: React.FC = () => {
   )
 
   const currentOrderId = `#${orderNumber}`
+  const getTableItemCount = (tableName: string) =>
+    tableOrders[tableName]?.cart.reduce((sum, item) => sum + item.qty, 0) ?? 0
+  const getTableTileState = (tableName: string) => {
+    const itemCount = getTableItemCount(tableName)
+
+    if (tableName === selectedTable && itemCount > 0) return 'billing'
+    if (itemCount > 0) return 'occupied'
+    return tableMeta[tableName]?.status ?? 'available'
+  }
 
   useEffect(() => {
     categoriesRef.current = categories
@@ -544,9 +574,11 @@ const BillingPOS: React.FC = () => {
     return (weightedTax / subtotal) * 100
   }, [cart, subtotal])
 
-  const discountAmount = Math.min(Math.max(discountPercent, 0), subtotal)
+  const discountAmount = discountType === 'percentage' 
+    ? Math.min(Math.max((subtotal * discountPercent) / 100, 0), subtotal)
+    : Math.min(Math.max(discountPercent, 0), subtotal)
   const taxableBase = Math.max(subtotal - discountAmount, 0)
-  const gstAmount = taxableBase * (weightedTaxPercent / 100)
+  const gstAmount = subtotal * (weightedTaxPercent / 100)
   const deliveryAddress = useMemo(() => {
     const parts = [
       deliveryHouseBlock.trim(),
@@ -594,6 +626,7 @@ const BillingPOS: React.FC = () => {
     cart: cart.map((item) => ({ ...item })),
     discountPercent,
     discountDraft,
+    discountType,
     showSplitPanel,
     splitPrimaryMethod,
     splitSecondaryMethod,
@@ -605,6 +638,7 @@ const BillingPOS: React.FC = () => {
     setCart(order.cart.map((item) => ({ ...item })))
     setDiscountPercent(order.discountPercent)
     setDiscountDraft(order.discountDraft)
+    setDiscountType(order.discountType)
     setShowSplitPanel(order.showSplitPanel)
     setSplitPrimaryMethod(order.splitPrimaryMethod)
     setSplitSecondaryMethod(order.splitSecondaryMethod)
@@ -836,6 +870,7 @@ const BillingPOS: React.FC = () => {
       createdAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       cart: cart.map((item) => ({ ...item })),
       discountPercent,
+      discountType,
       splitEnabled: showSplitPanel,
       splitPrimaryMethod,
       splitSecondaryMethod,
@@ -858,6 +893,7 @@ const BillingPOS: React.FC = () => {
     setCart([])
     setDiscountPercent(0)
     setDiscountDraft('0')
+    setDiscountType('percentage')
     setShowSplitPanel(false)
     setSplitPrimaryMethod('UPI')
     setSplitSecondaryMethod('Cash')
@@ -884,6 +920,7 @@ const BillingPOS: React.FC = () => {
     setCart(held.cart)
     setDiscountPercent(held.discountPercent)
     setDiscountDraft(String(held.discountPercent))
+    setDiscountType(held.discountType)
     setShowSplitPanel(held.splitEnabled)
     setSplitPrimaryMethod(held.splitPrimaryMethod)
     setSplitSecondaryMethod(held.splitSecondaryMethod)
@@ -906,6 +943,7 @@ const BillingPOS: React.FC = () => {
         cart: held.cart.map((item) => ({ ...item })),
         discountPercent: held.discountPercent,
         discountDraft: String(held.discountPercent),
+        discountType: held.discountType,
         showSplitPanel: held.splitEnabled,
         splitPrimaryMethod: held.splitPrimaryMethod,
         splitSecondaryMethod: held.splitSecondaryMethod,
@@ -1292,20 +1330,20 @@ const BillingPOS: React.FC = () => {
                   />
                 </div>
                 {showTables && (
-                  <div className="pos-service-options">
+                  <div className="pos-table-grid">
                     {tableOptions.map((table) => (
                       <button
                         key={table}
-                        className={selectedTable === table ? 'active' : ''}
+                        className={`pos-table-tile state-${getTableTileState(table)}${selectedTable === table ? ' active' : ''}`}
                         onClick={() => handleSelectTable(table)}
                       >
-                        {table.replace('Table ', '')}
+                        <span className="pos-table-tile-name">{table.replace('Table ', '')}</span>
                       </button>
                     ))}
-                    <button type="button" className="pos-add-table-btn" onClick={handleAddTable}>
+                    <button type="button" className="pos-table-tile pos-table-action add" onClick={handleAddTable}>
                       + Add Table
                     </button>
-                    <button type="button" className="pos-remove-table-btn" onClick={handleRemoveTable}>
+                    <button type="button" className="pos-table-tile pos-table-action remove" onClick={handleRemoveTable}>
                       - Remove Table
                     </button>
                   </div>
@@ -1425,23 +1463,93 @@ const BillingPOS: React.FC = () => {
           </div>
 
           {showDiscountEditor && (
-            <div className="pos-discount-editor">
-              <label htmlFor="discount-input">Discount</label>
-              <input
-                id="discount-input"
-                type="number"
-                min={0}
-                max={subtotal}
-                value={discountDraft}
-                onChange={(e) => {
-                  const val = e.target.value
-                  setDiscountDraft(val)
-                  const parsed = Number.parseInt(val, 10)
-                  if (!Number.isNaN(parsed) && parsed >= 0 && parsed <= subtotal) {
-                    setDiscountPercent(parsed)
-                  }
-                }}
-              />
+            <div className="pos-discount-editor-card">
+              <div className="discount-card-header">
+                <h3>Apply Discount</h3>
+                <button 
+                  type="button" 
+                  className="discount-close-btn"
+                  onClick={() => setShowDiscountEditor(false)}
+                  aria-label="Close discount editor"
+                >
+                  ✕
+                </button>
+              </div>
+
+              <div className="discount-type-section">
+                <p className="discount-type-label">Discount Type</p>
+                <div className="discount-type-toggle">
+                  <button
+                    type="button"
+                    className={`discount-type-btn ${discountType === 'percentage' ? 'active' : ''}`}
+                    onClick={() => {
+                      setDiscountType('percentage')
+                      setDiscountDraft('0')
+                      setDiscountPercent(0)
+                    }}
+                  >
+                    <span className="symbol">%</span>
+                    <span className="label">Percentage</span>
+                  </button>
+                  <button
+                    type="button"
+                    className={`discount-type-btn ${discountType === 'fixed' ? 'active' : ''}`}
+                    onClick={() => {
+                      setDiscountType('fixed')
+                      setDiscountDraft('0')
+                      setDiscountPercent(0)
+                    }}
+                  >
+                    <span className="symbol">₹</span>
+                    <span className="label">Fixed Amount</span>
+                  </button>
+                </div>
+              </div>
+
+              <div className="discount-input-section">
+                <label htmlFor="discount-input" className="discount-input-label">
+                  Enter {discountType === 'percentage' ? 'Percentage' : 'Amount'}
+                </label>
+                <div className="discount-input-wrapper">
+                  <input
+                    id="discount-input"
+                    type="number"
+                    min={0}
+                    max={discountType === 'percentage' ? 100 : subtotal}
+                    value={discountDraft}
+                    onChange={(e) => {
+                      const val = e.target.value
+                      setDiscountDraft(val)
+                      const parsed = Number.parseInt(val, 10)
+                      const max = discountType === 'percentage' ? 100 : subtotal
+                      if (!Number.isNaN(parsed) && parsed >= 0 && parsed <= max) {
+                        setDiscountPercent(parsed)
+                      }
+                    }}
+                    placeholder={discountType === 'percentage' ? 'Enter 0-100' : 'Enter amount'}
+                    className="discount-input"
+                  />
+                  <span className="discount-unit">
+                    {discountType === 'percentage' ? '%' : '₹'}
+                  </span>
+                </div>
+                <small className="discount-helper">
+                  {discountType === 'percentage' 
+                    ? `Max: 100%` 
+                    : `Max: ${currency(subtotal)}`}
+                </small>
+              </div>
+
+              <div className="discount-preview">
+                <div className="preview-row">
+                  <span>Subtotal</span>
+                  <strong>{currency(subtotal)}</strong>
+                </div>
+                <div className="preview-row discount-amount">
+                  <span>Discount</span>
+                  <strong>-{currency(discountType === 'percentage' ? (subtotal * discountPercent) / 100 : Math.min(discountPercent, subtotal))}</strong>
+                </div>
+              </div>
             </div>
           )}
 
