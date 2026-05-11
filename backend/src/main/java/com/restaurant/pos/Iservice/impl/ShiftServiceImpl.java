@@ -1,6 +1,7 @@
 package com.restaurant.pos.Iservice.impl;
 
 import java.util.ArrayList;
+
 import java.util.List;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -20,6 +21,7 @@ import com.restaurant.pos.entity.Shift;
 import com.restaurant.pos.entity.Staff;
 import com.restaurant.pos.repository.ShiftRepository;
 import com.restaurant.pos.repository.StaffRepository;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class ShiftServiceImpl implements IShiftService {
@@ -64,6 +66,7 @@ public class ShiftServiceImpl implements IShiftService {
 	}
 
 	// ─── GET ALL — List all active shifts ──────────────────────────────
+	@Transactional(readOnly = true )
 	@Override
 	public ShiftListResponseDto getAllShifts() {
 
@@ -111,6 +114,7 @@ public class ShiftServiceImpl implements IShiftService {
 
 	// ─── PUT — Update Shift ────────────────────────────────────────────
 	@Override
+	@Transactional
 	public ShiftResponseWithMessageDto updateShift(Integer shiftId, ShiftUpdateRequestDto shiftUpdateRequestDto) {
 
 		Shift existingShift = shiftRepository.findById(shiftId)
@@ -150,6 +154,7 @@ public class ShiftServiceImpl implements IShiftService {
 
 	// ─── DELETE — Delete Shift ─────────────────────────────────────────
 	@Override
+	@Transactional
 	public ShiftResponseWithMessageDto deleteShift(Integer shiftId) {
 
 		Shift existingShift = shiftRepository.findById(shiftId)

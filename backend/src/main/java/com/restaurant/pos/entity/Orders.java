@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 
+import com.restaurant.pos.Enum.DiscountType;
 import com.restaurant.pos.Enum.OrderStatus;
 import com.restaurant.pos.Enum.OrderType;
 import com.restaurant.pos.Enum.PaymentMethod;
@@ -56,7 +57,13 @@ public class Orders {
 
 	private Integer pincode;
 
-	private BigDecimal discount;
+	// discountValue stores the raw number: e.g. 40 for 40% or 100 for ₹100 flat
+	@Column(name = "discount_value")
+	private BigDecimal discountValue;
+
+	@Enumerated(EnumType.STRING)
+	@Column(name = "discount_type")
+	private DiscountType discountType;
 
 	@Enumerated(EnumType.STRING)
 	@Column(name = "payment_method")
@@ -265,12 +272,20 @@ public class Orders {
 		this.addressLabel = addressLabel2;
 	}
 
-	public BigDecimal getDiscount() {
-		return discount;
+	public BigDecimal getDiscountValue() {
+		return discountValue;
 	}
 
-	public void setDiscount(BigDecimal discount) {
-		this.discount = discount;
+	public void setDiscountValue(BigDecimal discountValue) {
+		this.discountValue = discountValue;
+	}
+
+	public DiscountType getDiscountType() {
+		return discountType;
+	}
+
+	public void setDiscountType(DiscountType discountType) {
+		this.discountType = discountType;
 	}
 
 	public List<OrderPayment> getPayments() {

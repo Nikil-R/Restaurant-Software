@@ -26,6 +26,15 @@ public class GobalException {
 		return new ResponseEntity<DineInResponseWithMessDto>(response, HttpStatus.NOT_FOUND);
 	}
 
+	// Thrown when DINE_IN order is placed without selecting a table first
+	@ExceptionHandler(DineInTableNotSelectedException.class)
+	public ResponseEntity<DineInResponseWithMessDto> handleDineInTableNotSelectedException(DineInTableNotSelectedException ex) {
+		DineInResponseWithMessDto response = new DineInResponseWithMessDto();
+		response.setMessage(ex.getMessage());
+		response.setStatus(400);
+		return new ResponseEntity<DineInResponseWithMessDto>(response, HttpStatus.BAD_REQUEST);
+	}
+
 	@ExceptionHandler(CategoryNotFoundException.class)
 	public ResponseEntity<CategoryResponseWithMessDto> handleCategoryNotFoundException(CategoryNotFoundException ex) {
 		CategoryResponseWithMessDto response = new CategoryResponseWithMessDto();
@@ -50,6 +59,15 @@ public class GobalException {
 		response.setMessage(ex.getMessage());
 		response.setStatus(404);
 		return new ResponseEntity<FoodItemResponseWithMessDto>(response, HttpStatus.NOT_FOUND);
+	}
+
+	// Thrown when required fields like category, name, price, mrp or type are missing
+	@ExceptionHandler(FoodItemMissingFieldException.class)
+	public ResponseEntity<FoodItemResponseWithMessDto> handleFoodItemMissingFieldException(FoodItemMissingFieldException ex) {
+		FoodItemResponseWithMessDto response = new FoodItemResponseWithMessDto();
+		response.setMessage(ex.getMessage());
+		response.setStatus(400);
+		return new ResponseEntity<FoodItemResponseWithMessDto>(response, HttpStatus.BAD_REQUEST);
 	}
 
 	@ExceptionHandler(ImageDeleteException.class)

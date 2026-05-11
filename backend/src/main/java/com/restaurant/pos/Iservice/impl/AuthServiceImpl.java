@@ -36,6 +36,7 @@ import com.restaurant.pos.CustomException.EmailAlreadyExistsException;
 import com.restaurant.pos.RequestDto.ChangePasswordRequestDto;
 
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.transaction.Transactional;
 
 @Service
 public class AuthServiceImpl implements AuthService {
@@ -67,6 +68,7 @@ public class AuthServiceImpl implements AuthService {
 		this.staffRepo = staffRepo;
 	}
 
+	@Transactional
 	@Override
 	public JwtResponse authenticateUser(LoginRequest loginRequest) {
 		String identifier = loginRequest.getIdentifier();
