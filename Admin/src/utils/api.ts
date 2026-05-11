@@ -100,12 +100,19 @@ export const apiCall = async (
       body: isFormData ? body : (body ? JSON.stringify(body) : undefined),
     })
 
-    const data = await response.json()
+    const responseText = await response.text()
+    let data: any = {}
+    
+    try {
+      data = responseText ? JSON.parse(responseText) : {}
+    } catch (e) {
+      data = { message: responseText }
+    }
 
     if (!response.ok) {
       throw {
         status: response.status,
-        message: data.message || 'API request failed',
+        message: data.message || `API request failed with status ${response.status}`,
         data,
       }
     }

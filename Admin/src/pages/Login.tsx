@@ -17,29 +17,18 @@ const Login: React.FC = () => {
 
     try {
       const result = await loginService.login({
-        identifier: email,
+        identifier: email.trim(),
         password: password,
       })
 
       if (result.success) {
-
-        localStorage.setItem('isAdminLoggedIn', 'true')
-
-        localStorage.setItem(
-          'user',
-          JSON.stringify({
-            name: email,
-            role: 'Admin'
-          })
-        )
-
         authContextManager.onLoginSuccess()
         navigate('/dashboard')
       } else {
-        setError('Invalid Login Details')
+        setError(result.message || 'Invalid Login Details')
       }
-    } catch (err) {
-      setError('Invalid Login Details')
+    } catch (err: any) {
+      setError(err.message || 'Invalid Login Details')
       console.error('Login error:', err)
     } finally {
       setLoading(false)
