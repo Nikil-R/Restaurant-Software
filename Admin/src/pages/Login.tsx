@@ -5,7 +5,6 @@ import { loginService, authContextManager } from '../services/loginservice'
 const Login: React.FC = () => {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
-  const [role, setRole]         = useState('ADMIN')
   const [error, setError]       = useState('')
   const [loading, setLoading]   = useState(false)
   const [showPass, setShowPass] = useState(false)
@@ -18,30 +17,18 @@ const Login: React.FC = () => {
 
     try {
       const result = await loginService.login({
-        identifier: email,
+        identifier: email.trim(),
         password: password,
-        role: role,
       })
 
       if (result.success) {
-
-        localStorage.setItem('isAdminLoggedIn', 'true')
-
-        localStorage.setItem(
-          'user',
-          JSON.stringify({
-            name: email,
-            role: 'Admin'
-          })
-        )
-
         authContextManager.onLoginSuccess()
         navigate('/dashboard')
       } else {
-        setError('Invalid Login Details')
+        setError(result.message || 'Invalid Login Details')
       }
-    } catch (err) {
-      setError('Invalid Login Details')
+    } catch (err: any) {
+      setError(err.message || 'Invalid Login Details')
       console.error('Login error:', err)
     } finally {
       setLoading(false)
@@ -85,27 +72,6 @@ const Login: React.FC = () => {
                   required
                 />
                 <label className="float-label">Email or Phone Number</label>
-              </div>
-
-              <div className="floating-field">
-                <select
-                  className="input"
-                  value={role}
-                  onChange={e => setRole(e.target.value)}
-                  required
-                >
-                  <option value="SUPER_ADMIN">Super Admin</option>
-                  <option value="RESTAURANT_ADMIN">Restaurant Admin</option>
-                  <option value="ADMIN">Admin</option>
-                  <option value="ACCOUNTER">Accounter</option>
-                  <option value="CASHER">Casher</option>
-                  <option value="STORE_MANAGER">Store Manager</option>
-                  <option value="CHEF">Chef</option>
-                  <option value="CASHIER">Cashier</option>
-                  <option value="EMPLOYEE">Employee</option>
-                  <option value="MANAGER">Manager</option>
-                </select>
-                <label className="float-label" style={{ top: '-10px', fontSize: '12px', background: '#fff', padding: '0 4px', zIndex: 1 }}>Role</label>
               </div>
 
               <div className="floating-field password-row">

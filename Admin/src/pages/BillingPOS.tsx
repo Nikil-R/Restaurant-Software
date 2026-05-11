@@ -10,7 +10,7 @@ type PaymentMethod = 'Cash' | 'UPI' | 'Card'
 type TableStatus = 'available' | 'occupied' | 'billing'
 type TableZone = 'Main Hall' | 'Window Side' | 'Private Booth' | 'Outdoor'
 type CategoryKey = string
-type AddressLabel = 'Home' | 'Work' | 'Other'
+type DeliveryAddressLabel = 'Home' | 'Work' | 'Other'
 
 interface MenuItem {
   id: number
@@ -73,7 +73,7 @@ interface HeldBill {
   deliveryCustomerName: string
   deliveryCustomerNumber: string
   deliveryCityPinCode: string
-  deliveryLabel: AddressLabel
+  deliveryLabel: DeliveryAddressLabel
   deliveryHouseBlock: string
   deliveryLandmark: string
   deliveryStreet: string
@@ -81,7 +81,7 @@ interface HeldBill {
   deliveryAddress: string
 }
 
-const START_ORDER_NUMBER = 1042
+const START_ORDER_NUMBER = 1
 const DEFAULT_TABLE = ''
 const INITIAL_TABLE_OPTIONS: string[] = []
 const EMPTY_TABLE_ORDER: TableOrderState = {
@@ -91,14 +91,13 @@ const EMPTY_TABLE_ORDER: TableOrderState = {
   showSplitPanel: false,
   splitPrimaryMethod: 'UPI',
   splitSecondaryMethod: 'Cash',
-  splitPrimaryAmountDraft: '0',
+  splitPrimaryAmountDraft: '',
   paymentMethod: 'Cash',
 }
 
 const SERVICE_MODES: ServiceMode[] = ['Dine-in', 'Takeaway', 'Delivery']
 const PAYMENT_METHODS: PaymentMethod[] = ['Cash', 'UPI', 'Card']
-const DELIVERY_LABELS: AddressLabel[] = ['Home', 'Work', 'Other']
-const MENU_DEBOUNCE_MS = 3000
+const DELIVERY_LABELS: DeliveryAddressLabel[] = ['Home', 'Work', 'Other']
 const CATEGORY_ORDER_DEBOUNCE_MS = 3000
 const CATEGORY_ORDER_STORAGE_KEY = 'billingPosCategoryOrder'
 
@@ -287,7 +286,7 @@ const userInitials = userEmail.slice(0, 2).toUpperCase()
   const [deliveryCustomerName, setDeliveryCustomerName] = useState('')
   const [deliveryCustomerNumber, setDeliveryCustomerNumber] = useState('')
   const [deliveryCityPinCode, setDeliveryCityPinCode] = useState('')
-  const [deliveryLabel, setDeliveryLabel] = useState<AddressLabel>('Home')
+  const [deliveryLabel, setDeliveryLabel] = useState<DeliveryAddressLabel>('Home')
   const [deliveryHouseBlock, setDeliveryHouseBlock] = useState('')
   const [deliveryLandmark, setDeliveryLandmark] = useState('')
   const [deliveryStreet, setDeliveryStreet] = useState('')
@@ -300,7 +299,7 @@ const userInitials = userEmail.slice(0, 2).toUpperCase()
   const [showDiscountEditor, setShowDiscountEditor] = useState(false)
   const [splitPrimaryMethod, setSplitPrimaryMethod] = useState<PaymentMethod>('UPI')
   const [splitSecondaryMethod, setSplitSecondaryMethod] = useState<PaymentMethod>('Cash')
-  const [splitPrimaryAmountDraft, setSplitPrimaryAmountDraft] = useState('0')
+  const [splitPrimaryAmountDraft, setSplitPrimaryAmountDraft] = useState('')
   const [showSplitPanel, setShowSplitPanel] = useState(false)
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('Cash')
   const [tableOrders, setTableOrders] = useState<Record<string, TableOrderState>>({
@@ -434,23 +433,16 @@ const userInitials = userEmail.slice(0, 2).toUpperCase()
   }, [])
 
   useEffect(() => {
-    if (menuDebounceRef.current !== null) {
-      window.clearTimeout(menuDebounceRef.current)
-    }
-
-    setLoading(true)
-
     const requestId = ++menuRequestIdRef.current
 
-    menuDebounceRef.current = window.setTimeout(async () => {
+    const fetchMenuItems = async () => {
       try {
         const foodItemsResponse = await foodItemService.getAllFoodItems()
 
         if (menuRequestIdRef.current !== requestId) return
 
         if (foodItemsResponse.success) {
-          const allowedCategories = foodCategoryNames
-          const mappedFoodItems = mapMenuItems(getMenuItemsFromResponse(foodItemsResponse.data), allowedCategories)
+          const mappedFoodItems = mapMenuItems(getMenuItemsFromResponse(foodItemsResponse.data), foodCategoryNames)
           setFoodItems(mappedFoodItems)
         } else {
           showToast('Failed to load menu items')
@@ -465,14 +457,14 @@ const userInitials = userEmail.slice(0, 2).toUpperCase()
           setLoading(false)
         }
       }
-    }, MENU_DEBOUNCE_MS)
+    }
+
+    void fetchMenuItems()
 
     return () => {
-      if (menuDebounceRef.current !== null) {
-        window.clearTimeout(menuDebounceRef.current)
-      }
+      menuRequestIdRef.current += 1
     }
-  }, [search, activeCategory, foodCategoryNames])
+  }, [foodCategoryNames])
 
   useEffect(() => {
     if (categoryOrderDebounceRef.current !== null) {
@@ -569,7 +561,7 @@ const userInitials = userEmail.slice(0, 2).toUpperCase()
     return (weightedTax / subtotal) * 100
   }, [cart, subtotal])
 
-  const discountAmount = subtotal * (discountPercent / 100)
+  const discountAmount = Math.min(Math.max(discountPercent, 0), subtotal)
   const taxableBase = Math.max(subtotal - discountAmount, 0)
   const gstAmount = taxableBase * (weightedTaxPercent / 100)
   const deliveryAddress = useMemo(() => {
@@ -886,7 +878,7 @@ const userInitials = userEmail.slice(0, 2).toUpperCase()
     setShowSplitPanel(false)
     setSplitPrimaryMethod('UPI')
     setSplitSecondaryMethod('Cash')
-    setSplitPrimaryAmountDraft('0')
+    setSplitPrimaryAmountDraft('')
     setTakeawayName('')
     setDeliveryCustomerName('')
     setDeliveryCustomerNumber('')
@@ -912,7 +904,7 @@ const userInitials = userEmail.slice(0, 2).toUpperCase()
     setShowSplitPanel(held.splitEnabled)
     setSplitPrimaryMethod(held.splitPrimaryMethod)
     setSplitSecondaryMethod(held.splitSecondaryMethod)
-    setSplitPrimaryAmountDraft(String(held.splitPrimaryAmount))
+    setSplitPrimaryAmountDraft(held.splitPrimaryAmount > 0 ? String(held.splitPrimaryAmount) : '')
     setServiceMode(held.serviceMode)
     setSelectedTable(held.selectedTable)
     setTakeawayName(held.takeawayName)
@@ -998,6 +990,7 @@ const userInitials = userEmail.slice(0, 2).toUpperCase()
 
     showToast('Payment completed')
 
+<<<<<<< HEAD
     setCart([])
     setDiscountPercent(0)
     setDiscountDraft('0')
@@ -1019,6 +1012,73 @@ const userInitials = userEmail.slice(0, 2).toUpperCase()
       [selectedTable]: { ...EMPTY_TABLE_ORDER, cart: [] },
     }))
     setOrderNumber((prev) => prev + 1)
+=======
+      // Map PaymentMethod to ApiPaymentMethod
+      const apiPaymentMethod = showSplitPanel ? ApiPaymentMethod.SPLIT :
+                              paymentMethod === 'Cash' ? ApiPaymentMethod.CASH :
+                              paymentMethod === 'UPI' ? ApiPaymentMethod.UPI :
+                              ApiPaymentMethod.CARD;
+
+      // Construct Order Data
+      const orderData = {
+        orderType: apiOrderType,
+        name: serviceMode === 'Dine-in' ? 'Walk-In Customer' :
+              serviceMode === 'Takeaway' ? takeawayName :
+              deliveryCustomerName,
+        phoneNumber: serviceMode === 'Delivery' ? deliveryCustomerNumber : undefined,
+        dineInId: serviceMode === 'Dine-in' ? tableIdMap[selectedTable] : undefined,
+        addressLabel: serviceMode === 'Delivery' ? 
+                      (deliveryLabel === 'Work' ? AddressLabel.WORK : AddressLabel.HOME) : 
+                      undefined,
+        houseNo: serviceMode === 'Delivery' ? deliveryHouseBlock : undefined,
+        street: serviceMode === 'Delivery' ? deliveryStreet : undefined,
+        area_name: serviceMode === 'Delivery' ? `${deliveryLandmark}, ${deliveryLocality}` : undefined,
+        pincode: serviceMode === 'Delivery' ? parseInt(deliveryCityPinCode, 10) : undefined,
+        paymentMethod: apiPaymentMethod,
+        discount: discountAmount,
+        orderStatus: OrderStatus.ACCEPTED,
+        orderItemReqdtos: cart.map(cartItem => ({
+          foodItemId: cartItem.item.id,
+          quantity: cartItem.qty
+        }))
+      };
+
+      const response = await orderService.createOrder(orderData);
+
+      if (response.success) {
+        showToast('Order created successfully')
+        
+        setCart([])
+        setDiscountPercent(0)
+        setDiscountDraft('0')
+        setShowSplitPanel(false)
+        setSplitPrimaryMethod('UPI')
+        setSplitSecondaryMethod('Cash')
+        setSplitPrimaryAmountDraft('')
+        setTakeawayName('')
+        setDeliveryCustomerName('')
+        setDeliveryCustomerNumber('')
+        setDeliveryCityPinCode('')
+        setDeliveryLabel('Home')
+        setDeliveryHouseBlock('')
+        setDeliveryLandmark('')
+        setDeliveryStreet('')
+        setDeliveryLocality('')
+        setTableOrders((prev) => ({
+          ...prev,
+          [selectedTable]: { ...EMPTY_TABLE_ORDER, cart: [] },
+        }))
+        setOrderNumber((prev) => prev + 1)
+      } else {
+        showToast(response.error || 'Failed to create order')
+      }
+    } catch (error) {
+      console.error('Error during payment:', error)
+      showToast('Error processing payment')
+    } finally {
+      setIsPaying(false)
+    }
+>>>>>>> be229805b19f02c5db88fa88710a53c174ff0753
   }
 
   const handleCategoryDragStart = (event: React.DragEvent<HTMLButtonElement>, category: string) => {
@@ -1293,7 +1353,7 @@ const userInitials = userEmail.slice(0, 2).toUpperCase()
             )}
 
             {serviceMode === 'Delivery' && (
-              <>
+              <div className="pos-delivery-form">
                 <p>Delivery Details</p>
                 <input
                   type="text"
@@ -1359,7 +1419,7 @@ const userInitials = userEmail.slice(0, 2).toUpperCase()
                 <small>
                   Address preview: {deliveryAddress || 'Enter house/building, landmark, street and locality'}
                 </small>
-              </>
+              </div>
             )}
           </div>
 
@@ -1393,18 +1453,18 @@ const userInitials = userEmail.slice(0, 2).toUpperCase()
 
           {showDiscountEditor && (
             <div className="pos-discount-editor">
-              <label htmlFor="discount-input">Discount %</label>
+              <label htmlFor="discount-input">Discount</label>
               <input
                 id="discount-input"
                 type="number"
                 min={0}
-                max={80}
+                max={subtotal}
                 value={discountDraft}
                 onChange={(e) => {
                   const val = e.target.value
                   setDiscountDraft(val)
                   const parsed = Number.parseInt(val, 10)
-                  if (!Number.isNaN(parsed) && parsed >= 0 && parsed <= 80) {
+                  if (!Number.isNaN(parsed) && parsed >= 0 && parsed <= subtotal) {
                     setDiscountPercent(parsed)
                   }
                 }}
@@ -1494,6 +1554,7 @@ const userInitials = userEmail.slice(0, 2).toUpperCase()
                 max={Math.max(grandTotal, 0)}
                 value={splitPrimaryAmountDraft}
                 onChange={(e) => setSplitPrimaryAmountDraft(e.target.value)}
+                placeholder="Enter amount"
                 aria-label={`Amount via ${splitPrimaryMethod}`}
               />
             </div>

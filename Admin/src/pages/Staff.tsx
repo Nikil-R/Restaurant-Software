@@ -37,6 +37,7 @@ const Staff: React.FC = () => {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const attachInputRef = useRef<HTMLInputElement>(null);
   const [selectedDays, setSelectedDays] = useState<string[]>([]);
+  const [addShiftDetails, setAddShiftDetails] = useState<Record<string, { startTime: string; endTime: string }>>({})
 
   // Leave Request State
   const [leaveType, setLeaveType] = useState('Casual leave');
@@ -237,8 +238,22 @@ const Staff: React.FC = () => {
   };
 
   const toggleDay = (day: string) => {
-    setSelectedDays(prev => prev.includes(day) ? prev.filter(d => d !== day) : [...prev, day]);
-  };
+    setSelectedDays(prev => {
+      const isSelected = prev.includes(day)
+      if (isSelected) {
+        const newDetails = { ...addShiftDetails }
+        delete newDetails[day]
+        setAddShiftDetails(newDetails)
+        return prev.filter(d => d !== day)
+      } else {
+        setAddShiftDetails(prevDetails => ({
+          ...prevDetails,
+          [day]: { startTime: '09:00', endTime: '17:00' }
+        }))
+        return [...prev, day]
+      }
+    })
+  }
 
   // Attachment Handlers
   const handleAttachFile = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -447,8 +462,8 @@ const Staff: React.FC = () => {
 
     const shifts = selectedDays.map(day => ({
       shiftDay: day,
-      startTime: '09:00:00',
-      endTime: '17:00:00',
+      startTime: addShiftDetails[day]?.startTime + ':00',
+      endTime: addShiftDetails[day]?.endTime + ':00',
     }))
     formData.append('shifts', JSON.stringify(shifts))
 
@@ -464,6 +479,8 @@ const Staff: React.FC = () => {
         setStaffRole('Cashier')
         setStaffFile(null)
         setImagePreview(null)
+        setSelectedDays([])
+        setAddShiftDetails({})
 
         // Re-fetch staff list
         const refreshResponse = await staffService.getAllStaff()
@@ -474,7 +491,7 @@ const Staff: React.FC = () => {
             name: s.name || '',
             email: s.email || '',
             role: s.role || '',
-            status: (s.status || 'Off Shift').replace(/_/g, ' ').replace(/\b\w/g, (c: string) => c.toUpperCase()),
+            status: (s.status || 'off_shift').toLowerCase().replace(/_/g, ' ').replace(/\b\w/g, (c: string) => c.toUpperCase()),
             shift: '--',
             perf: '--',
             img: s.avatarUrl || '',
@@ -508,7 +525,6 @@ const Staff: React.FC = () => {
   const [updateStaffEmail, setUpdateStaffEmail] = useState('')
   const [updateStaffPhone, setUpdateStaffPhone] = useState('')
   const [updateStaffRole, setUpdateStaffRole] = useState('Cashier')
-  const [updateStaffStatus, setUpdateStaffStatus] = useState('Off Shift')
   const [updateStaffFile, setUpdateStaffFile] = useState<File | null>(null)
   const [updateImagePreview, setUpdateImagePreview] = useState<string | null>(null)
   const [updateSelectedDays, setUpdateSelectedDays] = useState<string[]>([])
@@ -533,8 +549,11 @@ const Staff: React.FC = () => {
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
   const [deleteStaffId, setDeleteStaffId] = useState<number | null>(null)
   const [deleteStaffName, setDeleteStaffName] = useState('')
-  const [isDeleting, setIsDeleting] = useState(false)
   const [isUpdating, setIsUpdating] = useState(false)
+  const [isDeleting, setIsDeleting] = useState(false)
+  const [selectedStaffForView, setSelectedStaffForView] = useState<any>(null)
+  const [viewStaffDetails, setViewStaffDetails] = useState<any>(null)
+  const [isViewLoading, setIsViewLoading] = useState(false)
 
   // Search and Filter State
   const [searchQuery, setSearchQuery] = useState('')
@@ -598,8 +617,10 @@ const Staff: React.FC = () => {
 
   // Password Auto-generation Logic (Matches Backend)
   useEffect(() => {
-    const namePart = staffName.length >= 5 ? staffName.substring(0, 5) : staffName;
-    const phonePart = staffPhone.length >= 4 ? staffPhone.substring(staffPhone.length - 4) : staffPhone;
+    const trimmedName = staffName.trim();
+    const trimmedPhone = staffPhone.trim();
+    const namePart = trimmedName.length >= 5 ? trimmedName.substring(0, 5) : trimmedName;
+    const phonePart = trimmedPhone.length >= 4 ? trimmedPhone.substring(trimmedPhone.length - 4) : trimmedPhone;
     setStaffPassword(namePart + phonePart);
   }, [staffName, staffPhone]);
 
@@ -608,7 +629,6 @@ const Staff: React.FC = () => {
     setUpdateStaffName(person.name)
     setUpdateStaffEmail(person.email)
     setUpdateStaffRole(person.role)
-    setUpdateStaffStatus(person.status)
     setUpdateImagePreview(person.img || null)
     setUpdateSelectedDays([]) // Reset
     setUpdateStaffPhone('') // Reset
@@ -649,6 +669,21 @@ const Staff: React.FC = () => {
     }
   }
 
+  const openViewModal = async (person: typeof staffData[0]) => {
+    setSelectedStaffForView(person)
+    setIsViewLoading(true)
+    try {
+      const response = await staffService.getStaffById(person.staffId)
+      if (response.success) {
+        setViewStaffDetails(response.data?.details || response.data?.data || response.data)
+      }
+    } catch (err) {
+      console.error('Error fetching staff view details:', err)
+    } finally {
+      setIsViewLoading(false)
+    }
+  }
+
   const openDeleteModal = (person: typeof staffData[0]) => {
     setDeleteStaffId(person.staffId)
     setDeleteStaffName(person.name)
@@ -676,7 +711,6 @@ const Staff: React.FC = () => {
         email: updateStaffEmail.trim(),
         role: roleToBackend[updateStaffRole] || updateStaffRole,
         phoneNumber: updateStaffPhone.trim() || undefined,
-        status: (updateStaffStatus || 'OFF_SHIFT').replace(' ', '_').toUpperCase(),
         shifts: JSON.stringify(updateSelectedDays.map(day => ({
           shiftDay: day,
           startTime: (updateShiftDetails[day]?.startTime || '09:00') + ':00',
@@ -734,8 +768,8 @@ const Staff: React.FC = () => {
   const refreshStaffData = async () => {
     setStaffLoading(true)
     try {
-      const shiftMap: Record<number, string> = {}
-      const activeStatusMap: Record<number, boolean> = {}
+      const shiftMap: Record<string, string> = {}
+      const activeStatusMap: Record<string, boolean> = {}
 
       // 1. Fetch Shifts (Independent)
       try {
@@ -768,12 +802,16 @@ const Staff: React.FC = () => {
           }
 
           (Array.isArray(shiftList) ? shiftList : []).forEach((sh: any) => {
-            if (sh.staffId && (sh.shiftDay || '').toLowerCase() === todayName.toLowerCase()) {
+            const shId = String(sh.staffId || '')
+            const dayMatch = (sh.shiftDay || '').trim().toLowerCase() === todayName.trim().toLowerCase()
+            
+            if (shId && dayMatch) {
               const startMin = getMin(sh.startTime)
               const endMin = getMin(sh.endTime)
-              shiftMap[sh.staffId] = `${fmt(sh.startTime)} – ${fmt(sh.endTime)}`
+              shiftMap[shId] = `${fmt(sh.startTime)} – ${fmt(sh.endTime)}`
+              
               if (currentMinutes >= startMin && currentMinutes <= endMin) {
-                activeStatusMap[sh.staffId] = true
+                activeStatusMap[shId] = true
               }
             }
           })
@@ -797,19 +835,28 @@ const Staff: React.FC = () => {
 
         const onShiftRoles: Record<string, number> = {}
         const mapped = (Array.isArray(staffList) ? staffList : []).map((s: any) => {
-          const staffId = s.staffId ?? s.id ?? 0
-          const isCurrentlyActive = !!activeStatusMap[staffId]
+          const staffId = String(s.staffId ?? s.id ?? 0)
+          const localIsActive = !!activeStatusMap[staffId]
           
-          if (isCurrentlyActive) {
+          // Prefer backend status if available, format it to "On Shift" style
+          let displayStatus = ''
+          if (s.status) {
+            displayStatus = s.status.toLowerCase().replace(/_/g, ' ').replace(/\b\w/g, (c: string) => c.toUpperCase())
+          } else {
+            displayStatus = localIsActive ? 'On Shift' : 'Off Shift'
+          }
+
+          if (displayStatus === 'On Shift') {
             const roleKey = s.role || 'Staff'
             onShiftRoles[roleKey] = (onShiftRoles[roleKey] || 0) + 1
           }
+
           return {
-            staffId: staffId,
+            staffId: Number(staffId),
             name: s.name || 'Unnamed',
             email: s.email || 'No Email',
             role: s.role || 'Staff',
-            status: isCurrentlyActive ? 'On Shift' : 'Off Shift',
+            status: displayStatus,
             shift: shiftMap[staffId] || '—',
             perf: '--',
             img: s.avatarUrl || '',
@@ -1016,7 +1063,12 @@ const Staff: React.FC = () => {
                     </thead>
                     <tbody>
                       {filteredStaff.map((person, i) => (
-                        <tr key={i}>
+                        <tr 
+                          key={i} 
+                          onClick={() => openViewModal(person)}
+                          style={{ cursor: 'pointer' }}
+                          className="staff-row-hover"
+                        >
                           <td className="cell-employee">
                             {person.img ? (
                               <img src={person.img} alt={person.name} />
@@ -1029,8 +1081,8 @@ const Staff: React.FC = () => {
                           </td>
                           <td className="cell-role"><strong>{person.role}</strong></td>
                           <td><span className={`status-tag ${person.status.toLowerCase().replace(' ', '-')}`}>{person.status}</span></td>
-                          <td className="cell-shift"><strong>{person.shift}</strong></td>
-                          <td className="cell-more" style={{position:'relative'}}>
+                          <td className="cell-shift"><strong>{person.status === 'On Shift' ? person.shift : '—'}</strong></td>
+                          <td className="cell-more" style={{position:'relative'}} onClick={(e) => e.stopPropagation()}>
                             <button
                               className="btn-row-menu"
                               onClick={(e) => { e.stopPropagation(); setOpenMenuIndex(openMenuIndex === i ? null : i); }}
@@ -1040,14 +1092,14 @@ const Staff: React.FC = () => {
                               <div className="row-action-dropdown" ref={menuRef}>
                                 <button
                                   className="row-action-item update"
-                                  onClick={() => openUpdateModal(person)}
+                                  onClick={(e) => { e.stopPropagation(); openUpdateModal(person); }}
                                 >
                                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
                                   Update
                                 </button>
                                 <button
                                   className="row-action-item delete"
-                                  onClick={() => openDeleteModal(person)}
+                                  onClick={(e) => { e.stopPropagation(); openDeleteModal(person); }}
                                 >
                                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
                                   Delete
@@ -1642,20 +1694,7 @@ const Staff: React.FC = () => {
                 <div className="form-input-group"><label><strong>Full Name</strong></label><input type="text" placeholder="Enter full name" value={staffName} onChange={(e) => setStaffName(e.target.value)} /></div>
                 <div className="form-input-group"><label><strong>Email Address</strong></label><input type="email" placeholder="Enter email address" value={staffEmail} onChange={(e) => setStaffEmail(e.target.value)} /></div>
                 <div className="form-input-group"><label><strong>Phone Number</strong></label><input type="tel" placeholder="Enter 10-digit number" value={staffPhone} onChange={(e) => setStaffPhone(e.target.value)} /></div>
-                <div className="form-input-group">
-                  <label><strong>Auto-generated Password</strong></label>
-                  <div style={{ position: 'relative' }}>
-                    <input 
-                      type="text" 
-                      readOnly 
-                      value={staffPassword} 
-                      style={{ backgroundColor: '#f3f4f6', cursor: 'not-allowed' }}
-                    />
-                    <small style={{ color: '#6b7280', fontSize: '11px', marginTop: '4px', display: 'block' }}>
-                      (First 5 chars of name + last 4 digits of phone)
-                    </small>
-                  </div>
-                </div>
+
               </div>
               <div className="form-column">
                 <h3>Professional Details</h3>
@@ -1674,9 +1713,25 @@ const Staff: React.FC = () => {
                         </label>
                         {selectedDays.includes(day) && (
                           <div className="time-dropdown-railway">
-                            <input type="time" className="time-select-24" defaultValue="09:00" />
+                            <input 
+                              type="time" 
+                              className="time-select-24" 
+                              value={addShiftDetails[day]?.startTime || '09:00'} 
+                              onChange={(e) => setAddShiftDetails(prev => ({
+                                ...prev,
+                                [day]: { ...(prev[day] || {startTime:'09:00', endTime:'17:00'}), startTime: e.target.value }
+                              }))}
+                            />
                             <span>to</span>
-                            <input type="time" className="time-select-24" defaultValue="17:00" />
+                            <input 
+                              type="time" 
+                              className="time-select-24" 
+                              value={addShiftDetails[day]?.endTime || '17:00'} 
+                              onChange={(e) => setAddShiftDetails(prev => ({
+                                ...prev,
+                                [day]: { ...(prev[day] || {startTime:'09:00', endTime:'17:00'}), endTime: e.target.value }
+                              }))}
+                            />
                           </div>
                         )}
                       </div>
@@ -1740,12 +1795,6 @@ const Staff: React.FC = () => {
                 <div className="form-input-group">
                   <label><strong>Role</strong></label>
                   <select value={updateStaffRole} onChange={(e) => setUpdateStaffRole(e.target.value)}>{availableRoles.map(role => <option key={role} value={role}>{role}</option>)}</select>
-                </div>
-                <div className="form-input-group">
-                  <label><strong>Status</strong></label>
-                  <select value={updateStaffStatus} onChange={(e) => setUpdateStaffStatus(e.target.value)}>
-                    {statusOptions.map(status => <option key={status} value={status}>{status}</option>)}
-                  </select>
                 </div>
                 <div className="form-input-group availability-section">
                   <label><strong>Availability</strong></label>
@@ -2099,6 +2148,115 @@ const Staff: React.FC = () => {
             </div>
             <div className="modal-footer-v">
                <button className="btn-secondary-v" onClick={() => setSelectedHistoryDetail(null)}>Close Details</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* View Staff Modal */}
+      {selectedStaffForView && (
+        <div className="add-staff-overlay" onClick={() => setSelectedStaffForView(null)}>
+          <div className="view-staff-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="view-modal-header">
+              <div className="view-modal-banner"></div>
+              <button className="btn-close-view" onClick={() => setSelectedStaffForView(null)}><X size={20} /></button>
+              <div className="view-profile-header">
+                <div className="view-avatar-wrapper">
+                  {selectedStaffForView.img ? (
+                    <img src={selectedStaffForView.img} alt="" className="view-avatar" />
+                  ) : (
+                    <div className={`view-avatar-fallback ${getAvatarBg(selectedStaffForView.name)}`}>
+                      {selectedStaffForView.name?.charAt(0).toUpperCase()}
+                    </div>
+                  )}
+                  <span className={`status-indicator ${selectedStaffForView.status.toLowerCase().replace(' ', '-')}`}></span>
+                </div>
+                <div className="view-identity">
+                  <h2>{selectedStaffForView.name}</h2>
+                  <p>{selectedStaffForView.role} • Employee ID: #{selectedStaffForView.staffId}</p>
+                </div>
+              </div>
+            </div>
+
+            <div className="view-modal-body">
+              {isViewLoading ? (
+                <div className="view-loading">
+                  <div className="spinner"></div>
+                  <p>Fetching detailed profile...</p>
+                </div>
+              ) : (
+                <div className="view-details-grid">
+                  <div className="view-info-section">
+                    <h3><User size={16} /> Personal Information</h3>
+                    <div className="info-cards-container">
+                      <div className="info-mini-card">
+                        <label>Email Address</label>
+                        <strong>{selectedStaffForView.email}</strong>
+                      </div>
+                      <div className="info-mini-card">
+                        <label>Phone Number</label>
+                        <strong>{viewStaffDetails?.phoneNumber || 'Not provided'}</strong>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="view-info-section">
+                    <h3><Briefcase size={16} /> Employment Details</h3>
+                    <div className="info-cards-container">
+                      <div className="info-mini-card">
+                        <label>Current Status</label>
+                        <span className={`status-tag ${selectedStaffForView.status.toLowerCase().replace(' ', '-')}`}>
+                          {selectedStaffForView.status}
+                        </span>
+                      </div>
+                      <div className="info-mini-card">
+                        <label>Performance</label>
+                        <strong>{selectedStaffForView.perf || '98.5% Excellent'}</strong>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="view-info-section full-width">
+                    <h3><Clock size={16} /> Weekly Schedule</h3>
+                    <div className="view-schedule-grid">
+                      {viewStaffDetails?.shifts && viewStaffDetails.shifts.length > 0 ? (
+                        viewStaffDetails.shifts.map((sh: any, idx: number) => (
+                          <div key={idx} className="view-shift-item">
+                            <span className="shift-day">{sh.shiftDay}</span>
+                            <span className="shift-time">
+                              {(() => {
+                                const fmt = (t: any) => {
+                                  if (!t) return ''
+                                  let h = 0, m = '00'
+                                  if (Array.isArray(t)) { h = t[0]; m = String(t[1] || 0).padStart(2, '0') }
+                                  else if (typeof t === 'string') { const p = t.split(':'); h = parseInt(p[0]); m = p[1] || '00' }
+                                  const ampm = h >= 12 ? 'PM' : 'AM'
+                                  const h12 = h % 12 || 12
+                                  return `${h12}:${m} ${ampm}`
+                                }
+                                return `${fmt(sh.startTime)} - ${fmt(sh.endTime)}`
+                              })()}
+                            </span>
+                          </div>
+                        ))
+                      ) : (
+                        <p className="no-shifts">No shifts assigned for this employee.</p>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <div className="view-modal-footer">
+              <button className="btn-edit-direct" onClick={() => { 
+                const staff = selectedStaffForView;
+                setSelectedStaffForView(null);
+                openUpdateModal(staff);
+              }}>
+                Update Profile
+              </button>
+              <button className="btn-close-modal" onClick={() => setSelectedStaffForView(null)}>Close</button>
             </div>
           </div>
         </div>

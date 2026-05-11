@@ -100,12 +100,19 @@ export const apiCall = async (
       body: isFormData ? body : (body ? JSON.stringify(body) : undefined),
     })
 
-    const data = await response.json()
+    const responseText = await response.text()
+    let data: any = {}
+    
+    try {
+      data = responseText ? JSON.parse(responseText) : {}
+    } catch (e) {
+      data = { message: responseText }
+    }
 
     if (!response.ok) {
       throw {
         status: response.status,
-        message: data.message || 'API request failed',
+        message: data.message || `API request failed with status ${response.status}`,
         data,
       }
     }
@@ -130,10 +137,10 @@ export const apiCall = async (
 // Authentication API Functions
 // ========================================
 export const authAPI = {
-  login: async (identifier: string, password: string, role: string) => {
+  login: async (identifier: string, password: string) => {
     return apiCall(API_ENDPOINTS.AUTH.LOGIN, {
       method: 'POST',
-      body: { identifier, password, role },
+      body: { identifier, password },
       includeAuth: false,
     })
   },

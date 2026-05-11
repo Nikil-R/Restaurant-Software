@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 
+import com.restaurant.pos.Enum.DiscountType;
 import com.restaurant.pos.Enum.OrderStatus;
 import com.restaurant.pos.Enum.OrderType;
 import com.restaurant.pos.Enum.PaymentMethod;
@@ -20,7 +21,8 @@ public class OrderResponseDto {
     private String street;
     private String areaName;
     private Integer pincode;
-    private BigDecimal discount;
+    private BigDecimal discountValue; // raw number: 40 for 40%, or 100 for ₹100 flat
+    private DiscountType discountType;  // PERCENTAGE or FLAT
     private PaymentMethod paymentMethod;
     private Double totalAmount;
     private Double subTotal;
@@ -107,12 +109,20 @@ public class OrderResponseDto {
         this.pincode = pincode;
     }
 
-    public BigDecimal getDiscount() {
-        return discount;
+    public BigDecimal getDiscountValue() {
+        return discountValue;
     }
 
-    public void setDiscount(BigDecimal discount) {
-        this.discount = discount;
+    public void setDiscountValue(BigDecimal discountValue) {
+        this.discountValue = discountValue;
+    }
+
+    public DiscountType getDiscountType() {
+        return discountType;
+    }
+
+    public void setDiscountType(DiscountType discountType) {
+        this.discountType = discountType;
     }
 
     public PaymentMethod getPaymentMethod() {

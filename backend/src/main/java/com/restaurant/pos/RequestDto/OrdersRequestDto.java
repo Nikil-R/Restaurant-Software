@@ -3,6 +3,7 @@ package com.restaurant.pos.RequestDto;
 import java.math.BigDecimal;
 import java.util.List;
 
+import com.restaurant.pos.Enum.DiscountType;
 import com.restaurant.pos.Enum.OrderStatus;
 import com.restaurant.pos.Enum.OrderType;
 import com.restaurant.pos.Enum.PaymentMethod;
@@ -20,9 +21,11 @@ public class OrdersRequestDto {
 	private String area_name;
 	private Integer pincode;
 	private PaymentMethod paymentMethod;
-	private BigDecimal discount;
+	private BigDecimal discount; // the raw value (40 for 40%, or 100 for ₹100 flat)
+	private DiscountType discountType; // PERCENTAGE or FLAT
 	private OrderStatus orderStatus;
 	private List<OrderItemRequestDto> orderItemReqdtos;
+	private List<OrderPaymentRequestDto> payments;
 
 	public OrderType getOrderType() {
 		return orderType;
@@ -112,6 +115,14 @@ public class OrdersRequestDto {
 		this.discount = discount;
 	}
 
+	public DiscountType getDiscountType() {
+		return discountType;
+	}
+
+	public void setDiscountType(DiscountType discountType) {
+		this.discountType = discountType;
+	}
+
 	public OrderStatus getOrderStatus() {
 		return orderStatus;
 	}
@@ -126,6 +137,14 @@ public class OrdersRequestDto {
 
 	public void setOrderItemReqdtos(List<OrderItemRequestDto> orderItemReqdtos) {
 		this.orderItemReqdtos = orderItemReqdtos;
+	}
+
+	public List<OrderPaymentRequestDto> getPayments() {
+		return payments;
+	}
+
+	public void setPayments(List<OrderPaymentRequestDto> payments) {
+		this.payments = payments;
 	}
 
 }

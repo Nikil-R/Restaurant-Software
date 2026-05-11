@@ -7,6 +7,7 @@ import com.restaurant.pos.RequestDto.StaffUpdateRequestDto;
 import com.restaurant.pos.ResponseDto.StaffListResponseDto;
 import com.restaurant.pos.ResponseDto.StaffResponseWithMessageDto;
 import com.restaurant.pos.ResponseDto.StaffSingleResponseDto;
+import com.restaurant.pos.entity.Staff;
 
 public interface IStaffService {
 
@@ -27,4 +28,8 @@ public interface IStaffService {
 
 	// PATCH — update profile picture (upload to S3, save URL in DB)
 	StaffResponseWithMessageDto updateProfilePicture(Integer staffId, MultipartFile file);
+
+	void updateStaffStatus(Staff staff);
+
+	void calculateAndSetStatus(Staff staff);
 }

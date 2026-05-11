@@ -1,6 +1,7 @@
 package com.restaurant.pos.Iservice.impl;
 //added the dateType of BEGdecimal in orderentity for dicount 
 import java.math.BigDecimal;
+import com.restaurant.pos.RequestDto.OrderPaymentRequestDto;
 import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.List;
@@ -9,10 +10,11 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import com.restaurant.pos.CustomException.DineInTableIsNotFoundException;
+import com.restaurant.pos.CustomException.DineInTableNotSelectedException;
 import com.restaurant.pos.CustomException.FoodItemNotFoundException;
 import com.restaurant.pos.CustomException.OrderItemNotFoundException;
 import com.restaurant.pos.CustomException.PaymentNotDoneException;
-import com.restaurant.pos.CustomException.TableAlreadyOccupiedException;
+import com.restaurant.pos.Enum.DiscountType;
 import com.restaurant.pos.Enum.OrderType;
 import com.restaurant.pos.Iservice.IOrdersService;
 import com.restaurant.pos.RequestDto.OrderItemRequestDto;
@@ -30,6 +32,10 @@ import com.restaurant.pos.entity.Orders;
 import com.restaurant.pos.repository.DineIn_Repository;
 import com.restaurant.pos.repository.FoodItemRepository;
 import com.restaurant.pos.repository.OrdersRepository;
+import com.restaurant.pos.repository.OrderPaymentRepository;
+import com.restaurant.pos.entity.OrderPayment;
+import com.restaurant.pos.Enum.PaymentMethod;
+import com.restaurant.pos.Enum.OrderStatus;
 import org.springframework.beans.factory.annotation.Value;
 
 @Service
@@ -39,17 +45,19 @@ public class OrdersServiceImpl implements IOrdersService {
 	private OrdersRepository ordersRepo;
 	private DineIn_Repository dineInRepo;
 	private FoodItemRepository foodItemRepo;
+	private OrderPaymentRepository orderPaymentRepo;
 
 	@Value("${tax.percentage:0.0}")
 	private Double taxPercentage;
 
 	@Autowired
 	public OrdersServiceImpl(ModelMapper modelMapper, OrdersRepository ordersRepo, DineIn_Repository dineInRepo,
-			FoodItemRepository foodItemRepo) {
+			FoodItemRepository foodItemRepo, OrderPaymentRepository orderPaymentRepo) {
 		this.modelMapper = modelMapper;
 		this.ordersRepo = ordersRepo;
 		this.dineInRepo = dineInRepo;
 		this.foodItemRepo = foodItemRepo;
+		this.orderPaymentRepo = orderPaymentRepo;
 	}
 
 	@Override
@@ -60,12 +68,16 @@ public class OrdersServiceImpl implements IOrdersService {
 		order.setPhoneNumber(orderRequestDto.getPhoneNumber());
 
 		if (orderRequestDto.getOrderType() == OrderType.DINE_IN) {
-			if (orderRequestDto.getDineInId() != null) {
-				DineIn dineEntity = dineInRepo.findById(orderRequestDto.getDineInId())
-						.orElseThrow(() -> new DineInTableIsNotFoundException(
-								"DINE_table Not found: " + orderRequestDto.getDineInId() + " Try to add other DINETable"));
-				order.setDineIn(dineEntity);
+			// If table selection is required (dineInId sent from frontend), validate it
+			if (orderRequestDto.getDineInId() == null) {
+				// Table selection is ON in frontend but none selected
+				throw new DineInTableNotSelectedException(
+						"Please select a Dine-In table first before adding items to the order.");
 			}
+			DineIn dineEntity = dineInRepo.findById(orderRequestDto.getDineInId())
+					.orElseThrow(() -> new DineInTableIsNotFoundException(
+							"DINE_table Not found: " + orderRequestDto.getDineInId() + " Try to add other DINETable"));
+			order.setDineIn(dineEntity);
 		} else if (orderRequestDto.getOrderType() == OrderType.DELIVERY) {
 			order.setPincode(orderRequestDto.getPincode());
 			order.setHouseNo(orderRequestDto.getHouseNo());
@@ -123,40 +135,96 @@ public class OrdersServiceImpl implements IOrdersService {
 
 		order.setPaymentMethod(orderRequestDto.getPaymentMethod());
 
-		// Financial calculations using BigDecimal for precision
-		BigDecimal bdSubTotal = BigDecimal.valueOf(subTotal);
+		// ── Discount Calculation ────────────────────────────────────────────────
+		BigDecimal bdSubTotal = BigDecimal.valueOf(subTotal); // Financial precision starts here
+		BigDecimal discountValue = orderRequestDto.getDiscount();
+		DiscountType discountType = orderRequestDto.getDiscountType();
 
-		// Handle Discount safely
-		BigDecimal discountInWholeNumber = orderRequestDto.getDiscount();
-		if (discountInWholeNumber == null) {
-			discountInWholeNumber = BigDecimal.ZERO;
+		if (discountValue == null) {
+			discountValue = BigDecimal.ZERO;
+		}
+		if (discountType == null) {
+			discountType = DiscountType.PERCENTAGE; // default fallback
 		}
 
-		// Cap discount at 100% to prevent negative totals
-		if (discountInWholeNumber.compareTo(BigDecimal.valueOf(100)) > 0) {
-			discountInWholeNumber = BigDecimal.valueOf(100);
+		BigDecimal discountAmount;
+
+		if (discountType == DiscountType.PERCENTAGE) {
+			// Cap at 100% to avoid negative totals
+			if (discountValue.compareTo(BigDecimal.valueOf(100)) > 0) {
+				discountValue = BigDecimal.valueOf(100);
+			}
+			// e.g. 40 → 0.40 → multiply by subtotal
+			BigDecimal discountRate = discountValue.divide(BigDecimal.valueOf(100), 4, RoundingMode.HALF_UP);
+			discountAmount = bdSubTotal.multiply(discountRate).setScale(2, RoundingMode.HALF_UP);
+		} else {
+			// FLAT: discountValue is direct rupee amount (e.g. 100 means ₹100 off)
+			// Cap flat discount so it doesn't exceed the subtotal
+			if (discountValue.compareTo(bdSubTotal) > 0) {
+				discountValue = bdSubTotal;
+			}
+			discountAmount = discountValue.setScale(2, RoundingMode.HALF_UP);
 		}
 
-		BigDecimal discountPercen = discountInWholeNumber.divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
-		BigDecimal discountAmount = bdSubTotal.multiply(discountPercen);
-
-		// Subtract discount and ensure it doesn't go below zero
+		// Subtract discount from subtotal
 		BigDecimal discountedSubTotal = bdSubTotal.subtract(discountAmount);
 		if (discountedSubTotal.compareTo(BigDecimal.ZERO) < 0) {
 			discountedSubTotal = BigDecimal.ZERO;
 		}
 
-		// Calculate Tax ON THE DISCOUNTED SUBTOTAL!
+		// Calculate Tax ON THE DISCOUNTED SUBTOTAL
 		BigDecimal bdTaxPercentage = BigDecimal.valueOf(this.taxPercentage);
-		BigDecimal bdTaxAmount = discountedSubTotal.multiply(bdTaxPercentage).divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
+		BigDecimal bdTaxAmount = discountedSubTotal.multiply(bdTaxPercentage)
+				.divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
 
-		BigDecimal bdGrandTotal = discountedSubTotal.add(bdTaxAmount); // discountedSubTotal + taxAmount
+		BigDecimal bdGrandTotal = discountedSubTotal.add(bdTaxAmount);
 
-		order.setDiscount(discountInWholeNumber);
+		order.setDiscountValue(discountValue);
+		order.setDiscountType(discountType);
 		order.setTotalAmount(bdGrandTotal.doubleValue());
 		order.setTotalTax(bdTaxAmount.doubleValue());
 		order.setTaxPercentage(this.taxPercentage);
-		order.setStatus(orderRequestDto.getOrderStatus());
+		
+		// Logic for SPLIT payment and OrderStatus mapping
+		if (orderRequestDto.getPaymentMethod() == PaymentMethod.SPLIT) {
+			List<OrderPaymentRequestDto> paymentDtos = orderRequestDto.getPayments();
+			if (paymentDtos == null || paymentDtos.isEmpty()) {
+				throw new PaymentNotDoneException("Split payment details missing");
+			}
+
+			double totalPaid = paymentDtos.stream().mapToDouble(p -> p.getAmount()).sum();
+			// Rounding to 2 decimal places to avoid precision issues
+			double roundedPaid = Math.round(totalPaid * 100.0) / 100.0;
+			double roundedGrandTotal = Math.round(bdGrandTotal.doubleValue() * 100.0) / 100.0;
+
+			if (roundedPaid < roundedGrandTotal) {
+				double remaining = Math.round((roundedGrandTotal - roundedPaid) * 100.0) / 100.0;
+				throw new PaymentNotDoneException(
+						"Underpayment: Paid ₹" + roundedPaid + " but total is ₹" + roundedGrandTotal
+						+ ". Remaining ₹" + remaining + " still needs to be paid.");
+			}
+
+			if (roundedPaid > roundedGrandTotal) {
+				double excess = Math.round((roundedPaid - roundedGrandTotal) * 100.0) / 100.0;
+				throw new PaymentNotDoneException(
+						"Overpayment: Paid ₹" + roundedPaid + " but total is ₹" + roundedGrandTotal
+						+ ". Please reduce payment by ₹" + excess + ".");
+			}
+
+			List<OrderPayment> orderPayments = new ArrayList<>();
+			for (OrderPaymentRequestDto pDto : paymentDtos) {
+				OrderPayment op = new OrderPayment();
+				op.setPaymentMethod(pDto.getMethod());
+				op.setAmount(pDto.getAmount());
+				op.setOrder(order);
+				orderPayments.add(op);
+			}
+			order.setPayments(orderPayments);
+			order.setStatus(OrderStatus.PAID); // Automatically mark as PAID for split
+		} else {
+			// For non-split payments, use the status provided in the request
+			order.setStatus(orderRequestDto.getOrderStatus());
+		}
 
 		ordersRepo.save(order);
 
@@ -191,7 +259,8 @@ public class OrdersServiceImpl implements IOrdersService {
 		dto.setStreet(order.getStreet());
 		dto.setAreaName(order.getAreaName());
 		dto.setPincode(order.getPincode());
-		dto.setDiscount(order.getDiscount());
+		dto.setDiscountValue(order.getDiscountValue());
+		dto.setDiscountType(order.getDiscountType());
 		dto.setPaymentMethod(order.getPaymentMethod());
 		dto.setTotalAmount(order.getTotalAmount());
 		dto.setSubTotal(order.getSubTotal());
@@ -218,6 +287,50 @@ public class OrdersServiceImpl implements IOrdersService {
 		}
 
 		return dto;
+	}
+
+	@Override
+	@Transactional
+	public OrdersMessResponseDto processPayment(Integer orderId, List<com.restaurant.pos.RequestDto.OrderPaymentRequestDto> paymentDtos) {
+		Orders order = ordersRepo.findById(orderId)
+				.orElseThrow(() -> new RuntimeException("Order not found with ID: " + orderId));
+
+		if (order.getStatus() == OrderStatus.PAID) {
+			throw new RuntimeException("This order is already PAID.");
+		}
+
+		if (paymentDtos == null || paymentDtos.isEmpty()) {
+			throw new PaymentNotDoneException("Payment details are missing.");
+		}
+
+		double totalPaid = paymentDtos.stream().mapToDouble(p -> p.getAmount()).sum();
+		double roundedPaid = Math.round(totalPaid * 100.0) / 100.0;
+		double roundedGrandTotal = Math.round(order.getTotalAmount() * 100.0) / 100.0;
+
+		if (roundedPaid < roundedGrandTotal) {
+			double remaining = Math.round((roundedGrandTotal - roundedPaid) * 100.0) / 100.0;
+			throw new PaymentNotDoneException("Total Paid: " + roundedPaid + ". Remaining balance to be paid: " + remaining);
+		}
+
+		List<OrderPayment> orderPayments = new ArrayList<>();
+		for (com.restaurant.pos.RequestDto.OrderPaymentRequestDto pDto : paymentDtos) {
+			OrderPayment op = new OrderPayment();
+			op.setPaymentMethod(pDto.getMethod());
+			op.setAmount(pDto.getAmount());
+			op.setOrder(order);
+			orderPayments.add(op);
+		}
+		
+		order.setPayments(orderPayments);
+		order.setPaymentMethod(PaymentMethod.SPLIT);
+		order.setStatus(OrderStatus.PAID);
+		
+		ordersRepo.save(order);
+
+		OrdersMessResponseDto response = new OrdersMessResponseDto();
+		response.setMessage("Payment processed successfully. Order is now PAID.");
+		response.setStatusCode(200);
+		return response;
 	}
 
 }
