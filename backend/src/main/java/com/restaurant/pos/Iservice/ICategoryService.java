@@ -16,4 +16,6 @@ public interface ICategoryService {
     
     CategoryResponseWithMessDto updDisplayOrder(Integer categoryID,Integer displayOrder);
     
+    CategoryResponseWithMessDto marksOutofStock(Integer categoryID,Boolean flag);
+    
 }

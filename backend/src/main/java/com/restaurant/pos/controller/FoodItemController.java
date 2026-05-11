@@ -67,7 +67,7 @@ public class FoodItemController {
      * Inventory toggle – marks a food item as OUT OF STOCK by setting stockQuantity = 0.
      * Frontend calls: PATCH /api/v1/food-items/{id}/out-of-stock
      */
-    @PatchMapping("/{id}/out-of-stock")
+    @PatchMapping("/{id}")
     public ResponseEntity<FoodItemResponseWithMessDto> markOutOfStock(
             @PathVariable Integer id) {
         return new ResponseEntity<>(

@@ -64,4 +64,10 @@ public class CategoryController {
 			@PathVariable Integer displayOrder) {
 		return new ResponseEntity<>(categoryService.updDisplayOrder(id, displayOrder), HttpStatus.OK);
 	}
+	
+	@PatchMapping("/availability/{categoryID}/{isActive}")
+	public ResponseEntity<CategoryResponseWithMessDto> updateMarksNotAvaibleCategory(@PathVariable Integer categoryID,@PathVariable Boolean isActive) {
+		return new ResponseEntity<CategoryResponseWithMessDto>(categoryService.marksOutofStock(categoryID, isActive),HttpStatus.OK);
+	}
+	
 }

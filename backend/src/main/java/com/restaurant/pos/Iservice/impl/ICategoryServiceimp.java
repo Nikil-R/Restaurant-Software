@@ -92,7 +92,8 @@ public class ICategoryServiceimp implements ICategoryService {
 		if (categoryDto.getIsActive() != null)
 			existingCategory.setIsActive(categoryDto.getIsActive());
 
-		if (categoryDto.getDisplayOrder() != null && !categoryDto.getDisplayOrder().equals(existingCategory.getDisplayOrder())) {
+		if (categoryDto.getDisplayOrder() != null
+				&& !categoryDto.getDisplayOrder().equals(existingCategory.getDisplayOrder())) {
 			// Check DB — does this new displayOrder already exist?
 			if (categoryRepository.existsByDisplayOrder(categoryDto.getDisplayOrder())) {
 				throw new CategoryNotFoundException("Display order " + categoryDto.getDisplayOrder()
@@ -114,8 +115,10 @@ public class ICategoryServiceimp implements ICategoryService {
 		Category category = categoryRepository.findById(id)
 				.orElseThrow(() -> new CategoryNotFoundException("Category not found with ID: " + id));
 
-		if (category.getFoodItems() != null && category.getFoodItems().stream().anyMatch(f -> !Boolean.FALSE.equals(f.getIsActive()))) {
-			throw new CategoryHasFoodItemsException("Cannot delete this category because it contains active food items. Please delete all food items first.");
+		if (category.getFoodItems() != null
+				&& category.getFoodItems().stream().anyMatch(f -> !Boolean.FALSE.equals(f.getIsActive()))) {
+			throw new CategoryHasFoodItemsException(
+					"Cannot delete this category because it contains active food items. Please delete all food items first.");
 		}
 
 		category.setIsActive(false);
@@ -131,10 +134,10 @@ public class ICategoryServiceimp implements ICategoryService {
 	@Override
 	public CategoryResponseWithMessDto updDisplayOrder(Integer categoryID, Integer newOrder) {
 		Category targetCategory = categoryRepository.findById(categoryID)
-				.orElseThrow(()-> new CategoryNotFoundException("Category not found with ID: " + categoryID));
-		
+				.orElseThrow(() -> new CategoryNotFoundException("Category not found with ID: " + categoryID));
+
 		Integer oldOrder = targetCategory.getDisplayOrder();
-		
+
 		if (oldOrder != null && oldOrder.equals(newOrder)) {
 			CategoryResponseWithMessDto response = new CategoryResponseWithMessDto();
 			response.setMessage("DisplayOrder successfully Updated");
@@ -144,7 +147,7 @@ public class ICategoryServiceimp implements ICategoryService {
 
 		List<Category> allDB = categoryRepository.findAll();
 		List<Category> allCategories = new ArrayList<>();
-		
+
 		boolean needsGhostCleanup = false;
 		for (Category c : allDB) {
 			if (Boolean.FALSE.equals(c.getIsActive())) {
@@ -160,7 +163,7 @@ public class ICategoryServiceimp implements ICategoryService {
 		if (needsGhostCleanup) {
 			categoryRepository.saveAllAndFlush(allDB); // nullifies ghost entries
 		}
-		
+
 		allCategories.sort((c1, c2) -> {
 			int o1 = c1.getDisplayOrder() == null ? Integer.MAX_VALUE : c1.getDisplayOrder();
 			int o2 = c2.getDisplayOrder() == null ? Integer.MAX_VALUE : c2.getDisplayOrder();
@@ -181,11 +184,34 @@ public class ICategoryServiceimp implements ICategoryService {
 			allCategories.get(i).setDisplayOrder(i + 1);
 		}
 		categoryRepository.saveAll(allCategories);
-		
+
 		CategoryResponseWithMessDto categoryResponseWithMessDto = new CategoryResponseWithMessDto();
 		categoryResponseWithMessDto.setMessage("DisplayOrder successfully Updated and Auto-Shifted");
 		categoryResponseWithMessDto.setStatus(200);
 		return categoryResponseWithMessDto;
+	}
+
+	@Override // can be reused for both in n out
+	public CategoryResponseWithMessDto marksOutofStock(Integer categoryID, Boolean flag) {
+		Category categoryEntity = categoryRepository.findById(categoryID)
+				.orElseThrow(() -> new CategoryNotFoundException("Category not found"));
+		// update for both true and false
+		categoryEntity.setIsActive(flag);
+		List<FoodItem> categoryFoodItems = categoryEntity.getFoodItems();
+		
+		for (FoodItem foodItem : categoryFoodItems) {
+			foodItem.setIsActive(flag);
+		}
+		
+		categoryRepository.save(categoryEntity);
+		CategoryResponseWithMessDto responseDto = new CategoryResponseWithMessDto();
+		if (flag == false) {
+			responseDto.setMessage(categoryEntity.getName() + " Category & Associted FoodItem is Marked As Not Available");
+		} else {
+			responseDto.setMessage(categoryEntity.getName() + " Category Associted FoodItem is Available");
+		}
+		responseDto.setStatus(200);
+		return responseDto;
 	}
 
 }
