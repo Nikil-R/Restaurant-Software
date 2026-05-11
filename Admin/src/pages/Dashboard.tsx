@@ -211,13 +211,16 @@ const Dashboard: React.FC = () => {
   const [selectedTable, setSelectedTable] = useState<TableItem | null>(null)
 
   // Profile Data
-  const storedUser = JSON.parse(localStorage.getItem('user') || '{}')
-
-const [profileData, setProfileData] = useState({
-  name: storedUser.name || 'Admin',
-  role: storedUser.role || 'Manager',
-  email: storedUser.name || ''
+  const [profileData, setProfileData] = useState(() => {
+  const stored = localStorage.getItem('userData')
+  const user = stored ? JSON.parse(stored) : null
+  return {
+    name: user?.email || user?.name || 'Admin',
+    role: user?.role || 'Admin',
+    email: user?.email || 'admin@gmail.com',
+  }
 })
+  const [editProfileData, setEditProfileData] = useState(profileData)
 
   // Form entries
   const [customerName, setCustomerName] = useState('')
@@ -359,7 +362,7 @@ const [profileData, setProfileData] = useState({
             >
               <div className="db-user-avatar">SJ</div>
               <div className="db-user-info">
-                <div className="db-user-name">{profileData.name}</div>
+                <div className="db-user-name">{profileData.email}</div>
                 <div className="db-user-role">{profileData.role}</div>
               </div>
               <ChevronDownIcon />

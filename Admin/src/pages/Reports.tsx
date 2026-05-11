@@ -33,7 +33,10 @@ interface SalesTableItem {
   revenue: string
   trend: number
 }
-
+const storedUser = JSON.parse(localStorage.getItem('userData') || '{}')
+const userEmail = storedUser?.email || 'admin@gmail.com'
+const userRole = storedUser?.role || 'Admin'
+const userInitials = userEmail.slice(0, 2).toUpperCase()
 const Reports: React.FC = () => {
   const { isDark } = useTheme()
   const [activeTab, setActiveTab] = useState('overview')
@@ -136,12 +139,15 @@ const Reports: React.FC = () => {
           <button className="rep-notification-btn" aria-label="Notifications">
             <Bell size={18} />
           </button>
-          <div className="rep-user-menu">
-            <div className="rep-user-avatar">SJ</div>
-            <div className="rep-user-info">
-              <div className="rep-user-name">Sarah Jenkins</div>
-              <div className="rep-user-role">Manager - Main Branch</div>
-            </div>
+          <div className="db-dropdown-container">
+            <button className="pos-user-pill" type="button">
+  <div className="pos-user-avatar">{userInitials}</div>
+  <div className="pos-user-info">
+    <div className="pos-user-name">{userEmail}</div>
+    <div className="pos-user-role">{userRole}</div>
+  </div>
+              <ChevronDown size={14} />
+            </button>
           </div>
         </div>
       </div>

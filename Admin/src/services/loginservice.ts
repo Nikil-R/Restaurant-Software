@@ -195,7 +195,7 @@ class LoginService {
       JSON.stringify({
         id: user.id,
         email: user.email,
-        name: user.name,
+        name: user.email,
         role: user.role,
         avatarUrl: user.avatarUrl,
         initials: user.initials,

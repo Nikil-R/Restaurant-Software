@@ -901,25 +901,21 @@ const Staff: React.FC = () => {
           </button>
           <div className="db-dropdown-container" ref={userMenuRef}>
             <button
-              className="db-user-pill"
-              type="button"
-              onClick={() => setIsUserMenuOpen(!isUserMenuOpen)}
-            >
-              <div className="db-user-avatar">
-                {(() => {
-                  const user = JSON.parse(localStorage.getItem('user') || '{}');
-                  const name = user.name || 'User';
-                  return name.split(' ').map((n: string) => n[0]).join('').toUpperCase().substring(0, 2);
-                })()}
-              </div>
-              <div className="db-user-info">
-                <div className="db-user-name">
-                  {JSON.parse(localStorage.getItem('user') || '{}').name || 'Admin User'}
-                </div>
-                <div className="db-user-role">{userRole.replace(/_/g, ' ')} · Main Branch</div>
-              </div>
-              <ChevronDown size={14} />
-            </button>
+  className="pos-user-pill"
+  type="button"
+  onClick={() => setIsUserMenuOpen(!isUserMenuOpen)}
+>
+  <div className="pos-user-avatar">
+    {(JSON.parse(localStorage.getItem('userData') || '{}')?.email || 'admin@gmail.com').slice(0, 2).toUpperCase()}
+  </div>
+  <div className="pos-user-info">
+    <div className="pos-user-name">
+      {JSON.parse(localStorage.getItem('userData') || '{}')?.email || 'admin@gmail.com'}
+    </div>
+    <div className="pos-user-role">{JSON.parse(localStorage.getItem('userData') || '{}')?.role || 'Admin'}</div>
+  </div>
+  <ChevronDown size={14} />
+</button>
             {isUserMenuOpen && (
               <div className="pos-user-dropdown" role="menu">
                 <button type="button" onClick={handleProfile}>Profile</button>

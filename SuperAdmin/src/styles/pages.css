@@ -1,0 +1,41 @@
+.sa-page {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.sa-page__header {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.sa-page__title {
+  margin: 0;
+  font-size: 26px;
+  font-weight: 800;
+  letter-spacing: -0.3px;
+  color: var(--sa-text);
+}
+
+.sa-page__sub {
+  margin: 0;
+  color: var(--sa-text-muted);
+  font-size: 14px;
+}
+
+.sa-page__panel {
+  background: var(--sa-surface);
+  border: 1px solid var(--sa-border);
+  border-radius: var(--sa-radius);
+  padding: 40px 24px;
+  box-shadow: var(--sa-shadow);
+  text-align: center;
+}
+
+.sa-page__empty {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--sa-text-muted);
+}

@@ -1,0 +1,242 @@
+/* =================================================================
+   SuperAdmin · Layout
+   Palette mirrors Admin (Restaurant-POS), applied with a different
+   visual language: floating sidebar, transparent topbar, mesh background.
+   ================================================================= */
+
+:root {
+  /* Navy family (from Admin sidebar gradient) */
+  --sa-navy-900: #070e1a;
+  --sa-navy-800: #072141;
+  --sa-navy-700: #0d2f5a;
+  --sa-navy-600: #174672;
+  --sa-navy-500: #1e293b;
+
+  /* Accent blues */
+  --sa-accent: #0f6bdc;
+  --sa-accent-strong: #2563eb;
+  --sa-accent-dark: #0a4f9d;
+  --sa-accent-light: #eff6ff;
+  --sa-accent-tint: rgba(15, 107, 220, 0.10);
+
+  /* Text */
+  --sa-text: #0f172a;
+  --sa-text-soft: #1b2b3c;
+  --sa-text-muted: #64748b;
+  --sa-text-dim: #94a3b8;
+
+  /* Surfaces & background */
+  --sa-bg: #ecf2f8;
+  --sa-bg-soft: #f8fafc;
+  --sa-surface: #ffffff;
+  --sa-surface-alt: #f9fcff;
+
+  /* Borders */
+  --sa-border: #e2e8f0;
+  --sa-border-soft: #dce7f2;
+
+  /* Status */
+  --sa-success: #10b981;
+  --sa-success-strong: #059669;
+  --sa-warning: #d97706;
+  --sa-danger: #dc2626;
+
+  /* Radii */
+  --sa-radius: 16px;
+  --sa-radius-sm: 10px;
+  --sa-radius-pill: 999px;
+
+  /* Shadows */
+  --sa-shadow-sm: 0 1px 3px rgba(7, 33, 65, 0.06), 0 1px 2px rgba(7, 33, 65, 0.04);
+  --sa-shadow: 0 12px 28px rgba(7, 33, 65, 0.08);
+  --sa-shadow-lg: 0 24px 60px rgba(7, 33, 65, 0.16);
+
+  /* Mesh background blobs */
+  --sa-mesh-1: rgba(15, 107, 220, 0.06);
+  --sa-mesh-2: rgba(7, 33, 65, 0.08);
+}
+
+* {
+  box-sizing: border-box;
+  font-family: 'Manrope', 'Segoe UI', Tahoma, sans-serif;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: var(--sa-bg);
+  color: var(--sa-text);
+  -webkit-font-smoothing: antialiased;
+}
+
+button {
+  font-family: inherit;
+  cursor: pointer;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+/* ----- Shell: floating sidebar with margin around it ----- */
+.sa-layout {
+  display: flex;
+  gap: 16px;
+  padding: 16px;
+  min-height: 100vh;
+  background: var(--sa-bg);
+  background-image:
+    radial-gradient(1200px 600px at 0% -10%, var(--sa-mesh-1), transparent 60%),
+    radial-gradient(900px 500px at 110% 110%, var(--sa-mesh-2), transparent 55%);
+}
+
+.sa-main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* ----- Topbar: transparent, sits above content ----- */
+.sa-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 4px 6px 22px;
+}
+
+.sa-topbar__crumb {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 1.4px;
+  text-transform: uppercase;
+  color: var(--sa-text-muted);
+}
+
+.sa-topbar__crumb-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--sa-accent);
+  box-shadow: 0 0 0 4px var(--sa-accent-tint);
+}
+
+.sa-topbar__actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.sa-topbar__theme-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 14px;
+  background: var(--sa-surface);
+  border: 1px solid var(--sa-border);
+  border-radius: var(--sa-radius-pill);
+  color: var(--sa-text);
+  font-size: 13px;
+  font-weight: 600;
+  box-shadow: var(--sa-shadow-sm);
+  transition: transform 0.15s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+}
+
+.sa-topbar__theme-btn:hover {
+  transform: translateY(-1px);
+  box-shadow: var(--sa-shadow);
+  border-color: var(--sa-border-soft);
+}
+
+.sa-topbar__user {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 16px 5px 5px;
+  background: var(--sa-surface);
+  border: 1px solid var(--sa-border);
+  border-radius: var(--sa-radius-pill);
+  box-shadow: var(--sa-shadow-sm);
+}
+
+.sa-topbar__avatar {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: linear-gradient(160deg, var(--sa-navy-700), var(--sa-navy-600));
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.4px;
+}
+
+.sa-topbar__user-name {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--sa-text);
+}
+
+.sa-main__content {
+  flex: 1;
+  min-width: 0;
+}
+
+/* ----- Dark theme ----- */
+.sa-layout--dark {
+  --sa-text: #f8fafc;
+  --sa-text-soft: #e6ecf5;
+  --sa-text-muted: #cbd5e1;
+  --sa-text-dim: #94a3b8;
+
+  --sa-bg: #070e1a;
+  --sa-bg-soft: #0f172a;
+  --sa-surface: #1e293b;
+  --sa-surface-alt: #16233d;
+  --sa-accent: #3b82f6;
+  --sa-accent-strong: #60a5fa;
+  --sa-accent-dark: #2563eb;
+  --sa-accent-light: rgba(59, 130, 246, 0.15);
+  --sa-accent-tint: rgba(59, 130, 246, 0.18);
+
+  --sa-border: #334155;
+  --sa-border-soft: #1f2a44;
+
+  --sa-mesh-1: rgba(59, 130, 246, 0.10);
+  --sa-mesh-2: rgba(255, 255, 255, 0.04);
+
+  --sa-shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.30);
+  --sa-shadow: 0 12px 28px rgba(0, 0, 0, 0.40);
+  --sa-shadow-lg: 0 24px 60px rgba(0, 0, 0, 0.55);
+
+  color: var(--sa-text);
+}
+
+/* ----- Responsive ----- */
+@media (max-width: 880px) {
+  .sa-layout {
+    flex-direction: column;
+    padding: 0;
+    gap: 0;
+  }
+
+  .sa-topbar {
+    padding: 16px;
+  }
+
+  .sa-main__content {
+    padding: 0 16px 16px;
+  }
+}
