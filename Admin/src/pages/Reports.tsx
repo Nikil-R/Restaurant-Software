@@ -1,5 +1,6 @@
 import React, { useState } from 'react'
-import { CreditCard, Banknote, Wallet, Smartphone, BarChart3, Calendar, Clock, FileText, Bell, ChevronDown } from 'lucide-react'
+import { CreditCard, Banknote, Wallet, Smartphone, BarChart3, Calendar, Clock, FileText, Bell, ChevronDown, Settings } from 'lucide-react'
+import { useNavigate } from 'react-router-dom'
 import { useTheme } from '../layouts/DashboardLayout'
 import DailySales from './DailySales'
 import MonthlySales from './MonthlySales'
@@ -39,6 +40,7 @@ const userRole = storedUser?.role || 'Admin'
 const userInitials = userEmail.slice(0, 2).toUpperCase()
 const Reports: React.FC = () => {
   const { isDark } = useTheme()
+  const navigate = useNavigate()
   const [activeTab, setActiveTab] = useState('overview')
   const [activeSalesSubTab, setActiveSalesSubTab] = useState('daily')
 
@@ -138,6 +140,9 @@ const Reports: React.FC = () => {
         <div className="rep-header-right">
           <button className="rep-notification-btn" aria-label="Notifications">
             <Bell size={18} />
+          </button>
+          <button className="rep-notification-btn" aria-label="Settings" onClick={() => navigate('/dashboard/settings')}>
+            <Settings size={18} />
           </button>
           <div className="db-dropdown-container">
             <button className="pos-user-pill" type="button">

@@ -4,8 +4,9 @@ import {
   MoreHorizontal, Edit2, Trash, PackagePlus, ArrowLeft, ArrowUpRight,
   ArrowDownRight, Minus, RefreshCw, Trash2, Wallet, SlidersHorizontal,
   ChevronDown, Bell, LayoutDashboard, Filter, Upload, ImageIcon,
-  Users, ChevronRight, UtensilsCrossed, X, GripVertical, CheckCircle, AlertCircle
+  Users, ChevronRight, UtensilsCrossed, X, GripVertical, CheckCircle, AlertCircle, Settings
 } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 import '../styles/inventory.css';
 import '../styles/dashboard-new.css'; // Import dashboard styles for the header
 import { categoryService, CategoryType } from '../services/categoryService';
@@ -156,7 +157,8 @@ const userRole = storedUser?.role || 'Admin'
 const userInitials = userEmail.slice(0, 2).toUpperCase()
 /* ═══════════════ Component ═══════════════ */
 const Inventory: React.FC = () => {
-  /* ── State ── */
+ /* ── State ── */
+  const navigate = useNavigate();
   const [view, setView]                 = useState<'list' | 'add'>('list');
   const [editingId, setEditingId]       = useState<number | null>(null);
   const [activeTab, setActiveTab]       = useState('Stock Overview');
@@ -1354,6 +1356,7 @@ const Inventory: React.FC = () => {
         </div>
         <div className="db-header-right">
           <button className="db-bell-btn" type="button" aria-label="Notifications"><Bell size={18} /></button>
+          <button className="db-bell-btn" type="button" aria-label="Settings" onClick={() => navigate('/dashboard/settings')}><Settings size={18} /></button>
           <div className="db-dropdown-container" ref={userMenuRef}>
          <button className="pos-user-pill" type="button" onClick={() => setShowUserMenu(p => !p)}>
   <div className="pos-user-avatar">{userInitials}</div>

@@ -9,7 +9,8 @@ import {
   MessageCircle,
   CreditCard,
   MessageSquare,
-  ChevronDown
+  ChevronDown,
+  Settings
 } from 'lucide-react'
 
 interface IntegrationItem {
@@ -233,16 +234,28 @@ const userInitials = profileData.email.slice(0, 2).toUpperCase()
           <div className="integration-dropdown-container">
             <button
               type="button"
+              className="integration-header-icon"
+              aria-label="Settings"
+              onClick={() => navigate('/dashboard/settings')}
+            >
+              <Settings size={18} />
+            </button>
+          </div>
+          <div className="integration-dropdown-container">
+            <button
+              type="button"
               className="integration-user-pill"
               onClick={() => { setIsAdminMenuOpen(!isAdminMenuOpen); setIsBellMenuOpen(false) }}
             >
+
               className="pos-user-pill"
 ...
-<div className="pos-user-avatar">{userInitials}</div>
-<div className="pos-user-info">
-  <div className="pos-user-name">{profileData.email}</div>
-  <div className="pos-user-role">{profileData.role}</div>
-</div>
+
+              <div className="pos-user-avatar">{userInitials}</div>
+              <div className="pos-user-info">
+                <div className="pos-user-name">{profileData.email}</div>
+                <div className="pos-user-role">{profileData.role}</div>
+              </div>
               <ChevronDown size={18} />
             </button>
             {isAdminMenuOpen && (

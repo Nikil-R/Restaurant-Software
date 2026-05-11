@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { Bell, ChevronDown, GripVertical, Search, User, UserPlus } from 'lucide-react'
+import { Bell, ChevronDown, GripVertical, Search, User, UserPlus, Settings } from 'lucide-react'
 import { foodItemService } from '../services/foodItemService'
 import { categoryService, CategoryType } from '../services/categoryService'
 import { tableService, TableItem } from '../services/tableService'
@@ -1188,6 +1188,9 @@ const BillingPOS: React.FC = () => {
           <button className="db-bell-btn" type="button" aria-label="Notifications">
             <Bell size={18} />
           </button>
+          <button className="db-bell-btn" type="button" aria-label="Settings" onClick={() => navigate('/dashboard/settings')}>
+            <Settings size={18} />
+          </button>
           <div className="db-dropdown-container" ref={userMenuRef}>
             <button
               className="db-user-pill"
@@ -1196,10 +1199,10 @@ const BillingPOS: React.FC = () => {
               aria-expanded={showUserMenu ? "true" : "false"}
               aria-haspopup="menu"
             >
-              <div className="db-user-avatar">SJ</div>
+              <div className="db-user-avatar" style={{ backgroundColor: '#2563EB', color: '#fff' }}>{(JSON.parse(localStorage.getItem('userData') || '{}')?.email || 'admin@gmail.com').slice(0, 2).toUpperCase()}</div>
               <div className="db-user-info">
-                <div className="db-user-name">Sarah Jenkins</div>
-                <div className="db-user-role">Manager · Main Branch</div>
+                <div className="db-user-name">{JSON.parse(localStorage.getItem('userData') || '{}')?.email || 'admin@gmail.com'}</div>
+                <div className="db-user-role" style={{ textAlign: 'left' }}>{JSON.parse(localStorage.getItem('userData') || '{}')?.role || 'Admin'}</div>
               </div>
               <ChevronDown size={14} />
             </button>

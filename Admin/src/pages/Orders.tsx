@@ -4,6 +4,7 @@ import {
   Search,
   Plus,
   Bell,
+  Settings,
   ChevronDown,
   Utensils,
   Truck,
@@ -505,6 +506,9 @@ const Orders: React.FC = () => {
         <div className="db-header-right">
           <button className="db-bell-btn" type="button" aria-label="Notifications">
             <Bell size={18} />
+          </button>
+          <button className="db-bell-btn" type="button" aria-label="Settings" onClick={() => navigate('/dashboard/settings')}>
+            <Settings size={18} />
           </button>
           <div className="db-dropdown-container" ref={userMenuRef}>
             <button
