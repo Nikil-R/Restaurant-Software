@@ -62,7 +62,7 @@ interface Order {
 const Orders: React.FC = () => {
   const [orders, setOrders] = useState<Order[]>([])
   const navigate = useNavigate()
-  const [loading, setLoading] = useState(true)
+  const [loading, setLoading] = useState(false)
   const [activeFilter, setActiveFilter] = useState<OrderStatus>(OrderStatus.PREPARING)
   const [incomingOrderQueue, setIncomingOrderQueue] = useState<Order[]>([])
   const [showTimeline, setShowTimeline] = useState(false)
@@ -773,11 +773,7 @@ const Orders: React.FC = () => {
 
       {/* Main Content */}
       <div className="orders-content" style={{ padding: '24px', flex: 1, overflowY: 'auto' }}>
-        {loading ? (
-          <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '200px' }}>
-            <div className="loader">Loading...</div>
-          </div>
-        ) : filteredOrders.length === 0 ? (
+        {filteredOrders.length === 0 ? (
           <div style={{
             display: 'flex',
             flexDirection: 'column',
