@@ -84,8 +84,14 @@ const OrderHistory: React.FC = () => {
     const [showUserMenu, setShowUserMenu] = useState(false)
     const [activeFilter, setActiveFilter] = useState<'All' | 'Delivered' | 'Cancelled' | 'Rejected'>('All')
     const [orderTypeFilter, setOrderTypeFilter] = useState<'All' | 'Dine-In' | 'Takeaway' | 'Delivery'>('All')
-    const [startDate, setStartDate] = useState<string>(new Date().toISOString().split('T')[0])
-    const [endDate, setEndDate] = useState<string>(new Date().toISOString().split('T')[0])
+    const [startDate, setStartDate] = useState<string>(() => {
+        const d = new Date();
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    })
+    const [endDate, setEndDate] = useState<string>(() => {
+        const d = new Date();
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    })
     const [showFromCalendar, setShowFromCalendar] = useState(false)
     const [showToCalendar, setShowToCalendar] = useState(false)
     const [showFilterDropdown, setShowFilterDropdown] = useState(false)
@@ -206,7 +212,8 @@ const OrderHistory: React.FC = () => {
 
             const matchesType = orderTypeFilter === 'All' || order.type === orderTypeFilter
 
-            const orderDate = new Date(order.rawCreatedAt).toISOString().split('T')[0]
+            const orderDateObj = new Date(order.rawCreatedAt);
+            const orderDate = `${orderDateObj.getFullYear()}-${String(orderDateObj.getMonth() + 1).padStart(2, '0')}-${String(orderDateObj.getDate()).padStart(2, '0')}`;
             const matchesDate = (!startDate || orderDate >= startDate) &&
                 (!endDate || orderDate <= endDate)
 
@@ -229,7 +236,9 @@ const OrderHistory: React.FC = () => {
         const link = document.createElement("a")
         const url = URL.createObjectURL(blob)
         link.setAttribute("href", url)
-        link.setAttribute("download", `order_history_${new Date().toISOString().split('T')[0]}.csv`)
+        const d = new Date();
+        const dateStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        link.setAttribute("download", `order_history_${dateStr}.csv`)
         link.click()
     }
 
@@ -379,7 +388,7 @@ const OrderHistory: React.FC = () => {
                                         {Array.from({ length: getFirstDayOfMonth(viewDateFrom.getFullYear(), viewDateFrom.getMonth()) }).map((_, i) => <div key={i} />)}
                                         {Array.from({ length: getDaysInMonth(viewDateFrom.getFullYear(), viewDateFrom.getMonth()) }).map((_, i) => {
                                             const day = i + 1;
-                                            const dStr = new Date(viewDateFrom.getFullYear(), viewDateFrom.getMonth(), day).toISOString().split('T')[0];
+                                            const dStr = `${viewDateFrom.getFullYear()}-${String(viewDateFrom.getMonth() + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
                                             return (
                                                 <button key={day} onClick={() => { setStartDate(dStr); setShowFromCalendar(false); }} style={{ padding: '6px 0', borderRadius: '4px', border: 'none', background: dStr === startDate ? '#2563eb' : 'transparent', color: dStr === startDate ? '#fff' : '#475569', fontSize: '12px', fontWeight: '600', cursor: 'pointer' }}>{day}</button>
                                             );
@@ -409,7 +418,7 @@ const OrderHistory: React.FC = () => {
                                         {Array.from({ length: getFirstDayOfMonth(viewDateTo.getFullYear(), viewDateTo.getMonth()) }).map((_, i) => <div key={i} />)}
                                         {Array.from({ length: getDaysInMonth(viewDateTo.getFullYear(), viewDateTo.getMonth()) }).map((_, i) => {
                                             const day = i + 1;
-                                            const dStr = new Date(viewDateTo.getFullYear(), viewDateTo.getMonth(), day).toISOString().split('T')[0];
+                                            const dStr = `${viewDateTo.getFullYear()}-${String(viewDateTo.getMonth() + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
                                             return (
                                                 <button key={day} onClick={() => { setEndDate(dStr); setShowToCalendar(false); }} style={{ padding: '6px 0', borderRadius: '4px', border: 'none', background: dStr === endDate ? '#2563eb' : 'transparent', color: dStr === endDate ? '#fff' : '#475569', fontSize: '12px', fontWeight: '600', cursor: 'pointer' }}>{day}</button>
                                             );
