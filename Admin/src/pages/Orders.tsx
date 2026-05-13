@@ -64,7 +64,7 @@ const Orders: React.FC = () => {
   const navigate = useNavigate()
   const [loading, setLoading] = useState(true)
   const [activeFilter, setActiveFilter] = useState<OrderStatus>(OrderStatus.PREPARING)
-  const [incomingOrder, setIncomingOrder] = useState<Order | null>(null)
+  const [incomingOrderQueue, setIncomingOrderQueue] = useState<Order[]>([])
   const [showTimeline, setShowTimeline] = useState(false)
   const [selectedOrderForTimeline, setSelectedOrderForTimeline] = useState<Order | null>(null)
   const [showUserMenu, setShowUserMenu] = useState(false)
@@ -115,14 +115,20 @@ const Orders: React.FC = () => {
         const notifiedOrderIds = JSON.parse(localStorage.getItem('notifiedOrderIds') || '[]')
         const pendingOrders = mappedOrders.filter(o => o.status === OrderStatus.ACCEPTED)
 
-        const newUnnotifiedOrder = pendingOrders.find(o => !notifiedOrderIds.includes(o.id))
+        const newUnnotifiedOrders = pendingOrders.filter(o => !notifiedOrderIds.includes(o.id))
 
-        if (newUnnotifiedOrder && !incomingOrder) {
-          setIncomingOrder(newUnnotifiedOrder)
+        if (newUnnotifiedOrders.length > 0) {
+          setIncomingOrderQueue(prev => {
+            // Filter out any orders that might already be in the queue to avoid duplicates
+            const existingIds = prev.map(o => o.id)
+            const uniqueNewOrders = newUnnotifiedOrders.filter(o => !existingIds.includes(o.id))
+            return [...prev, ...uniqueNewOrders]
+          })
           playNotificationSound()
 
           // Mark as notified
-          const updatedNotified = [...notifiedOrderIds, newUnnotifiedOrder.id]
+          const newIds = newUnnotifiedOrders.map(o => o.id)
+          const updatedNotified = [...notifiedOrderIds, ...newIds]
           localStorage.setItem('notifiedOrderIds', JSON.stringify(updatedNotified))
         }
 
@@ -137,15 +143,16 @@ const Orders: React.FC = () => {
 
   useEffect(() => {
     let timer: any
-    if (incomingOrder && countdown > 0) {
+    const currentOrder = incomingOrderQueue[0]
+    if (currentOrder && countdown > 0) {
       timer = setInterval(() => {
         setCountdown(prev => prev - 1)
       }, 1000)
-    } else if (!incomingOrder) {
+    } else if (!currentOrder) {
       setCountdown(300)
     }
     return () => clearInterval(timer)
-  }, [incomingOrder, countdown])
+  }, [incomingOrderQueue, countdown])
 
   const formatTime = (seconds: number) => {
     const mins = Math.floor(seconds / 60)
@@ -157,7 +164,7 @@ const Orders: React.FC = () => {
     fetchOrders()
     const interval = setInterval(fetchOrders, 5000)
     return () => clearInterval(interval)
-  }, [incomingOrder])
+  }, [incomingOrderQueue])
 
   const handleStatusUpdate = async (orderId: number, newStatus: OrderStatus) => {
     try {
@@ -165,9 +172,14 @@ const Orders: React.FC = () => {
       if (response.success) {
         setOrders(prev => prev.map(o => o.id === orderId ? { ...o, status: newStatus } : o))
         showToast(`Order ${newStatus.toLowerCase()} successfully`)
-        if (incomingOrder?.id === orderId) {
-          setIncomingOrder(null)
-        }
+
+        // If the updated order is the one at the head of the queue, remove it
+        setIncomingOrderQueue(prev => {
+          if (prev.length > 0 && prev[0].id === orderId) {
+            return prev.slice(1)
+          }
+          return prev
+        })
         // If it was cancelled, remove from notified IDs if desired
         if (newStatus === OrderStatus.CANCEL) {
           const notified = JSON.parse(localStorage.getItem('notifiedOrderIds') || '[]')
@@ -193,8 +205,9 @@ const Orders: React.FC = () => {
   }
 
   const handleAcceptOrder = () => {
-    if (incomingOrder) {
-      handleStatusUpdate(incomingOrder.id, OrderStatus.PREPARING)
+    const currentOrder = incomingOrderQueue[0]
+    if (currentOrder) {
+      handleStatusUpdate(currentOrder.id, OrderStatus.PREPARING)
     }
   }
 
@@ -653,8 +666,9 @@ const Orders: React.FC = () => {
   }
 
   const handleCancelOrder = () => {
-    if (incomingOrder) {
-      handleStatusUpdate(incomingOrder.id, OrderStatus.CANCEL)
+    const currentOrder = incomingOrderQueue[0]
+    if (currentOrder) {
+      handleStatusUpdate(currentOrder.id, OrderStatus.CANCEL)
     }
   }
 
@@ -965,7 +979,7 @@ const Orders: React.FC = () => {
       </div>
 
       {/* Incoming Order Notification Modal */}
-      {incomingOrder && (
+      {incomingOrderQueue.length > 0 && (
         <div style={{
           position: 'fixed',
           top: 0,
@@ -990,7 +1004,23 @@ const Orders: React.FC = () => {
           }}>
             {/* Modal Header */}
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '16px 20px', borderBottom: '1px solid #f1f5f9' }}>
-              <h2 style={{ fontSize: '18px', fontWeight: '700', color: '#0f172a' }}>1 new order</h2>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <h2 style={{ fontSize: '18px', fontWeight: '700', color: '#0f172a' }}>
+                  {incomingOrderQueue.length} new {incomingOrderQueue.length === 1 ? 'order' : 'orders'}
+                </h2>
+                {incomingOrderQueue.length > 1 && (
+                  <span style={{
+                    background: '#2563eb10',
+                    color: '#2563eb',
+                    padding: '2px 8px',
+                    borderRadius: '99px',
+                    fontSize: '11px',
+                    fontWeight: '800'
+                  }}>
+                    PENDING: {incomingOrderQueue.length - 1}
+                  </span>
+                )}
+              </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
                 <button
                   onClick={() => setIsMuted(!isMuted)}
@@ -1012,7 +1042,7 @@ const Orders: React.FC = () => {
                   Mute
                 </button>
                 <button
-                  onClick={() => setIncomingOrder(null)}
+                  onClick={() => setIncomingOrderQueue(prev => prev.slice(1))}
                   style={{ background: 'transparent', border: 'none', padding: '4px', cursor: 'pointer', color: '#64748b' }}
                 >
                   <X size={24} />
@@ -1030,7 +1060,7 @@ const Orders: React.FC = () => {
               letterSpacing: '1px',
               textTransform: 'uppercase'
             }}>
-              {incomingOrder.type === 'Dine-In' ? 'DINE - IN' : `${incomingOrder.type.toUpperCase()} DELIVERY`}
+              {incomingOrderQueue[0].type === 'Dine-In' ? 'DINE - IN' : `${incomingOrderQueue[0].type.toUpperCase()} DELIVERY`}
             </div>
 
             <div style={{ padding: '20px' }}>
@@ -1038,10 +1068,10 @@ const Orders: React.FC = () => {
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '20px' }}>
                 <div>
                   <div style={{ fontSize: '15px', color: '#475569', fontWeight: '600', marginBottom: '4px' }}>
-                    ID: {incomingOrder?.id} | {incomingOrder?.createdAt}
+                    ID: {incomingOrderQueue[0]?.id} | {incomingOrderQueue[0]?.createdAt}
                   </div>
                   <div style={{ fontSize: '16px', color: '#0f172a', fontWeight: '700' }}>
-                    Order by {incomingOrder?.customerName}
+                    Order by {incomingOrderQueue[0]?.customerName}
                   </div>
                 </div>
               </div>
@@ -1066,7 +1096,7 @@ const Orders: React.FC = () => {
 
               {/* Items List */}
               <div style={{ marginBottom: '20px' }}>
-                {incomingOrder?.items.map((item, idx) => (
+                {incomingOrderQueue[0]?.items.map((item, idx) => (
                   <div key={idx} style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '10px' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                       <div style={{ width: '16px', height: '16px', border: '1px solid #16a34a', borderRadius: '3px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
@@ -1083,16 +1113,16 @@ const Orders: React.FC = () => {
 
               <div style={{ borderTop: '1px solid #f1f5f9', paddingTop: '16px' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px', color: '#64748b', fontSize: '14px', fontWeight: '500' }}>
-                  <span>{incomingOrder?.items.length} item</span>
-                  <span>₹{(incomingOrder?.subTotal || 0).toFixed(2)}</span>
+                  <span>{incomingOrderQueue[0]?.items.length} item</span>
+                  <span>₹{(incomingOrderQueue[0]?.subTotal || 0).toFixed(2)}</span>
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px', color: '#64748b', fontSize: '14px', fontWeight: '500' }}>
                   <span style={{ borderBottom: '1px dashed #cbd5e1' }}>Taxes</span>
-                  <span>₹{(incomingOrder?.totalTax || 0).toFixed(2)}</span>
+                  <span>₹{(incomingOrderQueue[0]?.totalTax || 0).toFixed(2)}</span>
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '16px', color: '#64748b', fontSize: '14px', fontWeight: '500' }}>
                   <span style={{ borderBottom: '1px dashed #cbd5e1' }}>Discount</span>
-                  <span>-₹{(incomingOrder?.discount || 0).toFixed(2)}</span>
+                  <span>-₹{(incomingOrderQueue[0]?.discount || 0).toFixed(2)}</span>
                 </div>
 
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -1108,7 +1138,7 @@ const Orders: React.FC = () => {
                       border: '1px solid #10b981'
                     }}>PAID</span>
                   </div>
-                  <span style={{ fontSize: '20px', fontWeight: 900, color: '#0f172a' }}>₹{(incomingOrder?.totalAmount || 0).toFixed(2)}</span>
+                  <span style={{ fontSize: '20px', fontWeight: 900, color: '#0f172a' }}>₹{(incomingOrderQueue[0]?.totalAmount || 0).toFixed(2)}</span>
                 </div>
               </div>
 
@@ -1117,7 +1147,7 @@ const Orders: React.FC = () => {
                 <span style={{ fontSize: '14px', fontWeight: '600', color: '#64748b' }}>Set food preparation time</span>
                 <div style={{ display: 'flex', gap: '8px' }}>
                   <button
-                    onClick={() => incomingOrder && handlePrint(incomingOrder, 'KOT')}
+                    onClick={() => incomingOrderQueue[0] && handlePrint(incomingOrderQueue[0], 'KOT')}
                     style={{
                       display: 'flex',
                       alignItems: 'center',
@@ -1135,7 +1165,7 @@ const Orders: React.FC = () => {
                     <Printer size={16} /> KOT
                   </button>
                   <button
-                    onClick={() => incomingOrder && handlePrint(incomingOrder, 'ORDER')}
+                    onClick={() => incomingOrderQueue[0] && handlePrint(incomingOrderQueue[0], 'ORDER')}
                     style={{
                       display: 'flex',
                       alignItems: 'center',

@@ -26,7 +26,7 @@ import {
     FileText,
     DollarSign,
     Check,
-    Plus
+    X
 } from 'lucide-react'
 import { orderService, OrderResponseDto, OrderType, OrderStatus, PaymentMethod } from '../services/orderService'
 import '../styles/orders.css'
@@ -72,6 +72,7 @@ interface Order {
     cancelledAt?: string
     address?: string
     addressLabel?: string
+    cancelledAtStage?: string
 }
 
 const OrderHistory: React.FC = () => {
@@ -165,10 +166,6 @@ const OrderHistory: React.FC = () => {
                         staffName: (bo as any).staffName || 'Admin',
                         address: bo.houseNo ? `${bo.houseNo}, ${bo.street || ''}, ${bo.areaName || ''}${bo.pincode ? ` - ${bo.pincode}` : ''}` : undefined,
                         addressLabel: bo.addressLabel,
-                        acceptedAt: bo.createdAt,
-                        preparingAt: bo.createdAt,
-                        readyAt: bo.createdAt,
-                        servedAt: bo.createdAt
                     }
                 })
                 setOrders(mappedOrders)
@@ -242,17 +239,27 @@ const OrderHistory: React.FC = () => {
         link.click()
     }
 
-    const handleAddItems = (order: Order) => {
-        // Navigate to BillingPOS with the order data for editing/adding
-        // We pass the rawId as 'id' because BillingPOS expects numeric id
-        navigate('/dashboard/billing-pos', {
-            state: {
-                editingOrder: {
-                    ...order,
-                    id: order.rawId
-                }
-            }
-        })
+
+    const formatTime = (timeStr?: string) => {
+        if (!timeStr) return ''
+
+        // Handle already formatted time (including lowercase am/pm)
+        const upperStr = timeStr.toUpperCase();
+        if (upperStr.includes('AM') || upperStr.includes('PM')) return timeStr
+
+        try {
+            const date = new Date(timeStr)
+            // Check if the date is actually valid
+            if (isNaN(date.getTime())) return timeStr
+
+            return date.toLocaleTimeString('en-IN', {
+                hour: '2-digit',
+                minute: '2-digit',
+                hour12: true
+            })
+        } catch (e) {
+            return timeStr
+        }
     }
 
     const handlePrint = (order: Order) => {
@@ -593,11 +600,7 @@ const OrderHistory: React.FC = () => {
                                         </div>
                                     </div>
                                     <div style={{ display: 'flex', gap: '8px' }}>
-                                        <button
-                                            onClick={() => handleAddItems(selectedOrder)}
-                                            style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '10px 20px', borderRadius: '10px', background: '#2563eb', border: 'none', color: '#fff', fontWeight: '700', fontSize: '13px', cursor: 'pointer' }}>
-                                            <Plus size={16} /> Add Item
-                                        </button>
+
                                         <button
                                             onClick={() => handlePrint(selectedOrder)}
                                             style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '10px 20px', borderRadius: '10px', background: '#f8fafc', border: '1px solid #e2e8f0', color: '#0f172a', fontWeight: '700', fontSize: '13px', cursor: 'pointer' }}>
@@ -695,31 +698,87 @@ const OrderHistory: React.FC = () => {
                                 <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 0.8fr', gap: '32px' }}>
 
                                     {/* Timeline */}
-                                    <div>
-                                        <div style={{ fontSize: '14px', fontWeight: '800', color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '16px' }}>Order Activity</div>
-                                        <div style={{ position: 'relative', paddingLeft: '24px' }}>
-                                            <div style={{ position: 'absolute', left: '7px', top: '10px', bottom: '10px', width: '2px', background: '#f1f5f9' }} />
+                                    <div className="order-stepper-container" style={{ flexShrink: 0, marginBottom: '0' }}>
+                                        <div style={{ fontSize: '13px', fontWeight: '800', color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '16px' }}>Order Activity</div>
+                                        <div className="order-stepper" style={{ padding: '20px 0', minWidth: 'auto', gap: '10px' }}>
+                                            {(() => {
+                                                const baseStages = ['Accepted', 'Preparing', 'Ready', 'Served'];
+                                                const isCancelled = selectedOrder.status === 'Cancelled';
 
-                                            {[
-                                                { label: 'Order Accepted', time: selectedOrder.acceptedAt, icon: <CheckCircle2 size={12} />, done: true },
-                                                { label: 'Preparing Started', time: selectedOrder.preparingAt, icon: <ChefHat size={12} />, done: ['Preparing', 'Ready', 'Served'].includes(selectedOrder.status) },
-                                                { label: 'Order Ready', time: selectedOrder.readyAt, icon: <PackageCheck size={12} />, done: ['Ready', 'Served'].includes(selectedOrder.status) },
-                                                { label: selectedOrder.type === 'Delivery' ? 'Out for Delivery' : 'Served', time: selectedOrder.servedAt, icon: <Truck size={12} />, done: selectedOrder.status === 'Served' },
-                                            ].map((step, idx) => (
-                                                <div key={idx} style={{ position: 'relative', marginBottom: '20px' }}>
-                                                    <div style={{
-                                                        position: 'absolute', left: '-24px', top: '4px', width: '16px', height: '16px', borderRadius: '50%',
-                                                        background: step.done ? '#2563eb' : '#fff', border: `2px solid ${step.done ? '#2563eb' : '#e2e8f0'}`,
-                                                        display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 2, color: '#fff'
-                                                    }}>
-                                                        {step.done && <Check size={10} strokeWidth={4} />}
-                                                    </div>
-                                                    <div>
-                                                        <div style={{ fontSize: '13px', fontWeight: '700', color: step.done ? '#0f172a' : '#94a3b8' }}>{step.label}</div>
-                                                        {step.time && <div style={{ fontSize: '11px', fontWeight: '600', color: '#64748b', marginTop: '2px' }}>{new Date(step.time).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true })}</div>}
-                                                    </div>
-                                                </div>
-                                            ))}
+                                                let displayStages: string[] = [...baseStages];
+                                                if (isCancelled) {
+                                                    const cancelledAtIdx = baseStages.indexOf(selectedOrder.cancelledAtStage || 'Accepted');
+                                                    displayStages = [...baseStages.slice(0, cancelledAtIdx + 1), 'Cancelled'];
+                                                }
+
+                                                // Progress width calculation
+                                                const currentIdx = isCancelled
+                                                    ? displayStages.length - 1
+                                                    : baseStages.indexOf(selectedOrder.status as string);
+
+                                                const progressWidth = displayStages.length > 1
+                                                    ? (currentIdx / (displayStages.length - 1)) * 100
+                                                    : 0;
+
+                                                return (
+                                                    <>
+                                                        <div className="stepper-line" style={{ top: '36px', left: '20px', right: '20px' }}></div>
+                                                        <div
+                                                            className="stepper-progress"
+                                                            style={{
+                                                                top: '36px',
+                                                                left: '20px',
+                                                                right: '20px',
+                                                                transform: `scaleX(${progressWidth / 100})`,
+                                                                background: isCancelled ? '#ef4444' : '#22c55e'
+                                                            }}
+                                                        ></div>
+
+                                                        {displayStages.map((stage, index) => {
+                                                            const isStageCancelled = stage === 'Cancelled';
+
+                                                            // Styling flags
+                                                            const isCompleted = isCancelled
+                                                                ? (index < displayStages.length - 1)
+                                                                : (index < currentIdx || selectedOrder.status === 'Served');
+
+                                                            const isActive = isCancelled
+                                                                ? (index === displayStages.length - 1)
+                                                                : (index === currentIdx && selectedOrder.status !== 'Served');
+
+                                                            let Icon = Check;
+                                                            if (stage === 'Accepted') Icon = Check;
+                                                            if (stage === 'Preparing') Icon = ChefHat;
+                                                            if (stage === 'Ready') Icon = Bell;
+                                                            if (stage === 'Served') Icon = CheckCircle2;
+                                                            if (stage === 'Cancelled') Icon = X;
+
+                                                            return (
+                                                                <div key={stage} className={`step ${isCompleted ? 'completed' : ''} ${isActive ? 'active' : ''} ${isStageCancelled ? 'cancelled' : ''}`} style={{ gap: '8px' }}>
+                                                                    <div className="step-circle" style={{ width: '32px', height: '32px', borderRadius: '10px' }}>
+                                                                        {isStageCancelled ? <X size={14} /> : ((isCompleted || isActive) ? <Check size={14} /> : <Icon size={14} />)}
+                                                                    </div>
+                                                                    <span className="step-label" style={{ fontSize: '11px' }}>{stage}</span>
+                                                                    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', minHeight: '24px' }}>
+                                                                        {(stage === 'Accepted' || (stage === 'Preparing' && selectedOrder.preparingAt) || (stage === 'Ready' && selectedOrder.readyAt) || (stage === 'Served' && selectedOrder.servedAt) || (stage === 'Cancelled' && selectedOrder.cancelledAt)) && (
+                                                                            <>
+                                                                                <span className="step-time" style={{ fontSize: '8px', marginBottom: '-2px' }}>{selectedOrder.date}</span>
+                                                                                <span className="step-time" style={{ fontSize: '10px' }}>
+                                                                                    {stage === 'Accepted' ? formatTime(selectedOrder.acceptedAt || selectedOrder.time) :
+                                                                                        stage === 'Preparing' ? formatTime(selectedOrder.preparingAt) :
+                                                                                            stage === 'Ready' ? formatTime(selectedOrder.readyAt) :
+                                                                                                stage === 'Served' ? formatTime(selectedOrder.servedAt) :
+                                                                                                    formatTime(selectedOrder.cancelledAt)}
+                                                                                </span>
+                                                                            </>
+                                                                        )}
+                                                                    </div>
+                                                                </div>
+                                                            );
+                                                        })}
+                                                    </>
+                                                );
+                                            })()}
                                         </div>
                                     </div>
 
