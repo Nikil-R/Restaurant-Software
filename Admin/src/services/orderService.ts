@@ -96,4 +96,18 @@ export const orderService = {
       method: 'GET',
     });
   },
+
+  updateOrderStatus: async (orderId: number, status: OrderStatus) => {
+    return apiCall(`${API_ENDPOINTS.ORDERS}/${orderId}/status`, {
+      method: 'PUT',
+      body: { status },
+    });
+  },
+
+  updateOrder: async (orderId: number, orderData: OrdersRequestDto) => {
+    return apiCall(`${API_ENDPOINTS.ORDERS}/${orderId}`, {
+      method: 'PUT',
+      body: orderData,
+    });
+  },
 };

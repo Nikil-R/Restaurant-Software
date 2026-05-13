@@ -11,6 +11,7 @@ import BillingPOS from './pages/BillingPOS'
 import Integrations from './pages/Integrations'
 
 import Orders from './pages/Orders'
+import OrderHistory from './pages/OrderHistory'
 import Staff from './pages/Staff'
 import Reports from './pages/Reports'
 import Settings, { SettingsProvider } from './pages/Settings'
@@ -27,6 +28,7 @@ const App: React.FC = () => {
             <Route index element={<Dashboard />} />
             <Route path="billing-pos" element={<BillingPOS />} />
             <Route path="orders" element={<Orders />} />
+            <Route path="order-history" element={<OrderHistory />} />
             <Route path="categories" element={<Categories />} />
             <Route path="food-products" element={<FoodProducts />} />
             <Route path="inventory" element={<Inventory />} />

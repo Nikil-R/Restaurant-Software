@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
-import { Bell, ChevronDown, GripVertical, Search, User, UserPlus, Settings } from 'lucide-react'
+import { useNavigate, useSearchParams, useLocation } from 'react-router-dom'
+import { Bell, ChevronDown, GripVertical, Search, User, UserPlus } from 'lucide-react'
 import { foodItemService } from '../services/foodItemService'
 import { categoryService, CategoryType } from '../services/categoryService'
 import { tableService, TableItem } from '../services/tableService'
@@ -304,6 +304,8 @@ const BillingPOS: React.FC = () => {
   const [showSplitPanel, setShowSplitPanel] = useState(false)
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('Cash')
   const [isPaying, setIsPaying] = useState(false)
+  const location = useLocation()
+  const [editingOrderId, setEditingOrderId] = useState<number | null>(null)
   const [tableOrders, setTableOrders] = useState<Record<string, TableOrderState>>({
     [DEFAULT_TABLE]: {
       cart: [],
@@ -522,6 +524,49 @@ const BillingPOS: React.FC = () => {
       }
     }
   }, [pendingCategoryOrder, categoryIdMap])
+
+  // Handle initialization from location state (for "Add Item" workflow)
+  useEffect(() => {
+    if (location.state?.editingOrder && foodItems.length > 0) {
+      const { editingOrder } = location.state;
+      console.log('Initializing existing order:', editingOrder.id);
+      
+      setEditingOrderId(editingOrder.id);
+      
+      const mode = editingOrder.type === 'Dine-In' ? 'Dine-in' : 
+                   editingOrder.type === 'Takeaway' ? 'Takeaway' : 'Delivery';
+      setServiceMode(mode);
+      
+      if (editingOrder.tableName) {
+        setSelectedTable(editingOrder.tableName);
+      }
+
+      // Map existing items to cart
+      const initialCart: CartItem[] = editingOrder.items.map((orderItem: any) => {
+        const menuItem = foodItems.find(mi => mi.id === orderItem.id);
+        if (menuItem) {
+          return { item: menuItem, qty: orderItem.quantity };
+        }
+        return null;
+      }).filter((item: any): item is CartItem => item !== null);
+
+      if (initialCart.length > 0) {
+        const targetTable = editingOrder.tableName || DEFAULT_TABLE;
+        setTableOrders(prev => ({
+          ...prev,
+          [targetTable]: {
+            ...(prev[targetTable] || EMPTY_TABLE_ORDER),
+            cart: initialCart
+          }
+        }));
+        
+        setCart(initialCart);
+      }
+
+      // Clear the navigation state
+      navigate(location.pathname, { replace: true, state: {} });
+    }
+  }, [location.state, foodItems, navigate, location.pathname]);
 
   const categoryCounts = useMemo(() => {
     return categories.reduce<Record<string, number>>((acc, category) => {
@@ -1047,10 +1092,16 @@ const BillingPOS: React.FC = () => {
         }))
       };
 
-      const response = await orderService.createOrder(orderData);
+      let response;
+      if (editingOrderId) {
+        response = await orderService.updateOrder(editingOrderId, orderData);
+      } else {
+        response = await orderService.createOrder(orderData);
+      }
 
       if (response.success) {
-        showToast('Order created successfully')
+        showToast(editingOrderId ? 'Order updated successfully' : 'Order created successfully')
+        setEditingOrderId(null)
         
         setCart([])
         setDiscountPercent(0)
@@ -1188,9 +1239,6 @@ const BillingPOS: React.FC = () => {
           <button className="db-bell-btn" type="button" aria-label="Notifications">
             <Bell size={18} />
           </button>
-          <button className="db-bell-btn" type="button" aria-label="Settings" onClick={() => navigate('/dashboard/settings')}>
-            <Settings size={18} />
-          </button>
           <div className="db-dropdown-container" ref={userMenuRef}>
             <button
               className="db-user-pill"
@@ -1199,10 +1247,10 @@ const BillingPOS: React.FC = () => {
               aria-expanded={showUserMenu ? "true" : "false"}
               aria-haspopup="menu"
             >
-              <div className="db-user-avatar" style={{ backgroundColor: '#2563EB', color: '#fff' }}>{(JSON.parse(localStorage.getItem('userData') || '{}')?.email || 'admin@gmail.com').slice(0, 2).toUpperCase()}</div>
+              <div className="db-user-avatar">SJ</div>
               <div className="db-user-info">
-                <div className="db-user-name">{JSON.parse(localStorage.getItem('userData') || '{}')?.email || 'admin@gmail.com'}</div>
-                <div className="db-user-role" style={{ textAlign: 'left' }}>{JSON.parse(localStorage.getItem('userData') || '{}')?.role || 'Admin'}</div>
+                <div className="db-user-name">Sarah Jenkins</div>
+                <div className="db-user-role">Manager · Main Branch</div>
               </div>
               <ChevronDown size={14} />
             </button>
@@ -1709,7 +1757,7 @@ const BillingPOS: React.FC = () => {
                 onClick={handlePay} 
                 disabled={isPaying}
               >
-                {isPaying ? 'Processing...' : 'Pay'}
+                {isPaying ? 'Processing...' : editingOrderId ? 'Update Order' : 'Pay'}
               </button>
             </div>
           </div>
