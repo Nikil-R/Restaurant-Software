@@ -624,9 +624,9 @@ const Inventory: React.FC = () => {
     try {
       const response = await foodItemService.deleteFoodItem(id);
       if (response.success) {
-        setItems(prev => prev.filter(i => i.id !== id));
-        setOpenActionId(null);
         addToast('success', `"${name}" deleted.`);
+        await fetchFoodItems(); // Refresh from backend to ensure synchronization
+        setOpenActionId(null);
       } else {
         addToast('error', response.error || 'Failed to delete item.');
       }
@@ -769,7 +769,31 @@ const Inventory: React.FC = () => {
         displayOrder: cat.displayOrder,
         type: cat.type
       });
-      addToast('success', `Category "${cat.name}" is now In Stock.`);
+
+      const categoryItems = items.filter(i => i.categoryId === cat.categoryId);
+      const updatePromises = categoryItems.map(async (item) => {
+        if (item.stock <= 0) {
+           const formData = new FormData();
+           formData.append('name', item.name);
+           formData.append('categoryId', cat.categoryId.toString());
+           formData.append('price', String(item.price || 0));
+           formData.append('status', 'ACTIVE');
+           formData.append('stockQuantity', '100');
+           formData.append('lowStockAlertQuantity', String(item.minStock || 10));
+           formData.append('sku', item.sku || `SKU-${item.id}`);
+           formData.append('description', item.description || '');
+           formData.append('availableDineIn', 'true');
+           formData.append('availableTakeaway', 'true');
+           formData.append('availableDelivery', 'true');
+           const dietMap: Record<string, string> = { 'Veg': 'VEG', 'Non-Veg': 'NON_VEG', 'Egg': 'EGG' };
+           formData.append('type', item.dietary ? (dietMap[item.dietary] || 'VEG') : 'VEG');
+           await foodItemService.updateFoodItem(item.id, formData);
+        }
+      });
+      await Promise.all(updatePromises);
+      setItems(prev => prev.map(i => i.categoryId === cat.categoryId ? { ...i, stock: 100, status: 'In Stock' } : i));
+
+      addToast('success', `Category "${cat.name}" and its items are now In Stock.`);
     } catch (err) {
       setFoodCats(prev => prev.map(c => c.categoryId === cat.categoryId ? { ...c, isActive: false } : c));
       addToast('error', 'Failed to update category status.');
