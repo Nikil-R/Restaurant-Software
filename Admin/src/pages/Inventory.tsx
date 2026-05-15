@@ -289,8 +289,12 @@ const Inventory: React.FC = () => {
                         response.data || [];
         const categoriesArray = Array.isArray(rawCats) ? rawCats : [];
         if (categoriesArray.length > 0) {
-          const k = categoriesArray.filter((c: any) => c.type === 'KITCHEN_ITEM' || c.type === CategoryType.KITCHEN_ITEM);
-          const f = categoriesArray.filter((c: any) => c.type === 'FOOD_ITEM' || c.type === CategoryType.FOOD_ITEM);
+          // Filter out categories that are truly deleted (isActive=false AND displayOrder=null)
+          // Categories that are just 'Out of Stock' have isActive=false but keep their displayOrder
+          const activeOrOOS = categoriesArray.filter((c: any) => c.isActive !== false || c.displayOrder !== null);
+          
+          const k = activeOrOOS.filter((c: any) => c.type === 'KITCHEN_ITEM' || c.type === CategoryType.KITCHEN_ITEM);
+          const f = activeOrOOS.filter((c: any) => c.type === 'FOOD_ITEM' || c.type === CategoryType.FOOD_ITEM);
           setKitchenCats(k);
           setFoodCats(f);
         }
@@ -309,7 +313,9 @@ const Inventory: React.FC = () => {
       const response = await foodItemService.getAllFoodItems();
       const foodItemsArray = response.data?.data || response.data || [];
       if (Array.isArray(foodItemsArray)) {
-        const mappedItems: InventoryItem[] = foodItemsArray.map((item: any) => {
+        // Filter out truly deleted items (isActive=false)
+        const activeItems = foodItemsArray.filter((item: any) => item.isActive !== false);
+        const mappedItems: InventoryItem[] = activeItems.map((item: any) => {
           // Robustly extract category name and ID from various possible backend paths
           const catName = item.category?.categoryName || 
                           item.category?.name || 
@@ -1762,8 +1768,8 @@ const Inventory: React.FC = () => {
               }
               // Status filter
               if (selectedStatus !== 'All') {
-                if (selectedStatus === 'In Stock' && !i.active) return false;
-                if (selectedStatus === 'Out of Stock' && i.active) return false;
+                if (selectedStatus === 'In Stock' && i.stock <= 0) return false;
+                if (selectedStatus === 'Out of Stock' && i.stock > 0) return false;
               }
               return true;
             });

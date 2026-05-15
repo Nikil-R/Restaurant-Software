@@ -209,7 +209,10 @@ const getFoodCategoriesFromResponse = (responseData: any): FoodCategoryOrder[] =
   const categoryResponse = responseData?.categoryResponse || []
 
   return categoryResponse
-    .filter((cat: any) => cat.type === 'FOOD_ITEM' || cat.type === CategoryType.FOOD_ITEM)
+    .filter((cat: any) => 
+      (cat.type === 'FOOD_ITEM' || cat.type === CategoryType.FOOD_ITEM) && 
+      (cat.isActive !== false || cat.displayOrder !== null)
+    )
     .sort((a: any, b: any) => (a.displayOrder ?? 0) - (b.displayOrder ?? 0))
     .map((cat: any) => ({
       categoryId: cat.categoryId,
@@ -596,7 +599,9 @@ const BillingPOS: React.FC = () => {
         (serviceMode === 'Takeaway' && item.availableTakeaway) ||
         (serviceMode === 'Delivery' && item.availableDelivery)
 
-      return inCategory && inSearch && isAvailable
+      // Item is visible if it's available in current mode OR if it's explicitly out of stock
+      // This prevents items from disappearing when marked OOS
+      return inCategory && inSearch && (isAvailable || item.stock <= 0)
     })
   }, [activeCategory, search, foodItems, serviceMode])
 
