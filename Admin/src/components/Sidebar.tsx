@@ -179,10 +179,6 @@ const Sidebar: React.FC<SidebarProps> = ({ isCollapsed, onToggle }) => {
           <IntegrationsIcon />
           {!isCollapsed && <span>Integrations</span>}
         </NavLink>
-        <NavLink to="/dashboard/settings" title="Settings" className={({ isActive }) => `sb-item${isActive ? ' sb-item--active' : ''}`}>
-          <SettingsIcon />
-          {!isCollapsed && <span>Settings</span>}
-        </NavLink>
       </nav>
     </aside>
   )

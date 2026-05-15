@@ -16,10 +16,15 @@ interface Restaurant {
   fssaiNumber: string
   phone: string
   email: string
-  address: string
+ streetNumber: string
+  streetName: string
+  areaName: string
   city: string
+  pincode: string
   plan: Plan
   status: Status
+  amount?: string
+  createdAt?: string
 }
 
 /* ─────────────────────────────────────────────
@@ -36,10 +41,14 @@ const SEED: Restaurant[] = [
     fssaiNumber: '10020042000015',
     phone: '+1 212-555-0193',
     email: 'james@bluebasil.com',
-    address: '142 W 34th St',
-    city: 'New York',
+   streetNumber: '142',
+  streetName: 'W 34th St',
+  areaName: 'Manhattan',
+  city: 'New York',
+  pincode: '10001',
     plan: 'Pro',
     status: 'Active',
+    createdAt: '2024-01-15',
   },
   {
     id: '2',
@@ -51,10 +60,14 @@ const SEED: Restaurant[] = [
     fssaiNumber: '10220042000082',
     phone: '+1 512-555-0174',
     email: 'priya@oliveandfig.com',
-    address: '600 Congress Ave',
+    streetNumber: '600',
+    streetName: 'Congress Ave',
+    areaName: 'Downtown',
     city: 'Austin',
-    plan: 'Standard',
+    pincode: '78701',
+   plan: 'Standard',
     status: 'Pending',
+    createdAt: '2024-02-20',
   },
   {
     id: '3',
@@ -66,10 +79,14 @@ const SEED: Restaurant[] = [
     fssaiNumber: '11519999000443',
     phone: '+1 415-555-0101',
     email: 'ravi@saffronstreet.com',
-    address: '1 Market St',
+    streetNumber: '1',
+    streetName: 'Market St',
+    areaName: 'Embarcadero',
     city: 'San Francisco',
+    pincode: '94105',
     plan: 'Pro',
     status: 'Active',
+    createdAt: '2024-03-10',
   },
   {
     id: '4',
@@ -81,10 +98,14 @@ const SEED: Restaurant[] = [
     fssaiNumber: '10620022000391',
     phone: '+1 312-555-0189',
     email: 'lin@noodlenest.com',
-    address: '233 S Wacker Dr',
+   streetNumber: '233',
+    streetName: 'S Wacker Dr',
+    areaName: 'The Loop',
     city: 'Chicago',
+    pincode: '60606',
     plan: 'Starter',
     status: 'Inactive',
+    createdAt: '2024-04-05',
   },
 ]
 
@@ -92,7 +113,7 @@ const SEED: Restaurant[] = [
    Helpers
 ───────────────────────────────────────────── */
 const PLANS: Plan[] = ['Starter', 'Standard', 'Pro']
-const STATUSES: Status[] = ['Active', 'Pending', 'Inactive']
+const STATUSES: Status[] = ['Active', 'Inactive']
 const AVATAR_VARIANTS = ['a', 'b', 'c', 'd'] as const
 
 function getInitials(name: string): string {
@@ -119,10 +140,14 @@ const EMPTY_FORM = {
   fssaiNumber: '',
   phone: '',
   email: '',
-  address: '',
+  streetNumber: '',
+  streetName: '',
+  areaName: '',
   city: '',
+  pincode: '',
   plan: 'Starter' as Plan,
   status: 'Pending' as Status,
+  amount: '',
 }
 
 /* ─────────────────────────────────────────────
@@ -204,17 +229,21 @@ const Drawer: React.FC<DrawerProps> = ({ open, editing, onClose, onSave }) => {
   React.useEffect(() => {
     if (open) {
       setForm(editing ? {
-        name: editing.name,
-        ownerName: editing.ownerName,
-        gstNumber: editing.gstNumber,
-        fssaiNumber: editing.fssaiNumber,
-        phone: editing.phone,
-        email: editing.email,
-        address: editing.address,
-        city: editing.city,
-        plan: editing.plan,
-        status: editing.status,
-      } : EMPTY_FORM)
+  name: editing.name,
+  ownerName: editing.ownerName,
+  gstNumber: editing.gstNumber,
+  fssaiNumber: editing.fssaiNumber,
+  phone: editing.phone,
+  email: editing.email,
+  streetNumber: editing.streetNumber ?? '',
+  streetName: editing.streetName ?? '',
+  areaName: editing.areaName ?? '',
+  city: editing.city,
+  pincode: editing.pincode ?? '',
+  plan: editing.plan,
+  status: editing.status,
+  amount: editing.amount ?? '',
+} : EMPTY_FORM)
       setErrors({})
     }
   }, [open, editing])
@@ -308,17 +337,24 @@ const Drawer: React.FC<DrawerProps> = ({ open, editing, onClose, onSave }) => {
           </Field>
 
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px' }}>
-            <Field label="Plan" error={errors.plan}>
-              <select className="sa-login__input" style={{ paddingLeft: '14px', cursor: 'pointer' }} value={form.plan} onChange={set('plan')}>
-                {PLANS.map(p => <option key={p}>{p}</option>)}
-              </select>
-            </Field>
-            <Field label="Status" error={errors.status}>
-              <select className="sa-login__input" style={{ paddingLeft: '14px', cursor: 'pointer' }} value={form.status} onChange={set('status')}>
-                {STATUSES.map(s => <option key={s}>{s}</option>)}
-              </select>
-            </Field>
-          </div>
+  <Field label="Plan" error={errors.plan}>
+    <select className="sa-login__input" style={{ paddingLeft: '14px', cursor: 'pointer' }} value={form.plan} onChange={set('plan')}>
+      {PLANS.map(p => <option key={p}>{p}</option>)}
+    </select>
+  </Field>
+  {form.plan === 'Starter' && (
+    <Field label="Amount" error={errors.amount}>
+      <input
+        className="sa-login__input"
+        style={{ paddingLeft: '14px' }}
+        type="number"
+        placeholder="e.g. 999"
+        value={form.amount}
+        onChange={set('amount')}
+      />
+    </Field>
+  )}
+</div>
 
           {/* Section: Legal */}
           <SectionLabel>Legal & Compliance</SectionLabel>
@@ -341,13 +377,26 @@ const Drawer: React.FC<DrawerProps> = ({ open, editing, onClose, onSave }) => {
           <Field label="Phone" error={errors.phone}>
             <input className="sa-login__input" style={{ paddingLeft: '14px' }} type="tel" placeholder="e.g. +1 212-555-0193" value={form.phone} onChange={set('phone')} />
           </Field>
+<div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px' }}>
+            <Field label="Street Number" error={errors.streetNumber}>
+              <input className="sa-login__input" style={{ paddingLeft: '14px' }} placeholder="e.g. 142" value={form.streetNumber} onChange={set('streetNumber')} />
+            </Field>
+            <Field label="Street Name" error={errors.streetName}>
+              <input className="sa-login__input" style={{ paddingLeft: '14px' }} placeholder="e.g. W 34th St" value={form.streetName} onChange={set('streetName')} />
+            </Field>
+          </div>
 
-          <Field label="Address" error={errors.address}>
-            <input className="sa-login__input" style={{ paddingLeft: '14px' }} placeholder="e.g. 142 W 34th St" value={form.address} onChange={set('address')} />
-          </Field>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px' }}>
+            <Field label="Area Name" error={errors.areaName}>
+              <input className="sa-login__input" style={{ paddingLeft: '14px' }} placeholder="e.g. Manhattan" value={form.areaName} onChange={set('areaName')} />
+            </Field>
+            <Field label="City" error={errors.city}>
+              <input className="sa-login__input" style={{ paddingLeft: '14px' }} placeholder="e.g. New York" value={form.city} onChange={set('city')} />
+            </Field>
+          </div>
 
-          <Field label="City" error={errors.city}>
-            <input className="sa-login__input" style={{ paddingLeft: '14px' }} placeholder="e.g. New York" value={form.city} onChange={set('city')} />
+          <Field label="Pincode" error={errors.pincode}>
+            <input className="sa-login__input" style={{ paddingLeft: '14px' }} placeholder="e.g. 10001" value={form.pincode} onChange={set('pincode')} />
           </Field>
 
         </div>
@@ -481,11 +530,12 @@ const Restaurants: React.FC = () => {
         initials: getInitials(form.name),
       } : r))
     } else {
-      const next: Restaurant = {
+     const next: Restaurant = {
         id: uid(),
         initials: getInitials(form.name),
         avatarVariant: nextVariant(restaurants),
         ...form,
+        createdAt: new Date().toISOString().split('T')[0],
       }
       setRestaurants(rs => [next, ...rs])
     }
@@ -510,29 +560,54 @@ const Restaurants: React.FC = () => {
           <h1 className="sa-page__title">Restaurants</h1>
           <p className="sa-page__sub">Manage all tenant restaurants from one place.</p>
         </div>
-        <button onClick={openAdd} className="sa-login__submit" style={{ margin: 0, padding: '10px 18px', borderRadius: 11, fontSize: 13 }}>
-          <IconPlus /> Add Restaurant
-        </button>
       </div>
 
       {/* Summary mini-cards */}
-      <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
-        {[
-          { label: 'Total', value: restaurants.length, color: 'var(--sa-accent)' },
-          { label: 'Active', value: totalActive, color: 'var(--sa-success)' },
-          { label: 'Pending', value: totalPending, color: 'var(--sa-warning)' },
-        ].map(({ label, value, color }) => (
-          <div key={label} style={{
-            padding: '12px 20px', background: 'var(--sa-surface)',
-            border: '1px solid var(--sa-border)', borderRadius: 12,
-            boxShadow: 'var(--sa-shadow-sm)',
-            display: 'flex', flexDirection: 'column', gap: 2, minWidth: 90,
-          }}>
-            <span style={{ fontSize: '11px', fontWeight: 800, letterSpacing: '0.6px', textTransform: 'uppercase', color: 'var(--sa-text-muted)' }}>{label}</span>
-            <span style={{ fontSize: '24px', fontWeight: 800, color, letterSpacing: '-0.3px' }}>{value}</span>
-          </div>
-        ))}
-      </div>
+<div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', width: '100%' }}>
+
+  {/* Total card */}
+  <div style={{
+    padding: '24px 36px', background: 'var(--sa-surface)',
+    border: '1px solid var(--sa-border)', borderRadius: 14,
+    boxShadow: 'var(--sa-shadow-sm)',
+    display: 'flex', flexDirection: 'column', gap: 4, minWidth: 220, flex: 1,
+  }}>
+    <span style={{ fontSize: '11px', fontWeight: 800, letterSpacing: '0.6px', textTransform: 'uppercase', color: 'var(--sa-text-muted)' }}>Total</span>
+    <span style={{ fontSize: '40px', fontWeight: 800, color: 'var(--sa-accent)', letterSpacing: '-0.3px', lineHeight: 1 }}>{restaurants.length}</span>
+    <div style={{ marginTop: 12, borderTop: '1px solid var(--sa-border)', paddingTop: 12 }}>
+      <button onClick={openAdd} className="sa-login__submit" style={{
+        margin: 0, padding: '10px 18px', borderRadius: 10,
+        fontSize: 13, width: '100%', justifyContent: 'center',
+        display: 'flex', alignItems: 'center', gap: 6,
+      }}>
+        <IconPlus /> Add Restaurant
+      </button>
+    </div>
+  </div>
+
+  {/* Active card */}
+  <div style={{
+    padding: '24px 36px', background: 'var(--sa-surface)',
+    border: '1px solid var(--sa-border)', borderRadius: 14,
+    boxShadow: 'var(--sa-shadow-sm)',
+    display: 'flex', flexDirection: 'column', gap: 4, minWidth: 180, flex: 1,
+  }}>
+    <span style={{ fontSize: '11px', fontWeight: 800, letterSpacing: '0.6px', textTransform: 'uppercase', color: 'var(--sa-text-muted)' }}>Active</span>
+    <span style={{ fontSize: '40px', fontWeight: 800, color: 'var(--sa-success)', letterSpacing: '-0.3px', lineHeight: 1 }}>{totalActive}</span>
+  </div>
+
+  {/* Pending card */}
+  <div style={{
+    padding: '24px 36px', background: 'var(--sa-surface)',
+    border: '1px solid var(--sa-border)', borderRadius: 14,
+    boxShadow: 'var(--sa-shadow-sm)',
+    display: 'flex', flexDirection: 'column', gap: 4, minWidth: 180, flex: 1,
+  }}>
+    <span style={{ fontSize: '11px', fontWeight: 800, letterSpacing: '0.6px', textTransform: 'uppercase', color: 'var(--sa-text-muted)' }}>Pending</span>
+    <span style={{ fontSize: '40px', fontWeight: 800, color: 'var(--sa-warning)', letterSpacing: '-0.3px', lineHeight: 1 }}>{totalPending}</span>
+  </div>
+
+</div>
 
       {/* Filters bar */}
       <div style={{
@@ -615,13 +690,13 @@ const Restaurants: React.FC = () => {
             {/* Table header */}
             <div style={{
               display: 'grid',
-              gridTemplateColumns: '2.5fr 1.4fr 1.2fr 1.2fr 1fr 96px',
+             gridTemplateColumns: '2fr 1.2fr 1.1fr 1.1fr 0.9fr 0.9fr 60px',
               gap: '12px',
               padding: '12px 20px',
               borderBottom: '1px solid var(--sa-border)',
               background: 'var(--sa-bg-soft)',
             }}>
-              {['Restaurant', 'Owner', 'GST / FSSAI', 'City · Contact', 'Plan / Status', 'Actions'].map(h => (
+              {['Restaurant', 'Owner', 'GST / FSSAI', 'City · Contact', 'Plan / Status', 'Timeline', 'Actions'].map(h => (
                 <span key={h} style={{ fontSize: '11px', fontWeight: 800, letterSpacing: '0.6px', textTransform: 'uppercase', color: 'var(--sa-text-muted)' }}>{h}</span>
               ))}
             </div>
@@ -632,7 +707,7 @@ const Restaurants: React.FC = () => {
                 key={r.id}
                 style={{
                   display: 'grid',
-                  gridTemplateColumns: '2.5fr 1.4fr 1.2fr 1.2fr 1fr 96px',
+                  gridTemplateColumns: '2fr 1.2fr 1.1fr 1.1fr 0.9fr 0.9fr 60px',
                   gap: '12px',
                   padding: '14px 20px',
                   alignItems: 'center',
@@ -674,6 +749,14 @@ const Restaurants: React.FC = () => {
                   <StatusPill status={r.status} />
                 </div>
 
+                {/* Timeline */}
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                  <div style={{ fontSize: '13px', fontWeight: 600, color: 'var(--sa-text)' }}>
+                    {r.createdAt ? new Date(r.createdAt).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : '—'}
+                  </div>
+                  <div style={{ fontSize: '11px', color: 'var(--sa-text-muted)' }}>Added</div>
+                </div>
+
                 {/* Actions */}
                 <div style={{ display: 'flex', gap: 6, justifyContent: 'flex-end' }}>
                   <button
@@ -690,20 +773,7 @@ const Restaurants: React.FC = () => {
                   >
                     <IconEdit />
                   </button>
-                  <button
-                    onClick={() => setToDelete(r)}
-                    title="Delete"
-                    style={{
-                      width: 34, height: 34, borderRadius: 9,
-                      background: 'rgba(220,38,38,0.08)', border: '1px solid transparent',
-                      color: 'var(--sa-danger)', display: 'flex', alignItems: 'center', justifyContent: 'center',
-                      cursor: 'pointer', transition: 'background 0.15s ease',
-                    }}
-                    onMouseEnter={e => (e.currentTarget.style.background = 'rgba(220,38,38,0.16)')}
-                    onMouseLeave={e => (e.currentTarget.style.background = 'rgba(220,38,38,0.08)')}
-                  >
-                    <IconTrash />
-                  </button>
+    
                 </div>
               </div>
             ))}

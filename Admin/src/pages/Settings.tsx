@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { 
   Settings as SettingsIcon, Save, X, Bell, User, ChevronDown, 
   Moon, Mail, Volume2, Lock, Trash2, RefreshCcw, Globe, 
@@ -112,6 +113,7 @@ export const useSettings = () => {
 
 const Settings: React.FC = () => {
   const { settings, updateSettings, resetToDefaults } = useSettings();
+  const navigate = useNavigate();
   const userData = JSON.parse(localStorage.getItem('userData') || '{}');
 const authEmail = userData?.email || 'admin@gmail.com';
 const authRole = userData?.role || 'Admin';
@@ -253,13 +255,11 @@ const authRole = userData?.role || 'Admin';
           </div>
         </div>
         <div className="pos-header-right">
-          <button className="btn-discard" onClick={handleDiscard}>Discard Changes</button>
-          <button className={`btn-save ${isSaving ? 'loading' : ''}`} onClick={handleSave} disabled={isSaving}>
-            {isSaving ? <RefreshCcw size={18} className="spin-icon" /> : <Save size={18} />}
-            <span>{isSaving ? 'Saving...' : 'Save Changes'}</span>
-          </button>
           <button className="pos-bell-btn" type="button" aria-label="Notifications">
             <Bell size={18} />
+          </button>
+          <button className="pos-bell-btn" type="button" aria-label="Settings" onClick={() => navigate('/dashboard/settings')}>
+            <SettingsIcon size={18} />
           </button>
           <div className="pos-user-pill">
   <div className="pos-user-avatar">{authEmail.substring(0, 2).toUpperCase()}</div>
