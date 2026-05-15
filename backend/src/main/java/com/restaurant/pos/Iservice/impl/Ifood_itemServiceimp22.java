@@ -108,7 +108,7 @@ public class Ifood_itemServiceimp22 implements Ifood_itemService22 {
 	@Override
 	public FoodItemListResponseDto getAllFoodItems() {
 
-		List<FoodItem> listFoodItem = foodItemRepo.findByIsActiveTrueOrIsActiveIsNull();
+		List<FoodItem> listFoodItem = foodItemRepo.findAll();
 
 		List<FoodItemDataDto> dispFoodItem = listFoodItem.stream().map(food -> {
 			// map basic food item fields

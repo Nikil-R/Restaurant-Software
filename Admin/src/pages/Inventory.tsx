@@ -624,9 +624,9 @@ const Inventory: React.FC = () => {
     try {
       const response = await foodItemService.deleteFoodItem(id);
       if (response.success) {
-        addToast('success', `"${name}" deleted.`);
-        await fetchFoodItems(); // Refresh from backend to ensure synchronization
+        setItems(prev => prev.filter(i => i.id !== id));
         setOpenActionId(null);
+        addToast('success', `"${name}" deleted.`);
       } else {
         addToast('error', response.error || 'Failed to delete item.');
       }
