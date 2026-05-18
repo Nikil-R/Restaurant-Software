@@ -30,11 +30,13 @@ interface LoginCredentials {
 }
 
 interface AuthUser {
-  id: string
-  email: string
+  id?: string
+  email?: string
   name: string
   role: string
   token: string
+  avatarUrl?: string
+  initials?: string
 }
 
 interface LoginResponse {
@@ -51,6 +53,7 @@ const STORAGE_KEYS = {
   AUTH_TOKEN: 'authToken',
   USER_DATA: 'userData',
   IS_LOGGED_IN: 'isAdminLoggedIn',
+  USER_ROLE: 'userRole',
   LAST_LOGIN: 'lastLogin',
 }
 
@@ -66,7 +69,7 @@ class LoginService {
     if (!credentials.identifier || !credentials.password) {
       return {
         success: false,
-        message: 'Please enter both email/phone and password',
+        message: 'Please enter email/phone and password',
       }
     }
 
@@ -88,25 +91,40 @@ class LoginService {
       const result = await authAPI.login(credentials.identifier, credentials.password)
 
       if (result.success && result.data?.token) {
+        // Enhance data with identifier if email is missing
+        const userData = { ...result.data }
+        if (!userData.email && isValidEmail(credentials.identifier)) {
+          userData.email = credentials.identifier
+        }
+
         // Store token and user data
-        this.storeAuthData(result.data)
+        this.storeAuthData(userData)
         
         return {
           success: true,
           message: 'Login successful',
-          data: result.data,
+          data: userData,
         }
       } else {
+        // result.error contains the real backend message (e.g. "Login Restricted: off-shift",
+        // "Error: Email is incorrect", "Bad credentials", etc.)
+        const backendMessage =
+          result.error ||
+          result.data?.message ||
+          result.data?.data?.message ||
+          'Login failed. Please check your credentials.'
         return {
           success: false,
-          message: result.data?.message || result.error || 'Login failed',
+          message: backendMessage,
           error: result.error,
         }
       }
     } catch (error: any) {
+      // Forward the backend message if available, otherwise show a connection error
+      const msg = error.message || error.data?.message || 'Connection error. Please try again.'
       return {
         success: false,
-        message: 'Network error during login',
+        message: msg,
         error: error.message,
       }
     }
@@ -177,10 +195,13 @@ class LoginService {
       JSON.stringify({
         id: user.id,
         email: user.email,
-        name: user.name,
+        name: user.email,
         role: user.role,
+        avatarUrl: user.avatarUrl,
+        initials: user.initials,
       })
     )
+    localStorage.setItem(STORAGE_KEYS.USER_ROLE, user.role)
     localStorage.setItem(STORAGE_KEYS.IS_LOGGED_IN, 'true')
     localStorage.setItem(STORAGE_KEYS.LAST_LOGIN, new Date().toISOString())
   }

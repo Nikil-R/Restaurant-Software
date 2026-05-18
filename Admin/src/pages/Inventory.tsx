@@ -4,17 +4,22 @@ import {
   MoreHorizontal, Edit2, Trash, PackagePlus, ArrowLeft, ArrowUpRight,
   ArrowDownRight, Minus, RefreshCw, Trash2, Wallet, SlidersHorizontal,
   ChevronDown, Bell, LayoutDashboard, Filter, Upload, ImageIcon,
-  Users, ChevronRight, UtensilsCrossed, X, GripVertical, CheckCircle, AlertCircle
+  Users, ChevronRight, UtensilsCrossed, X, GripVertical, CheckCircle, AlertCircle, ChefHat,
+  Loader2
 } from 'lucide-react';
 import '../styles/inventory.css';
 import '../styles/dashboard-new.css'; // Import dashboard styles for the header
 import { categoryService, CategoryType } from '../services/categoryService';
+import { foodItemService } from '../services/foodItemService';
 
-/* ───────────── Types ───────────── */
+/* ─────────────────────────────────────────────────────────────────────────────
+   TYPES & INTERFACES
+   ───────────────────────────────────────────────────────────────────────────── */
 interface InventoryItem {
   id: number;
   name: string;
   category: string;
+  categoryId?: number;
   sku?: string;
   stock: number;
   unit: string;
@@ -30,10 +35,12 @@ interface InventoryItem {
   mrp?: number;
   taxRate?: string;
   ingredients?: Ingredient[];
+  description?: string;
+  availableDineIn?: boolean;
+  availableTakeaway?: boolean;
+  availableDelivery?: boolean;
 }
-
 interface Ingredient { name: string; qty: string; }
-
 interface AddFormData {
   itemType: 'kitchen' | 'food';
   name: string;
@@ -51,42 +58,53 @@ interface AddFormData {
   autoReorder: boolean;
   sellingPrice: string;
   taxRate: string;
-  dietaryPref: 'Veg' | 'Egg' | 'Non-Veg';
-  dineIn: boolean;
-  takeaway: boolean;
-  delivery: boolean;
+  type: 'VEG' | 'NON_VEG' | 'EGG';
+  availableDineIn: boolean;
+  availableTakeaway: boolean;
+  availableDelivery: boolean;
   ingredients: Ingredient[];
+  imageFile: File | null;
   imageUrl: string;
+  clearImage: boolean;
   shelfLifeValue: string;
   shelfLifeUnit: string;
   mrp: string;
 }
-
 interface Toast { id: number; type: 'success' | 'error'; message: string; }
-
-/* ───────────── Constants ───────────── */
+/* ======= Constants ======= */
 const defaultForm: AddFormData = {
-  itemType: 'kitchen',
+  itemType: 'food',
   name: '', category: '', sku: '', description: '',
   unit: 'Kilograms (kg)', costPerUnit: '', vendor: '',
   openingStock: '', lowStockAlert: '',
   storageType: 'Fridge', autoDeduct: true, trackWastage: true, autoReorder: false,
   sellingPrice: '', taxRate: '5% (Default Food Tax)',
-  dietaryPref: 'Veg', dineIn: true, takeaway: true, delivery: false,
+  type: 'VEG', availableDineIn: true, availableTakeaway: true, availableDelivery: false,
   ingredients: [],
+  imageFile: null,
   imageUrl: '',
+  clearImage: false,
   shelfLifeValue: '',
   shelfLifeUnit: 'Days',
   mrp: '',
 };
-
 const KITCHEN_CATEGORIES = ['Vegetables', 'Bakery', 'Meat & Poultry', 'Dairy', 'Packaging', 'Spices', 'Beverages'];
 const FOOD_CATEGORIES    = ['Starters', 'Mains', 'Desserts', 'Beverages', 'Snacks', 'Sides'];
 const UNITS = ['Kilograms (kg)', 'Grams (g)', 'Litres (L)', 'Millilitres (ml)', 'Units', 'Boxes', 'Packets'];
 const TAX_RATES = ['0% (Exempt)', '5% (Default Food Tax)', '12%', '18%', 'Custom'];
-
+const OFFLINE_REASONS = [
+  'Raw materials / Items out of stock',
+  'High order rush / Kitchen is full',
+  'Kitchen staff not available',
+  'Nearing closing time',
+  'Outlet timings are not correct',
+  'Temporarily closed',
+  'Issues with menu',
+  'Closed due to LPG shortage',
+  'Others'
+];
 const SEED_ITEMS: InventoryItem[] = [
-  // ── KITCHEN ITEMS (Stock / Ingredients) ──
+  // ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ KITCHEN ITEMS (Stock / Ingredients) ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬
   { id: 1, name: 'Sourdough Burger Buns', category: 'Bakery', stock: 45, unit: 'Units', status: 'In Stock', vendor: 'City Bakery', minStock: 20, price: 45, type: 'kitchen', shelfLife: '3 Days' },
   { id: 2, name: 'Premium Ground Beef', category: 'Meat & Poultry', stock: 8.5, unit: 'kg', status: 'Low Stock', vendor: 'Prime Meats', minStock: 15, price: 920, type: 'kitchen', shelfLife: '5 Days' },
   { id: 3, name: 'Cheddar Cheese (Slices)', category: 'Dairy', stock: 120, unit: 'Units', status: 'In Stock', vendor: 'DairyCo', minStock: 50, price: 12, type: 'kitchen', shelfLife: '30 Days' },
@@ -106,37 +124,36 @@ const SEED_ITEMS: InventoryItem[] = [
   { id: 17, name: 'Fresh Mint Leaves', category: 'Vegetables', stock: 0.5, unit: 'kg', status: 'Critical', vendor: 'Green Farms', minStock: 1, price: 150, type: 'kitchen', shelfLife: '2 Days' },
   { id: 18, name: 'Croissant Dough (Pre-mix)', category: 'Bakery', stock: 12.0, unit: 'kg', status: 'In Stock', vendor: 'In-House Bakery', minStock: 5, price: 210, type: 'kitchen', shelfLife: '3 Days' },
   { id: 19, name: 'Fresh Limes', category: 'Vegetables', stock: 3.5, unit: 'kg', status: 'In Stock', vendor: 'Green Farms', minStock: 2, price: 180, type: 'kitchen', shelfLife: '7 Days' },
-
-  { id: 101, name: 'Classic Cheeseburger', category: 'Mains', sku: 'BRG-001', stock: 15, unit: 'Units', status: 'Adequate', vendor: 'Main Kitchen', minStock: 10, price: 249, mrp: 261.45, taxRate: '5% (Default Food Tax)', type: 'food', shelfLife: '1 Day', dietary: 'Non-Veg', 
+  { id: 101, name: 'Classic Cheeseburger', category: 'Mains', sku: 'BRG-001', stock: 15, unit: 'Units', status: 'Adequate', vendor: 'Main Kitchen', minStock: 10, price: 249, mrp: 261.45, taxRate: '5% (Default Food Tax)', availableDineIn: true, availableTakeaway: true, availableDelivery: true, type: 'food', shelfLife: '1 Day', dietary: 'Non-Veg', 
     ingredients: [{ name: 'Sourdough Burger Buns', qty: '1 unit' }, { name: 'Premium Ground Beef', qty: '150g' }, { name: 'Cheddar Cheese (Slices)', qty: '1 slice' }] 
   },
-  { id: 102, name: 'Pepperoni Pizza (8")', category: 'Mains', sku: 'PZ-002', stock: 8, unit: 'Units', status: 'Low Stock', vendor: 'Pizza Station', minStock: 15, price: 399, mrp: 418.95, taxRate: '5% (Default Food Tax)', type: 'food', shelfLife: '2 Days', dietary: 'Non-Veg',
+  { id: 102, name: 'Pepperoni Pizza (8")', category: 'Mains', sku: 'PZ-002', stock: 8, unit: 'Units', status: 'Low Stock', vendor: 'Pizza Station', minStock: 15, price: 399, mrp: 418.95, taxRate: '5% (Default Food Tax)', availableDineIn: true, availableTakeaway: true, availableDelivery: true, type: 'food', shelfLife: '2 Days', dietary: 'Non-Veg',
     ingredients: [{ name: 'Pizza Dough Base (8")', qty: '1 unit' }, { name: 'Mozzarella (Shredded)', qty: '100g' }, { name: 'Pepperoni Slices', qty: '50g' }]
   },
-  { id: 103, name: 'Crispy French Fries', category: 'Snacks', sku: 'SD-003', stock: 25, unit: 'Units', status: 'In Stock', vendor: 'Fryer Station', minStock: 10, price: 129, mrp: 135.45, taxRate: '5% (Default Food Tax)', type: 'food', shelfLife: '7 Days', dietary: 'Veg',
+  { id: 103, name: 'Crispy French Fries', category: 'Snacks', sku: 'SD-003', stock: 25, unit: 'Units', status: 'In Stock', vendor: 'Fryer Station', minStock: 10, price: 129, mrp: 135.45, taxRate: '5% (Default Food Tax)', availableDineIn: true, availableTakeaway: true, availableDelivery: true, type: 'food', shelfLife: '7 Days', dietary: 'Veg',
     ingredients: [{ name: 'Frozen Potato Fries', qty: '200g' }, { name: 'Refined Frying Oil', qty: '100ml' }]
   },
-  { id: 104, name: 'Spicy Chicken Wrap', category: 'Mains', sku: 'WP-004', stock: 12, unit: 'Units', status: 'Adequate', vendor: 'Main Kitchen', minStock: 5, price: 199, mrp: 208.95, taxRate: '5% (Default Food Tax)', type: 'food', shelfLife: '1 Day', dietary: 'Non-Veg',
+  { id: 104, name: 'Spicy Chicken Wrap', category: 'Mains', sku: 'WP-004', stock: 12, unit: 'Units', status: 'Adequate', vendor: 'Main Kitchen', minStock: 5, price: 199, mrp: 208.95, taxRate: '5% (Default Food Tax)', availableDineIn: true, availableTakeaway: true, availableDelivery: true, type: 'food', shelfLife: '1 Day', dietary: 'Non-Veg',
     ingredients: [{ name: 'Tortilla Wraps (10")', qty: '1 unit' }, { name: 'Chicken Breast (Boneless)', qty: '120g' }]
   },
-  { id: 105, name: 'Iced Caramel Latte', category: 'Beverages', sku: 'BV-005', stock: 30, unit: 'Units', status: 'In Stock', vendor: 'Barista Counter', minStock: 10, price: 159, mrp: 166.95, taxRate: '5% (Default Food Tax)', type: 'food', shelfLife: '7 Days', dietary: 'Veg',
+  { id: 105, name: 'Iced Caramel Latte', category: 'Beverages', sku: 'BV-005', stock: 30, unit: 'Units', status: 'In Stock', vendor: 'Barista Counter', minStock: 10, price: 159, mrp: 166.95, taxRate: '5% (Default Food Tax)', availableDineIn: true, availableTakeaway: true, availableDelivery: true, type: 'food', shelfLife: '7 Days', dietary: 'Veg',
     ingredients: [{ name: 'Espresso Beans', qty: '18g' }, { name: 'Whole Milk (UHT)', qty: '200ml' }, { name: 'Caramel Syrup', qty: '30ml' }]
   },
-  { id: 106, name: 'Chocolate Lava Cake', category: 'Desserts', sku: 'DS-006', stock: 20, unit: 'Units', status: 'In Stock', vendor: 'Bakery Dept', minStock: 5, price: 179, mrp: 187.95, taxRate: '5% (Default Food Tax)', type: 'food', shelfLife: '3 Days', dietary: 'Egg',
+  { id: 106, name: 'Chocolate Lava Cake', category: 'Desserts', sku: 'DS-006', stock: 20, unit: 'Units', status: 'In Stock', vendor: 'Bakery Dept', minStock: 5, price: 179, mrp: 187.95, taxRate: '5% (Default Food Tax)', availableDineIn: true, availableTakeaway: true, availableDelivery: true, type: 'food', shelfLife: '3 Days', dietary: 'Egg',
     ingredients: [{ name: 'Chocolate Ganache', qty: '80g' }]
   },
-  { id: 107, name: 'Fresh Greek Salad', category: 'Starters', sku: 'SL-007', stock: 15, unit: 'Units', status: 'Adequate', vendor: 'Cold Section', minStock: 5, price: 189, mrp: 198.45, taxRate: '5% (Default Food Tax)', type: 'food', shelfLife: '7 Days', dietary: 'Veg',
+  { id: 107, name: 'Fresh Greek Salad', category: 'Starters', sku: 'SL-007', stock: 15, unit: 'Units', status: 'Adequate', vendor: 'Cold Section', minStock: 5, price: 189, mrp: 198.45, taxRate: '5% (Default Food Tax)', availableDineIn: true, availableTakeaway: true, availableDelivery: true, type: 'food', shelfLife: '7 Days', dietary: 'Veg',
     ingredients: [{ name: 'Feta Cheese', qty: '50g' }, { name: 'Kalamata Olives (Pitted)', qty: '30g' }]
   },
-  { id: 108, name: 'Classic Mojito', category: 'Beverages', sku: 'BV-008', stock: 40, unit: 'Units', status: 'In Stock', vendor: 'Main Bar', minStock: 10, price: 219, mrp: 229.95, taxRate: '5% (Default Food Tax)', type: 'food', shelfLife: '14 Days', dietary: 'Veg',
+  { id: 108, name: 'Classic Mojito', category: 'Beverages', sku: 'BV-008', stock: 40, unit: 'Units', status: 'In Stock', vendor: 'Main Bar', minStock: 10, price: 219, mrp: 229.95, taxRate: '5% (Default Food Tax)', availableDineIn: true, availableTakeaway: true, availableDelivery: true, type: 'food', shelfLife: '14 Days', dietary: 'Veg',
     ingredients: [{ name: 'Fresh Mint Leaves', qty: '10g' }, { name: 'Fresh Limes', qty: '2 units' }]
   },
-  { id: 109, name: 'Butter Croissant', category: 'Desserts', sku: 'DS-009', stock: 10, unit: 'Units', status: 'Low Stock', vendor: 'Bakery Dept', minStock: 20, price: 99, mrp: 103.95, taxRate: '5% (Default Food Tax)', type: 'food', shelfLife: '7 Days', dietary: 'Veg',
+  { id: 109, name: 'Butter Croissant', category: 'Desserts', sku: 'DS-009', stock: 10, unit: 'Units', status: 'Low Stock', vendor: 'Bakery Dept', minStock: 20, price: 99, mrp: 103.95, taxRate: '5% (Default Food Tax)', availableDineIn: true, availableTakeaway: true, availableDelivery: true, type: 'food', shelfLife: '7 Days', dietary: 'Veg',
     ingredients: [{ name: 'Croissant Dough (Pre-mix)', qty: '1 unit' }]
   },
 ];
 
-/* ───────────── Helpers ───────────── */
+/* ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ Helpers ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ */
 const computeStatus = (stock: number, minStock: number): InventoryItem['status'] => {
   if (stock === 0) return 'Out of Stock';
   if (stock < minStock / 2) return 'Critical';
@@ -144,26 +161,49 @@ const computeStatus = (stock: number, minStock: number): InventoryItem['status']
   if (stock < minStock * 1.5) return 'Adequate';
   return 'In Stock';
 };
+const storedUser = JSON.parse(localStorage.getItem('userData') || '{}')
+const userEmail = storedUser?.email || 'admin@gmail.com'
+const userRole = storedUser?.role || 'Admin'
+const userInitials = userEmail.slice(0, 2).toUpperCase()
 
-/* ═══════════════ Component ═══════════════ */
+/* --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- Component --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- */
+
+/* ─────────────────────────────────────────────────────────────────────────────
+   COMPONENT: INVENTORY
+   Main dashboard for managing kitchen stock and restaurant menu items.
+   ───────────────────────────────────────────────────────────────────────────── */
 const Inventory: React.FC = () => {
-  /* ── State ── */
+
+  /* ------------------------------------ State ------------------------------------ */
   const [view, setView]                 = useState<'list' | 'add'>('list');
   const [editingId, setEditingId]       = useState<number | null>(null);
-  const [activeTab, setActiveTab]       = useState('Stock Overview');
-  const [activeSubtab, setActiveSubtab] = useState('Kitchen Items');
+  const [openActionId, setOpenActionId] = useState<number | null>(null);
+  const [activeTab, setActiveTab]       = useState('Menu editor');
+  const [selectedMenuType, setSelectedMenuType] = useState<'All' | 'Dine-in' | 'Takeaway' | 'Delivery'>('All');
+  const [isActionsOpen, setIsActionsOpen] = useState(false);
+  const [activeSubtab, setActiveSubtab] = useState('Food Items');
   const [search, setSearch]             = useState('');
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [selectedStatus, setSelectedStatus]     = useState('All');
+  const [isMeFilterOpen, setIsMeFilterOpen] = useState(false);
+  const [isMiFilterOpen, setIsMiFilterOpen] = useState(false);
+  const [selectedDietary, setSelectedDietary] = useState('All');
   const [isCatOpen, setIsCatOpen]   = useState(false);
   const [isStatOpen, setIsStatOpen] = useState(false);
-  const [openActionId, setOpenActionId] = useState<number | null>(null);
+  const [catActionId, setCatActionId] = useState<number | null>(null);
+
+  /* ─────────────────────────────────────────────────────────────────────────────
+     STATE MANAGEMENT
+     ───────────────────────────────────────────────────────────────────────────── */
   const [showUserMenu, setShowUserMenu] = useState(false);
   const [toasts, setToasts]             = useState<Toast[]>([]);
-
+  const [expandedCats, setExpandedCats] = useState<number[]>([]);
+  const [activeManageSubtab, setActiveManageSubtab] = useState<'Dishes' | 'Add Ons'>('Dishes');
+  const [showOOSModal, setShowOOSModal] = useState(false);
+  const [oosTarget, setOosTarget] = useState<{ type: 'category' | 'item', data: any } | null>(null);
+  const [selectedOosOption, setSelectedOosOption] = useState<string>('2 Hours');
   const [stockUpdateItem, setStockUpdateItem] = useState<InventoryItem | null>(null);
   const [newStockCount, setNewStockCount]     = useState('');
-
   const [items, setItems] = useState<InventoryItem[]>(SEED_ITEMS);
   const [kitchenCats, setKitchenCats] = useState<any[]>([]);
   const [foodCats, setFoodCats]       = useState<any[]>([]);
@@ -171,67 +211,173 @@ const Inventory: React.FC = () => {
   const [editingCat, setEditingCat] = useState<{id?: number, idx: number, name: string} | null>(null);
   const [isAddingCat, setIsAddingCat] = useState(false);
   const [newCatName, setNewCatName] = useState('');
-
+  const [catToDelete, setCatToDelete] = useState<{id: number, idx: number, name: string} | null>(null);
+  const [itemToDelete, setItemToDelete] = useState<InventoryItem | null>(null);
   const [form, setForm]   = useState<AddFormData>(defaultForm);
   const [errors, setErrors] = useState<Partial<Record<keyof AddFormData, string>>>({});
+  const setF = <K extends keyof AddFormData>(key: K, value: AddFormData[K]) => {
+    setForm(f => ({ ...f, [key]: value }));
+    if (errors[key]) setErrors(e => ({ ...e, [key]: undefined }));
+  };
   const [imagePreview, setImagePreview] = useState<string>('');
   const [isDragging, setIsDragging] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [isOnline, setIsOnline] = useState(true);
+  const [isStatusSidebarOpen, setIsStatusSidebarOpen] = useState(false);
+  const [selectedOfflineReason, setSelectedOfflineReason] = useState<string | null>(null);
+  const [tempStatus, setTempStatus] = useState(true);
 
-  /* ── Refs ── */
+  /* ─────────────────────────────────────────────────────────────────────────────
+     REFS & INTERACTION CONTROL
+     ───────────────────────────────────────────────────────────────────────────── */
+  const actionsRef   = useRef<HTMLDivElement>(null);
   const actionMenuRef = useRef<HTMLDivElement>(null);
+  const meFilterRef   = useRef<HTMLDivElement>(null);
+  const miFilterRef   = useRef<HTMLDivElement>(null);
   const catRef        = useRef<HTMLDivElement>(null);
   const formCatRef    = useRef<HTMLDivElement>(null);
   const statRef       = useRef<HTMLDivElement>(null);
   const userMenuRef   = useRef<HTMLDivElement>(null);
+  const statusSidebarRef = useRef<HTMLDivElement>(null);
   const fileInputRef  = useRef<HTMLInputElement>(null);
 
-  /* ── Click outside ── */
-  useEffect(() => {
-    const h = (e: MouseEvent) => {
-      if (actionMenuRef.current && !actionMenuRef.current.contains(e.target as Node)) setOpenActionId(null);
-      if (catRef.current && !catRef.current.contains(e.target as Node)) setIsCatOpen(false);
-      if (formCatRef.current && !formCatRef.current.contains(e.target as Node)) setIsCatDropdownOpen(false);
-      if (statRef.current && !statRef.current.contains(e.target as Node)) setIsStatOpen(false);
-      if (userMenuRef.current && !userMenuRef.current.contains(e.target as Node)) setShowUserMenu(false);
-    };
-    document.addEventListener('mousedown', h);
-    return () => document.removeEventListener('mousedown', h);
-  }, []);
-
-  /* ── Fetch Categories from Backend ── */
-  useEffect(() => {
-    const fetchCategories = async () => {
-      try {
-        const response = await categoryService.getAllCategories();
-        if (response.success && response.data?.categoryResponse) {
-          const allCats = response.data.categoryResponse;
-          const k = allCats.filter((c: any) => c.type === 'KITCHEN_ITEM' || c.type === CategoryType.KITCHEN_ITEM);
-          const f = allCats.filter((c: any) => c.type === 'FOOD_ITEM' || c.type === CategoryType.FOOD_ITEM);
-          setKitchenCats(k);
-          setFoodCats(f);
-        }
-      } catch (err) { console.error('Error fetching categories:', err); }
-    };
-    fetchCategories();
-  }, []);
-
-  /* ── Toast helper ── */
+  /* ------------------------------------ Toast helper ------------------------------------ */
   const addToast = useCallback((type: Toast['type'], message: string) => {
     const id = Date.now();
     setToasts(t => [...t, { id, type, message }]);
     setTimeout(() => setToasts(t => t.filter(x => x.id !== id)), 3500);
-  }, []);
+  }, [setToasts]);
+  useEffect(() => {
+    if (selectedCategory === 'All' && foodCats.length > 0) {
+      setSelectedCategory(foodCats[0].name);
+    }
+  }, [foodCats, selectedCategory]);
 
-  /* ── Filtered items ── */
+  /* ------------------------------------ Click outside ------------------------------------ */
+  useEffect(() => {
+    const h = (e: MouseEvent) => {
+      const target = e.target as Node;
+      if (actionsRef.current && !actionsRef.current.contains(target)) setIsActionsOpen(false);
+      if (actionMenuRef.current && !actionMenuRef.current.contains(target)) setOpenActionId(null);
+      if (meFilterRef.current && !meFilterRef.current.contains(target)) setIsMeFilterOpen(false);
+      if (miFilterRef.current && !miFilterRef.current.contains(target)) setIsMiFilterOpen(false);
+      if (catRef.current && !catRef.current.contains(target)) setIsCatOpen(false);
+      if (formCatRef.current && !formCatRef.current.contains(target)) setIsCatDropdownOpen(false);
+      if (statRef.current && !statRef.current.contains(target)) setIsStatOpen(false);
+      if (userMenuRef.current && !userMenuRef.current.contains(target)) setShowUserMenu(false);
+      if (statusSidebarRef.current && !statusSidebarRef.current.contains(target)) setIsStatusSidebarOpen(false);
+      // Category actions (Menu Editor Sidebar)
+      if (catActionId !== null && !(target as HTMLElement).closest('.me-cat-right')) {
+        setCatActionId(null);
+      }
+    };
+    document.addEventListener('mousedown', h);
+    return () => document.removeEventListener('mousedown', h);
+  }, [catActionId, setIsActionsOpen, setOpenActionId, setIsMeFilterOpen, setIsMiFilterOpen, setIsCatOpen, setIsCatDropdownOpen, setIsStatOpen, setShowUserMenu, setIsStatusSidebarOpen]);
+
+  /* ------------------------------------ Fetch Categories from Backend ------------------------------------ */
+  useEffect(() => {
+    const fetchCategories = async () => {
+      try {
+        const response = await categoryService.getAllCategories();
+        // Handle different possible response structures
+        const rawCats = response.data?.categoryResponse || 
+                        response.data?.data?.categoryResponse || 
+                        response.data?.data || 
+                        response.data || [];
+        const categoriesArray = Array.isArray(rawCats) ? rawCats : [];
+        if (categoriesArray.length > 0) {
+          // Filter out categories that are truly deleted (isActive=false AND displayOrder=null)
+          // Categories that are just 'Out of Stock' have isActive=false but keep their displayOrder
+          const activeOrOOS = categoriesArray.filter((c: any) => c.isActive !== false || c.displayOrder !== null);
+          
+          const k = activeOrOOS.filter((c: any) => c.type === 'KITCHEN_ITEM' || c.type === CategoryType.KITCHEN_ITEM);
+          const f = activeOrOOS.filter((c: any) => c.type === 'FOOD_ITEM' || c.type === CategoryType.FOOD_ITEM);
+          setKitchenCats(k);
+          setFoodCats(f);
+        }
+      } catch (err) { 
+        console.error('Error fetching categories:', err); 
+        addToast('error', 'Failed to load categories');
+      }
+    };
+    fetchCategories();
+  }, [addToast]);
+
+  /* ------------------------------------ Fetch Food Items from Backend ------------------------------------ */
+  const fetchFoodItems = useCallback(async () => {
+    setIsLoading(true);
+    try {
+      const response = await foodItemService.getAllFoodItems();
+      const foodItemsArray = response.data?.data || response.data || [];
+      if (Array.isArray(foodItemsArray)) {
+        // Filter out truly deleted items (isActive=false)
+        const activeItems = foodItemsArray.filter((item: any) => item.isActive !== false);
+        const mappedItems: InventoryItem[] = activeItems.map((item: any) => {
+          // Robustly extract category name and ID from various possible backend paths
+          const catName = item.category?.categoryName || 
+                          item.category?.name || 
+                          item.categoryName || 
+                          item.categoryNameString || 
+                          'General';
+          const catId = item.category?.categoryId || item.categoryId || undefined;
+          // Map backend type enum to frontend dietary label
+          const typeMap: Record<string, 'Veg' | 'Egg' | 'Non-Veg'> = { 'VEG': 'Veg', 'EGG': 'Egg', 'NON_VEG': 'Non-Veg' };
+          const dietary = typeMap[item.type] || 'Veg';
+          const stockQty = item.stockQuantity ?? item.stock ?? 0;
+          const minStockQty = item.lowStockAlertQuantity ?? 10;
+          return {
+            id: item.foodItemId || item.id || Math.random(),
+            name: item.name || 'Unnamed Item',
+            category: catName,
+            categoryId: catId,
+            sku: item.sku || `SKU-${item.foodItemId || 'NEW'}`,
+            stock: stockQty,
+            unit: 'Units',
+            status: computeStatus(stockQty, minStockQty),
+            vendor: 'Central Kitchen',
+            minStock: minStockQty,
+            price: item.price || 0,
+            active: item.status === 'ACTIVE' || item.isActive === true,
+            imageUrl: item.imageUrl || undefined,
+            type: 'food' as const,
+            shelfLife: item.description?.includes('Shelf Life:') ? item.description.replace('Shelf Life: ', '') : '7 Days',
+            dietary,
+            mrp: item.mrp || (item.price ? item.price * 1.05 : 0),
+            taxRate: '5% (GST)',
+            description: item.description || '',
+            availableDineIn: item.availableDineIn ?? true,
+            availableTakeaway: item.availableTakeaway ?? true,
+            availableDelivery: item.availableDelivery ?? false
+          };
+        });
+        setItems(prev => {
+          const kitchenOnly = prev.filter(i => i.type === 'kitchen');
+          return [...kitchenOnly, ...mappedItems];
+        });
+      }
+    } catch (err: any) {
+      console.error('[Food Items] Critical fetch error:', err);
+      addToast('error', 'Inventory sync failed');
+    } finally {
+      setIsLoading(false);
+    }
+  }, [addToast]);
+  useEffect(() => {
+    fetchFoodItems();
+  }, [fetchFoodItems]);
+
+  /* ─────────────────────────────────────────────────────────────────────────────
+     FILTERING & TAB LOGIC
+     ───────────────────────────────────────────────────────────────────────────── */
   const subtabItems = useMemo(() => {
     return items.filter(i => activeSubtab === 'Kitchen Items' ? i.type === 'kitchen' : i.type === 'food');
   }, [items, activeSubtab]);
-
   const ALL_CATEGORIES = useMemo(() => {
     return ['All', ...Array.from(new Set(subtabItems.map(i => i.category)))];
   }, [subtabItems]);
-
   const expiringItems = useMemo(() => {
     return subtabItems.filter(i => i.shelfLife && (
       i.shelfLife.startsWith('1 ') || 
@@ -239,43 +385,80 @@ const Inventory: React.FC = () => {
       i.shelfLife.startsWith('3 ')
     ));
   }, [subtabItems]);
+  const filteredItems = useMemo(() => {
+    const filtered = subtabItems.filter(item => {
+      const q = search.toLowerCase();
+      const ms = item.name.toLowerCase().includes(q) || item.vendor.toLowerCase().includes(q) || item.category.toLowerCase().includes(q);
+      const mc = selectedCategory === 'All' || item.category === selectedCategory;
+      const mst = selectedStatus === 'All' ||
+        (selectedStatus === 'Requires Action' && ['Low Stock', 'Critical', 'Out of Stock'].includes(item.status)) ||
+        item.status === selectedStatus;
+      return ms && mc && mst;
+    });
+    return filtered;
+  }, [subtabItems, search, selectedCategory, selectedStatus]);
+  const menuEditorItems = useMemo(() => {
+    return items.filter(i => {
+      if (i.type !== 'food') return false;
+      // Category filter
+      if (selectedCategory !== 'All' && i.category.trim().toLowerCase() !== selectedCategory.trim().toLowerCase()) return false;
+      // Search filter
+      if (search && !i.name.toLowerCase().includes(search.toLowerCase())) return false;
+      // Dietary filter
+      if (selectedDietary !== 'All' && i.dietary !== selectedDietary) return false;
+      // Status filter
+      if (selectedStatus !== 'All' && i.status !== selectedStatus) return false;
+      // Availability filters
+      if (selectedMenuType !== 'All') {
+        if (selectedMenuType === 'Dine-in' && !i.availableDineIn) return false;
+        if (selectedMenuType === 'Takeaway' && !i.availableTakeaway) return false;
+        if (selectedMenuType === 'Delivery' && !i.availableDelivery) return false;
+      }
+      return true;
+    });
+  }, [items, search, selectedCategory, selectedMenuType, selectedDietary, selectedStatus]);
+  const handleSync = () => {
+    addToast('success', 'Menu changes published live successfully!');
+  };
+  const handleStatusContinue = () => {
+    if (!tempStatus && !selectedOfflineReason) {
+      addToast('error', 'Please select a reason for going offline');
+      return;
+    }
+    setIsOnline(tempStatus);
+    setIsStatusSidebarOpen(false);
+    addToast('success', `Outlet is now ${tempStatus ? 'Online' : 'Offline'}`);
+  };
+  const openStatusSidebar = () => {
+    setTempStatus(isOnline);
+    setSelectedOfflineReason(null);
+    setIsStatusSidebarOpen(true);
+  };
 
-  const filteredItems = useMemo(() => subtabItems.filter(item => {
-    const q = search.toLowerCase();
-    const ms = item.name.toLowerCase().includes(q) || item.vendor.toLowerCase().includes(q) || item.category.toLowerCase().includes(q);
-    const mc = selectedCategory === 'All' || item.category === selectedCategory;
-    const mst = selectedStatus === 'All' ||
-      (selectedStatus === 'Requires Action' && ['Low Stock', 'Critical', 'Out of Stock'].includes(item.status)) ||
-      item.status === selectedStatus;
-    return ms && mc && mst;
-  }), [subtabItems, search, selectedCategory, selectedStatus]);
-
-  /* ── Status helpers ── */
+  /* ------------------------------------ Status helpers ------------------------------------ */
   const getDotClass = (s: string) =>
     s === 'In Stock' || s === 'Adequate' ? 'dot-green' : s === 'Low Stock' ? 'dot-yellow' : 'dot-red';
-
   const getBadgeClass = (s: string) =>
     s === 'In Stock' || s === 'Adequate' ? 'badge-instock' : s === 'Low Stock' ? 'badge-low' : s === 'Critical' ? 'badge-critical' : 'badge-outofstock';
 
-  /* ── Image upload ── */
+  /* ------------------------------------ Image upload ------------------------------------ */
   const processImageFile = useCallback((file: File) => {
     if (!file.type.startsWith('image/')) { addToast('error', 'Please upload an image file (PNG, JPG, SVG).'); return; }
     if (file.size > 5 * 1024 * 1024) { addToast('error', 'Image must be under 5MB.'); return; }
+    // Store the file for FormData and create preview
     const reader = new FileReader();
     reader.onload = e => {
       const url = e.target?.result as string;
       setImagePreview(url);
-      setForm(f => ({ ...f, imageUrl: url }));
+      setForm(f => ({ ...f, imageFile: file, imageUrl: url, clearImage: false }));
     };
     reader.readAsDataURL(file);
-  }, [addToast]);
-
+  }, [addToast, setImagePreview, setForm]);
   const handleFileInput = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) processImageFile(file);
     e.target.value = '';
   };
-
   const handleDrop = useCallback((e: React.DragEvent) => {
     e.preventDefault();
     setIsDragging(false);
@@ -283,7 +466,7 @@ const Inventory: React.FC = () => {
     if (file) processImageFile(file);
   }, [processImageFile]);
 
-  /* ── Form validation ── */
+  /* ------------------------------------ Form validation ------------------------------------ */
   const validate = (): boolean => {
     const errs: typeof errors = {};
     if (!form.name.trim()) errs.name = 'Item name is required.';
@@ -298,89 +481,164 @@ const Inventory: React.FC = () => {
     return Object.keys(errs).length === 0;
   };
 
-  /* ── Save item ── */
+  /* ------------------------------------ Save item ------------------------------------ */
   const handleSave = async (saveAndAdd = false) => {
     if (!validate()) { addToast('error', 'Please fix the errors before saving.'); return; }
-    setIsSaving(true);
-    await new Promise(r => setTimeout(r, 600)); // simulate API
-    const stock = parseFloat(form.openingStock || '0');
-    const minStock = parseFloat(form.lowStockAlert || '0');
-    const item: InventoryItem = {
-      id: editingId ?? (Math.max(0, ...items.map(i => i.id)) + 1),
-      name: form.name.trim(),
-      category: form.category,
-      sku: form.sku,
-      stock,
-      unit: form.unit,
-      minStock,
-      vendor: form.vendor,
-      price: parseFloat(form.costPerUnit || form.sellingPrice || '0'),
-      status: computeStatus(stock, minStock),
-      active: true,
-      imageUrl: form.imageUrl || undefined,
-      type: form.itemType,
-      shelfLife: form.shelfLifeValue ? `${form.shelfLifeValue} ${form.shelfLifeUnit}` : undefined,
-      dietary: form.itemType === 'food' ? form.dietaryPref : undefined,
-      mrp: form.itemType === 'food' && form.mrp ? parseFloat(form.mrp) : undefined,
-      taxRate: form.itemType === 'food' ? form.taxRate : undefined,
-      ingredients: form.itemType === 'food' ? form.ingredients : undefined,
-    };
-    if (editingId) {
-      setItems(prev => prev.map(i => i.id === editingId ? item : i));
-      addToast('success', `"${item.name}" updated successfully.`);
-    } else {
-      setItems(prev => [item, ...prev]);
-      addToast('success', `"${item.name}" added to inventory.`);
+    // Validate image file is present for new items
+    if (!editingId && !form.imageFile) {
+      addToast('error', 'Please upload an image file');
+      return;
     }
-    setIsSaving(false);
-    if (saveAndAdd) {
-      setForm(defaultForm);
-      setImagePreview('');
-      setErrors({});
-      setEditingId(null);
-    } else {
-      handleDiscard();
+    // Resolve category ID ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â use stored ID from editing item, else lookup by name
+    let resolvedCatId: number | undefined;
+    if (editingId) {
+      const editingItem = items.find(i => i.id === editingId);
+      resolvedCatId = editingItem?.categoryId;
+    }
+    if (!resolvedCatId) {
+      const allCats = [...kitchenCats, ...foodCats];
+      const catObj = allCats.find(c => c.name?.toLowerCase().trim() === form.category?.toLowerCase().trim());
+      resolvedCatId = catObj?.categoryId;
+    }
+    if (!resolvedCatId) {
+      addToast('error', 'Selected category is invalid.');
+      return;
+    }
+    setIsSaving(true);
+    try {
+      const stock = parseFloat(form.openingStock || '0');
+      const minStock = parseFloat(form.lowStockAlert || '0');
+      const price = parseFloat(form.costPerUnit || form.sellingPrice || '0');
+      const mrp = parseFloat(form.mrp || '0');
+      // Build FormData to match backend @ModelAttribute expectations
+      const formData = new FormData();
+      formData.append('name', form.name.trim());
+      formData.append('categoryId', resolvedCatId.toString());
+      formData.append('price', price.toString());
+      formData.append('mrp', mrp.toString());
+      formData.append('sku', form.sku || `SKU-${Date.now()}`);
+      formData.append('description', form.description || (form.itemType === 'food' ? `Shelf Life: ${form.shelfLifeValue} ${form.shelfLifeUnit}` : ''));
+      // Add availability flags (required by backend)
+      formData.append('availableDineIn', form.availableDineIn.toString());
+      formData.append('availableTakeaway', form.availableTakeaway.toString());
+      formData.append('availableDelivery', form.availableDelivery.toString());
+      // Add type enum for food items
+      if (form.itemType === 'food') {
+        formData.append('type', form.type);
+      } else {
+        formData.append('type', 'VEG'); // default for kitchen items
+      }
+      // Add image file if present
+      if (form.imageFile) {
+        formData.append('imageFile', form.imageFile);
+      } else if (form.clearImage) {
+        formData.append('clearImage', 'true');
+      } else if (form.imageUrl) {
+        // If we have an existing URL and are not clearing/replacing, 
+        // send it back so the backend knows to keep it.
+        formData.append('imageUrl', form.imageUrl);
+      }
+      // Add stock and alert levels
+      formData.append('stockQuantity', stock.toString());
+      formData.append('lowStockAlertQuantity', minStock.toString());
+      console.log('Sending FormData...');
+      let response;
+      if (editingId) {
+        response = await foodItemService.updateFoodItem(editingId, formData);
+      } else {
+        response = await foodItemService.createFoodItem(formData);
+      }
+      if (response.success) {
+        addToast('success', editingId ? `"${form.name}" updated successfully.` : `"${form.name}" added to inventory.`);
+        console.log('[DEBUG] Backend Update Success. Response Data:', response.data);
+        // Brief delay before refresh to ensure MySQL persistence is complete
+        setTimeout(async () => {
+          console.log('[DEBUG] Triggering fresh fetch from MySQL...');
+          await fetchFoodItems(); 
+          console.log('[DEBUG] Refresh complete. Table should be current.');
+        }, 600); 
+        if (saveAndAdd) {
+          setForm(defaultForm);
+          setImagePreview('');
+          setErrors({});
+          setEditingId(null);
+        } else {
+          handleDiscard();
+        }
+      } else {
+        const errorMsg = response.data?.message || response.error || 'Server error';
+        addToast('error', `Save Failed: ${errorMsg}`);
+      }
+    } catch (error: any) {
+      console.error('Save error details:', error);
+      addToast('error', 'Error occurred during save');
+    } finally {
+      setIsSaving(false);
     }
   };
 
-  /* ── Edit ── */
+  /* ------------------------------------ Edit ------------------------------------ */
   const handleEdit = (item: InventoryItem) => {
     setEditingId(item.id);
+    // Map dietary back to type enum
+    const typeValue = item.dietary === 'Veg' ? 'VEG' : item.dietary === 'Egg' ? 'EGG' : 'NON_VEG';
     setForm({
       ...defaultForm,
       itemType: item.type,
       name: item.name, category: item.category, unit: item.unit,
       sku: item.sku || '',
+      description: item.description || '',
       vendor: item.vendor,
       costPerUnit: item.type === 'kitchen' ? String(item.price ?? '') : '',
       sellingPrice: item.type === 'food' ? String(item.price ?? '') : '',
       openingStock: String(item.stock),
       lowStockAlert: String(item.minStock),
       imageUrl: item.imageUrl ?? '',
+      imageFile: null,
+      clearImage: false,
       shelfLifeValue: item.shelfLife ? item.shelfLife.split(' ')[0] : '',
       shelfLifeUnit: (item.shelfLife ? item.shelfLife.split(' ')[1] : 'Days') as any,
-      dietaryPref: item.dietary || 'Veg',
+      type: typeValue as 'VEG' | 'EGG' | 'NON_VEG',
       mrp: String(item.mrp ?? ''),
       taxRate: item.taxRate || '5% (Default Food Tax)',
       ingredients: item.ingredients ? [...item.ingredients] : [],
     });
-    setImagePreview(item.imageUrl ?? '');
+    const itemImageUrl = item.imageUrl || '';
+    setImagePreview(itemImageUrl);
+    // Sync the form's imageUrl with the item's current URL to prevent loss during save
+    setForm(f => ({ ...f, imageUrl: itemImageUrl }));
     setErrors({});
     setOpenActionId(null);
     setView('add');
   };
 
-  /* ── Delete ── */
+  /* ------------------------------------ Delete ------------------------------------ */
   const handleDelete = (id: number) => {
-    const name = items.find(i => i.id === id)?.name;
-    if (window.confirm(`Delete "${name}"? This cannot be undone.`)) {
-      setItems(prev => prev.filter(i => i.id !== id));
-      setOpenActionId(null);
-      addToast('success', `"${name}" deleted.`);
+    const item = items.find(i => i.id === id);
+    if (item) setItemToDelete(item);
+  };
+  const confirmDeleteItem = async () => {
+    if (!itemToDelete) return;
+    const { id, name } = itemToDelete;
+    setIsDeleting(true);
+    try {
+      const response = await foodItemService.deleteFoodItem(id);
+      if (response.success) {
+        setItems(prev => prev.filter(i => i.id !== id));
+        setOpenActionId(null);
+        addToast('success', `"${name}" deleted.`);
+      } else {
+        addToast('error', response.error || 'Failed to delete item.');
+      }
+    } catch (error: any) {
+      addToast('error', error.message || 'Error occurred while deleting.');
+    } finally {
+      setIsDeleting(false);
+      setItemToDelete(null);
     }
   };
 
-  /* ── Discard ── */
+  /* ------------------------------------ Discard ------------------------------------ */
   const handleDiscard = () => {
     setView('list');
     setEditingId(null);
@@ -389,22 +647,208 @@ const Inventory: React.FC = () => {
     setErrors({});
   };
 
-  /* ── Stock update ── */
-  const confirmStockUpdate = () => {
+  /* ------------------------------------ Stock update ------------------------------------ */
+  const confirmStockUpdate = async () => {
     if (!stockUpdateItem) return;
     const num = parseFloat(newStockCount);
     if (isNaN(num) || num < 0) { addToast('error', 'Please enter a valid positive number.'); return; }
     const captured = stockUpdateItem;
-    setItems(prev => prev.map(i => i.id === captured.id
-      ? { ...i, stock: num, status: computeStatus(num, i.minStock) }
-      : i
-    ));
-    addToast('success', `Stock for "${captured.name}" updated to ${num} ${captured.unit}.`);
-    setStockUpdateItem(null);
-    setNewStockCount('');
+    // Resolve category ID ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â use stored ID from item, else lookup by name
+    let resolvedCatId = captured.categoryId;
+    if (!resolvedCatId) {
+      const allCats = [...kitchenCats, ...foodCats];
+      const catObj = allCats.find(c => c.name?.toLowerCase().trim() === captured.category?.toLowerCase().trim());
+      resolvedCatId = catObj?.categoryId;
+    }
+    if (!resolvedCatId) {
+      addToast('error', 'Item category data is missing. Please refresh.');
+      return;
+    }
+    try {
+      // Build a complete FormData for the PUT request to satisfy backend validation
+      const formData = new FormData();
+      formData.append('name', captured.name);
+      formData.append('categoryId', resolvedCatId.toString());
+      formData.append('price', String(captured.price || 0));
+      formData.append('mrp', String(captured.mrp || 0));
+      formData.append('status', 'ACTIVE');
+      formData.append('stockQuantity', num.toString());
+      formData.append('lowStockAlertQuantity', String(captured.minStock || 10)); // Use existing minStock
+      formData.append('sku', captured.sku || `SKU-${captured.id}`);
+      formData.append('description', captured.description || '');
+      // Essential availability flags
+      formData.append('availableDineIn', 'true');
+      formData.append('availableTakeaway', 'true');
+      formData.append('availableDelivery', 'false');
+      // Mapping dietary values back to backend constants
+      const dietMap: Record<string, string> = { 'Veg': 'VEG', 'Non-Veg': 'NON_VEG', 'Egg': 'EGG' };
+      const dietType = captured.dietary ? (dietMap[captured.dietary] || 'VEG') : 'VEG';
+      formData.append('type', dietType);
+      const response = await foodItemService.updateFoodItem(captured.id, formData);
+      console.log('Stock update result:', response);
+      if (response.success) {
+        setItems(prev => prev.map(i => i.id === captured.id
+          ? { ...i, stock: num, status: computeStatus(num, i.minStock) }
+          : i
+        ));
+        addToast('success', `Stock for "${captured.name}" updated to ${num} ${captured.unit}.`);
+        setStockUpdateItem(null);
+        setNewStockCount('');
+      } else {
+        addToast('error', response.error || 'Failed to update stock.');
+      }
+    } catch (error: any) {
+      addToast('error', error.message || 'Error occurred while updating stock.');
+    }
   };
 
-  /* ── Export CSV ── */
+  /* ------------------------------------ Toggle Out-of-Stock ------------------------------------ */
+  const [togglingId, setTogglingId] = useState<number | null>(null);
+  const toggleOutOfStock = async (item: InventoryItem) => {
+    let resolvedCatId = item.categoryId;
+    if (!resolvedCatId) {
+      const allCats = [...kitchenCats, ...foodCats];
+      const catObj = allCats.find(c => c.name?.toLowerCase().trim() === item.category?.toLowerCase().trim());
+      resolvedCatId = catObj?.categoryId;
+    }
+    if (!resolvedCatId) { addToast('error', 'Category data missing. Please refresh.'); return; }
+    const isCurrentlyOOS = item.status === 'Out of Stock';
+    // Toggle: if already OOS â†’ restore to minStock, else â†’ set to 0
+    const newStock = isCurrentlyOOS ? item.minStock : 0;
+    setTogglingId(item.id);
+    try {
+      const formData = new FormData();
+      formData.append('name', item.name);
+      formData.append('categoryId', resolvedCatId.toString());
+      formData.append('price', String(item.price || 0));
+      formData.append('mrp', String(item.mrp || 0));
+      formData.append('status', 'ACTIVE');
+      formData.append('stockQuantity', String(newStock));
+      formData.append('lowStockAlertQuantity', String(item.minStock || 10));
+      formData.append('sku', item.sku || `SKU-${item.id}`);
+      formData.append('description', item.description || '');
+      formData.append('availableDineIn', 'true');
+      formData.append('availableTakeaway', 'true');
+      formData.append('availableDelivery', 'false');
+      const dietMap: Record<string, string> = { 'Veg': 'VEG', 'Non-Veg': 'NON_VEG', 'Egg': 'EGG' };
+      formData.append('type', item.dietary ? (dietMap[item.dietary] || 'VEG') : 'VEG');
+      const response = await foodItemService.updateFoodItem(item.id, formData);
+      if (response.success) {
+        setItems(prev => prev.map(i =>
+          i.id === item.id
+            ? { ...i, stock: newStock, status: computeStatus(newStock, i.minStock) }
+            : i
+        ));
+        addToast('success',
+          isCurrentlyOOS
+            ? `"${item.name}" restored to stock (${newStock} ${item.unit}).`
+            : `"${item.name}" marked as Out of Stock.`
+        );
+      } else {
+        addToast('error', response.error || 'Failed to update stock.');
+      }
+    } catch (err: any) {
+      addToast('error', err.message || 'Error occurred.');
+    } finally {
+      setTogglingId(null);
+    }
+  };
+  const handleCategoryToggle = async (cat: any) => {
+    const newStatus = !cat.isActive;
+    if (!newStatus) {
+      setOosTarget({ type: 'category', data: cat });
+      setShowOOSModal(true);
+      return;
+    }
+    // Direct turn on logic
+    try {
+      setFoodCats(prev => prev.map(c => c.categoryId === cat.categoryId ? { ...c, isActive: true } : c));
+      await categoryService.updateCategory(cat.categoryId, {
+        name: cat.name,
+        isActive: true,
+        displayOrder: cat.displayOrder,
+        type: cat.type
+      });
+
+      const categoryItems = items.filter(i => i.categoryId === cat.categoryId);
+      const updatePromises = categoryItems.map(async (item) => {
+        if (item.stock <= 0) {
+           const formData = new FormData();
+           formData.append('name', item.name);
+           formData.append('categoryId', cat.categoryId.toString());
+           formData.append('price', String(item.price || 0));
+           formData.append('status', 'ACTIVE');
+           formData.append('stockQuantity', '100');
+           formData.append('lowStockAlertQuantity', String(item.minStock || 10));
+           formData.append('sku', item.sku || `SKU-${item.id}`);
+           formData.append('description', item.description || '');
+           formData.append('availableDineIn', 'true');
+           formData.append('availableTakeaway', 'true');
+           formData.append('availableDelivery', 'true');
+           const dietMap: Record<string, string> = { 'Veg': 'VEG', 'Non-Veg': 'NON_VEG', 'Egg': 'EGG' };
+           formData.append('type', item.dietary ? (dietMap[item.dietary] || 'VEG') : 'VEG');
+           await foodItemService.updateFoodItem(item.id, formData);
+        }
+      });
+      await Promise.all(updatePromises);
+      setItems(prev => prev.map(i => i.categoryId === cat.categoryId ? { ...i, stock: 100, status: 'In Stock' } : i));
+
+      addToast('success', `Category "${cat.name}" and its items are now In Stock.`);
+    } catch (err) {
+      setFoodCats(prev => prev.map(c => c.categoryId === cat.categoryId ? { ...c, isActive: false } : c));
+      addToast('error', 'Failed to update category status.');
+    }
+  };
+  const confirmOOSStatus = async () => {
+    if (!oosTarget) return;
+    const { type, data } = oosTarget;
+    if (type === 'category') {
+      const cat = data;
+      try {
+        setFoodCats(prev => prev.map(c => c.categoryId === cat.categoryId ? { ...c, isActive: false } : c));
+        await categoryService.updateCategory(cat.categoryId, {
+          name: cat.name,
+          isActive: false,
+          displayOrder: cat.displayOrder,
+          type: cat.type
+        });
+        const categoryItems = items.filter(i => i.categoryId === cat.categoryId);
+        const updatePromises = categoryItems.map(async (item) => {
+          if (item.stock > 0) {
+             const formData = new FormData();
+             formData.append('name', item.name);
+             formData.append('categoryId', cat.categoryId.toString());
+             formData.append('price', String(item.price || 0));
+             formData.append('status', 'ACTIVE');
+             formData.append('stockQuantity', '0');
+             formData.append('lowStockAlertQuantity', String(item.minStock || 10));
+             formData.append('sku', item.sku || `SKU-${item.id}`);
+             formData.append('description', item.description || '');
+             formData.append('availableDineIn', 'true');
+             formData.append('availableTakeaway', 'true');
+             formData.append('availableDelivery', 'false');
+             const dietMap: Record<string, string> = { 'Veg': 'VEG', 'Non-Veg': 'NON_VEG', 'Egg': 'EGG' };
+             formData.append('type', item.dietary ? (dietMap[item.dietary] || 'VEG') : 'VEG');
+             await foodItemService.updateFoodItem(item.id, formData);
+          }
+        });
+        await Promise.all(updatePromises);
+        setItems(prev => prev.map(i => i.categoryId === cat.categoryId ? { ...i, stock: 0, status: 'Out of Stock' } : i));
+        addToast('success', `Category "${cat.name}" marked as Out of Stock until ${selectedOosOption}.`);
+      } catch (err) {
+        setFoodCats(prev => prev.map(c => c.categoryId === cat.categoryId ? { ...c, isActive: true } : c));
+        addToast('error', 'Failed to update status.');
+      }
+    }
+    setShowOOSModal(false);
+  };
+  const toggleCategoryExpand = (catId: number) => {
+    setExpandedCats(prev => 
+      prev.includes(catId) ? prev.filter(id => id !== catId) : [...prev, catId]
+    );
+  };
+
+  /* ------------------------------------ Export CSV ------------------------------------ */
   const handleExport = () => {
     const rows = [
       ['Name', 'Category', 'Stock', 'Unit', 'Status', 'Vendor', 'Min Stock', 'Price'],
@@ -420,22 +864,23 @@ const Inventory: React.FC = () => {
     addToast('success', 'CSV exported successfully.');
   };
 
-  /* ── Ingredient helpers ── */
+  /* ------------------------------------ Ingredient helpers ------------------------------------ */
   const updateIngredient = (idx: number, field: keyof Ingredient, value: string) =>
     setForm(f => ({ ...f, ingredients: f.ingredients.map((ing, i) => i === idx ? { ...ing, [field]: value } : ing) }));
-
   const removeIngredient = (idx: number) =>
     setForm(f => ({ ...f, ingredients: f.ingredients.filter((_, i) => i !== idx) }));
-
   const addIngredient = () =>
     setForm(f => ({ ...f, ingredients: [...f.ingredients, { name: '', qty: '' }] }));
 
-  /* ── Category Handlers ── */
+  /* ------------------------------------ Category Handlers ------------------------------------ */
   const handleAddCategory = async () => {
     if (!newCatName.trim()) return;
-    const type = form.itemType === 'kitchen' ? CategoryType.KITCHEN_ITEM : CategoryType.FOOD_ITEM;
-    const nextOrder = (form.itemType === 'kitchen' ? kitchenCats : foodCats).length + 100;
-
+    const isMenuEditor = activeTab === 'Menu editor';
+    const type = (isMenuEditor || form.itemType === 'food') ? CategoryType.FOOD_ITEM : CategoryType.KITCHEN_ITEM;
+    // Find highest display order across all categories
+    const allExistingCats = [...kitchenCats, ...foodCats];
+    const maxOrder = allExistingCats.reduce((max, cat) => Math.max(max, cat.displayOrder || 0), 0);
+    const nextOrder = Math.max(maxOrder + 1, 100); // Default to starting at 100 if no categories exist
     try {
       const resp = await categoryService.createCategory({
         name: newCatName.trim(),
@@ -450,20 +895,24 @@ const Inventory: React.FC = () => {
           setKitchenCats(all.filter((c: any) => c.type === 'KITCHEN_ITEM' || c.type === CategoryType.KITCHEN_ITEM));
           setFoodCats(all.filter((c: any) => c.type === 'FOOD_ITEM' || c.type === CategoryType.FOOD_ITEM));
         }
-        setF('category', newCatName.trim());
+        const addedName = newCatName.trim();
+        setF('category', addedName);
+        setSelectedCategory(addedName); // Also update sidebar selection
         setNewCatName('');
         setIsAddingCat(false);
         setIsCatDropdownOpen(false);
-        addToast('success', `Category "${newCatName.trim()}" added.`);
-      } else { addToast('error', resp.error || 'Failed to add category'); }
-    } catch (e) { addToast('error', 'Network error'); }
+        addToast('success', `Category "${addedName}" added.`);
+      } else { 
+        addToast('error', resp.data?.message || resp.error || 'Failed to add category'); 
+      }
+    } catch (e: any) { 
+      addToast('error', e.message || 'Network error'); 
+    }
   };
-
   const handleUpdateCategory = async () => {
     if (!editingCat || !editingCat.name.trim()) return;
     const { id, idx, name } = editingCat;
     if (!id) { addToast('error', 'Cannot update local category'); setEditingCat(null); return; }
-
     try {
       const current = (form.itemType === 'kitchen' ? kitchenCats : foodCats)[idx];
       const resp = await categoryService.updateCategory(id, {
@@ -490,15 +939,37 @@ const Inventory: React.FC = () => {
     } catch (e) { addToast('error', 'Network error'); }
     setEditingCat(null);
   };
-
-
-  /* ── setF helper ── */
-  const setF = <K extends keyof AddFormData>(key: K, value: AddFormData[K]) => {
-    setForm(f => ({ ...f, [key]: value }));
-    if (errors[key]) setErrors(e => ({ ...e, [key]: undefined }));
+  const handleDeleteCategory = (id: number, idx: number, name: string) => {
+    setCatToDelete({ id, idx, name });
+  };
+  const confirmDeleteCategory = async () => {
+    if (!catToDelete) return;
+    const { id, idx, name } = catToDelete;
+    setIsDeleting(true);
+    try {
+      const resp = await categoryService.deleteCategory(id);
+      if (resp.success) {
+        if (form.itemType === 'kitchen') {
+          setKitchenCats(prev => prev.filter((_, i) => i !== idx));
+        } else {
+          setFoodCats(prev => prev.filter((_, i) => i !== idx));
+        }
+        if (form.category === name) setF('category', '');
+        addToast('success', `Category "${name}" deleted.`);
+      } else {
+        addToast('error', resp.error || 'Failed to delete category');
+      }
+    } catch (e) {
+      addToast('error', 'Network error');
+    } finally {
+      setIsDeleting(false);
+      setCatToDelete(null);
+    }
   };
 
-  /* ═══════ RENDER ADD FORM ═══════ */
+  /* ─────────────────────────────────────────────────────────────────────────────
+     MODAL & FORM RENDERING
+     ───────────────────────────────────────────────────────────────────────────── */
   const renderAddForm = () => (
     <div className="add-item-page">
       {/* Sticky sub-header */}
@@ -513,63 +984,36 @@ const Inventory: React.FC = () => {
           <button className="add-cancel-btn" onClick={handleDiscard}>Cancel</button>
           {!editingId && (
             <button className="add-another-btn" onClick={() => handleSave(true)} disabled={isSaving}>
-              {isSaving ? 'Saving…' : 'Save & Add Another'}
+              {isSaving ? (
+                <span style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <Loader2 size={16} className="animate-spin" /> Saving...
+                </span>
+              ) : (
+                'Save & Add Another'
+              )}
             </button>
           )}
           <button className="add-save-btn" onClick={() => handleSave(false)} disabled={isSaving}>
             {isSaving ? (
-              <span className="spin-icon">↻</span>
+              <span style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <Loader2 size={16} className="animate-spin" /> Saving...
+              </span>
             ) : (
               <><Check size={15} /> {editingId ? 'Save Changes' : 'Save Item'}</>
             )}
           </button>
         </div>
       </div>
-
       <div className="add-item-body">
-        {/* ── Left column ── */}
+        {/* ------------------------------------ Left column ------------------------------------ */}
         <div className="add-item-main">
-
-          {/* Item type toggle */}
-          {!editingId && (
-            <div className="item-type-cards">
-              <button
-                className={`item-type-card${form.itemType === 'kitchen' ? ' selected' : ''}`}
-                onClick={() => setF('itemType', 'kitchen')}
-              >
-                <div className={`item-type-icon${form.itemType === 'kitchen' ? ' icon-blue' : ''}`}>
-                  <Package size={22} />
-                </div>
-                <div className="item-type-text">
-                  <span className="item-type-name">Kitchen Item</span>
-                  <span className="item-type-desc">Raw materials or supplies.</span>
-                </div>
-                {form.itemType === 'kitchen' && <span className="type-check"><Check size={14} /></span>}
-              </button>
-              <button
-                className={`item-type-card${form.itemType === 'food' ? ' selected' : ''}`}
-                onClick={() => setF('itemType', 'food')}
-              >
-                <div className={`item-type-icon${form.itemType === 'food' ? ' icon-blue' : ''}`}>
-                  <UtensilsCrossed size={22} />
-                </div>
-                <div className="item-type-text">
-                  <span className="item-type-name">Food Item</span>
-                  <span className="item-type-desc">Menu items sold on POS.</span>
-                </div>
-                {form.itemType === 'food' && <span className="type-check"><Check size={14} /></span>}
-              </button>
-            </div>
-          )}
-
+          {/* Item type toggle removed per user request - only doing food items */}
           {/* General Info */}
           <div className="add-form-card">
             <div className="add-form-card-header">
               <span className="add-form-card-title">General Information</span>
               <span className="add-form-card-subtitle">
-                {form.itemType === 'kitchen'
-                  ? 'Core details that identify the raw material or supply.'
-                  : 'Core details that identify the product across the system.'}
+                Core details that identify the product across the system.
               </span>
             </div>
             <div className="add-form-grid-2">
@@ -578,7 +1022,7 @@ const Inventory: React.FC = () => {
                 <input
                   type="text"
                   className={`add-form-input${errors.name ? ' input-error' : ''}`}
-                  placeholder={form.itemType === 'kitchen' ? 'e.g., Premium Ground Chicken' : 'e.g., Classic Cheeseburger'}
+                  placeholder="e.g., Classic Cheeseburger"
                   value={form.name}
                   onChange={e => setF('name', e.target.value)}
                 />
@@ -596,7 +1040,6 @@ const Inventory: React.FC = () => {
                     </span>
                     <ChevronDown size={16} className={`chevron-icon ${isCatDropdownOpen ? 'up' : ''}`} />
                   </div>
-
                   {isCatDropdownOpen && (
                     <div className="custom-dropdown-menu">
                       <div className="dropdown-search-wrap">
@@ -610,9 +1053,8 @@ const Inventory: React.FC = () => {
                           onClick={e => e.stopPropagation()}
                         />
                       </div>
-                      
                       <div className="dropdown-options-list">
-                        {(form.itemType === 'kitchen' ? kitchenCats : foodCats)
+                        {foodCats
                           .map((cat, originalIdx) => ({ cat, originalIdx }))
                           .filter(x => x.cat.name.toLowerCase().includes(search.toLowerCase()))
                           .map(({ cat, originalIdx }) => (
@@ -631,17 +1073,26 @@ const Inventory: React.FC = () => {
                             ) : (
                               <>
                                 <span className="cat-name-text">{cat.name}</span>
-                                <button 
-                                  className="cat-edit-btn" 
-                                  onClick={e => { e.stopPropagation(); setEditingCat({ id: cat.categoryId, idx: originalIdx, name: cat.name }); }}
-                                >
-                                  <Edit2 size={12} />
-                                </button>
+                                <div className="cat-actions">
+                                  <button 
+                                    className="cat-edit-btn" 
+                                    onClick={e => { e.stopPropagation(); setEditingCat({ id: cat.categoryId, idx: originalIdx, name: cat.name }); }}
+                                    title="Edit Category"
+                                  >
+                                    <Edit2 size={12} />
+                                  </button>
+                                  <button 
+                                    className="cat-delete-btn" 
+                                    onClick={e => { e.stopPropagation(); handleDeleteCategory(cat.categoryId, originalIdx, cat.name); }}
+                                    title="Delete Category"
+                                  >
+                                    <Trash2 size={12} />
+                                  </button>
+                                </div>
                               </>
                             )}
                           </div>
                         ))}
-
                         {isAddingCat ? (
                           <div className="dropdown-add-new-wrap" onClick={e => e.stopPropagation()}>
                             <input 
@@ -683,7 +1134,6 @@ const Inventory: React.FC = () => {
               />
             </div>
           </div>
-
           {/* Purchase Details / Pricing */}
           {form.itemType === 'kitchen' ? (
             <div className="add-form-card">
@@ -781,7 +1231,6 @@ const Inventory: React.FC = () => {
               </div>
             </div>
           )}
-
           {/* Stock Management / Inventory Recipe */}
           {form.itemType === 'kitchen' ? (
             <div className="add-form-card">
@@ -794,7 +1243,7 @@ const Inventory: React.FC = () => {
               </div>
               <div className="add-form-grid-2" style={{ marginTop: 20 }}>
                 <div className="add-form-field">
-                  <label className="add-form-label">Opening Stock (Qty)</label>
+                  <label className="add-form-label">Current Stock (Qty)</label>
                   <input type="number" min="0" step="any"
                     className={`add-form-input${errors.openingStock ? ' input-error' : ''}`}
                     placeholder="0.00" value={form.openingStock}
@@ -860,26 +1309,50 @@ const Inventory: React.FC = () => {
               </div>
             </div>
           )}
+          {/* Stock Management for Food Items */}
+          {form.itemType === 'food' && (
+            <div className="add-form-card">
+              <div className="add-form-card-header">
+                <span className="add-form-card-title">Stock Management</span>
+                <span className="add-form-card-subtitle">Set current stock levels and inventory alerts for this dish.</span>
+              </div>
+              <div className="add-form-grid-2">
+                <div className="add-form-field">
+                  <label className="add-form-label">Current Stock (Qty)</label>
+                  <input type="number" min="0" step="any"
+                    className={`add-form-input${errors.openingStock ? ' input-error' : ''}`}
+                    placeholder="0.00" value={form.openingStock}
+                    onChange={e => setF('openingStock', e.target.value)} />
+                  {errors.openingStock && <span className="field-error">{errors.openingStock}</span>}
+                </div>
+                <div className="add-form-field">
+                  <label className="add-form-label">Low Stock Alert Level</label>
+                  <input type="number" min="0" step="any" className="add-form-input"
+                    placeholder="e.g., 5.00" value={form.lowStockAlert}
+                    onChange={e => setF('lowStockAlert', e.target.value)} />
+                </div>
+              </div>
+            </div>
+          )}
         </div>
-
-        {/* ── Right sidebar ── */}
+        {/* ------------------------------------ Right sidebar ------------------------------------ */}
         <div className="add-item-sidebar">
-
           {/* Image upload */}
           <div className="add-form-card">
             <span className="add-form-card-title">Item Image</span>
             <span className="add-form-card-subtitle" style={{ display: 'block', marginBottom: 16 }}>
               {form.itemType === 'kitchen' ? 'Optional visual reference for staff.' : 'Shown on POS grid and digital menu.'}
             </span>
-
             <input ref={fileInputRef} type="file" accept="image/*" style={{ display: 'none' }} onChange={handleFileInput} />
-
             {imagePreview ? (
               <div className="image-preview-container">
                 <img src={imagePreview} alt="Item preview" className="image-preview-img" />
                 <div className="image-preview-actions">
                   <button className="img-action-btn" onClick={() => fileInputRef.current?.click()}>Change</button>
-                  <button className="img-action-btn danger" onClick={() => { setImagePreview(''); setF('imageUrl', ''); }}>Remove</button>
+                  <button className="img-action-btn danger" onClick={() => { 
+                    setImagePreview(''); 
+                    setForm(f => ({ ...f, imageUrl: '', imageFile: null, clearImage: true })); 
+                  }}>Remove</button>
                 </div>
               </div>
             ) : (
@@ -899,8 +1372,6 @@ const Inventory: React.FC = () => {
               </div>
             )}
           </div>
-
-
           {/* Shelf Life */}
           <div className="add-form-card">
             <span className="add-form-card-title">Shelf Life</span>
@@ -923,22 +1394,21 @@ const Inventory: React.FC = () => {
               </select>
             </div>
           </div>
-
-          {/* Dietary Preference (Only for Food) */}
+          {/* Dietary Preference (Only for Food) - maps to backend 'type' enum */}
           {form.itemType === 'food' && (
             <div className="add-form-card">
               <span className="add-form-card-title">Dietary Preference</span>
               <span className="add-form-card-subtitle" style={{ display: 'block', marginBottom: 16 }}>Specify food classification.</span>
               <div className="dietary-selector">
                 {[
-                  { id: 'Veg', label: 'Veg', color: '#10b981' },
-                  { id: 'Egg', label: 'Egg', color: '#f59e0b' },
-                  { id: 'Non-Veg', label: 'Non-Veg', color: '#ef4444' }
+                  { id: 'VEG', label: 'Veg', color: '#10b981' },
+                  { id: 'EGG', label: 'Egg', color: '#f59e0b' },
+                  { id: 'NON_VEG', label: 'Non-Veg', color: '#ef4444' }
                 ].map(opt => (
-                  <button 
+                  <button
                     key={opt.id}
-                    className={`dietary-btn ${form.dietaryPref === opt.id ? 'active' : ''}`}
-                    onClick={() => setF('dietaryPref', opt.id as any)}
+                    className={`dietary-btn ${form.type === opt.id ? 'active' : ''}`}
+                    onClick={() => setF('type', opt.id as 'VEG' | 'EGG' | 'NON_VEG')}
                   >
                     <div className="dietary-box" style={{ borderColor: opt.color }}>
                       <div className="dietary-dot" style={{ backgroundColor: opt.color }} />
@@ -949,7 +1419,6 @@ const Inventory: React.FC = () => {
               </div>
             </div>
           )}
-
           {/* Storage / Dietary */}
           {form.itemType === 'kitchen' && (
             <div className="add-form-card">
@@ -962,7 +1431,6 @@ const Inventory: React.FC = () => {
               </div>
             </div>
           )}
-
           {/* Settings / Availability */}
           {form.itemType === 'kitchen' ? (
             <div className="add-form-card">
@@ -990,9 +1458,9 @@ const Inventory: React.FC = () => {
               <span className="add-form-card-subtitle" style={{ display: 'block', marginBottom: 16 }}>Where can customers order this?</span>
               <div className="settings-toggle-list">
                 {[
-                  { key: 'dineIn' as const, label: 'Dine-in', desc: 'Available for table orders' },
-                  { key: 'takeaway' as const, label: 'Takeaway', desc: 'Available for pickup' },
-                  { key: 'delivery' as const, label: 'Delivery', desc: 'Available on delivery apps' },
+                  { key: 'availableDineIn' as const, label: 'Dine-in', desc: 'Available for table orders' },
+                  { key: 'availableTakeaway' as const, label: 'Takeaway', desc: 'Available for pickup' },
+                  { key: 'availableDelivery' as const, label: 'Delivery', desc: 'Available on delivery apps' },
                 ].map(({ key, label, desc }) => (
                   <div key={key} className={`settings-toggle-item${form[key] ? ' active' : ''}`} onClick={() => setF(key, !form[key])}>
                     <div className="settings-toggle-info">
@@ -1009,11 +1477,454 @@ const Inventory: React.FC = () => {
       </div>
     </div>
   );
-
-  /* ═══════ MAIN RENDER ═══════ */
+  const renderMenuEditor = () => (
+    <div className="menu-editor-container">
+      <div className="me-main-content">
+        <div className="me-left-panel">
+          <div className="me-panel-header">
+            <span className="me-panel-title">Categories ({foodCats.length})</span>
+          </div>
+          <div className="me-categories-list">
+            {foodCats.map((cat, idx) => (
+              <div key={cat.id || cat.categoryId || cat.name} className="me-category-item">
+                {editingCat && (editingCat.id === cat.categoryId || (editingCat.idx === idx && activeTab === "Menu editor")) ? (
+                  <div className="me-add-cat-input-wrap" onClick={e => e.stopPropagation()}>
+                    <input 
+                      value={editingCat.name} 
+                      onChange={e => setEditingCat({...editingCat, name: e.target.value})}
+                      onKeyDown={e => e.key === "Enter" && handleUpdateCategory()}
+                      autoFocus
+                    />
+                    <div className="me-add-cat-actions">
+                      <button onClick={handleUpdateCategory}><Check size={14} /></button>
+                      <button onClick={() => setEditingCat(null)}><X size={14} /></button>
+                    </div>
+                  </div>
+                ) : (
+                  <div 
+                    className={`me-category-header${selectedCategory.trim().toLowerCase() === cat.name.trim().toLowerCase() ? " active" : ""}`}
+                    onClick={() => setSelectedCategory(cat.name)}
+                  >
+                    <div className="me-cat-info">
+                      <span className="me-cat-name">{cat.name} ({items.filter(i => i.type === "food" && i.category.trim().toLowerCase() === cat.name.trim().toLowerCase()).length})</span>
+                    </div>
+                    <div className="me-cat-right">
+                      <button 
+                        className="me-cat-menu-btn" 
+                        onClick={(e) => { 
+                          e.stopPropagation(); 
+                          setCatActionId(catActionId === cat.categoryId ? null : cat.categoryId); 
+                        }}
+                      >
+                        <MoreHorizontal size={14} />
+                      </button>
+                      {catActionId === cat.categoryId && (
+                        <div className="me-cat-dropdown">
+                          <div className="me-cat-opt" onClick={(e) => { e.stopPropagation(); setEditingCat({id: cat.categoryId, idx: idx, name: cat.name}); setCatActionId(null); }}>Edit</div>
+                          <div className="me-cat-opt danger" onClick={(e) => { e.stopPropagation(); setCatToDelete({id: cat.categoryId, idx: idx, name: cat.name}); setCatActionId(null); }}>Delete</div>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
+            ))}
+            {isAddingCat ? (
+              <div className="me-add-cat-input-wrap" onClick={e => e.stopPropagation()}>
+                <input 
+                  placeholder="Category Name" 
+                  value={newCatName} 
+                  onChange={e => setNewCatName(e.target.value)}
+                  onKeyDown={e => e.key === 'Enter' && handleAddCategory()}
+                  autoFocus
+                />
+                <div className="me-add-cat-actions">
+                  <button onClick={handleAddCategory}><Check size={14} /></button>
+                  <button onClick={() => setIsAddingCat(false)}><X size={14} /></button>
+                </div>
+              </div>
+            ) : (
+              <div className="me-add-cat-link" onClick={() => { setIsAddingCat(true); setNewCatName(''); }}>
+                <span>Add Category</span>
+                <Plus size={18} /> 
+              </div>
+            )}
+          </div>
+        </div>
+        <div className="me-right-panel">
+          {/* Breadcrumb removed per user request */}
+          <div className="me-right-header">
+            <div className="me-header-main-tools">
+              <div className="me-search-box">
+                <Search size={16} />
+                <input 
+                  type="text" 
+                  placeholder="Search" 
+                  value={search}
+                  onChange={e => setSearch(e.target.value)}
+                />
+              </div>
+              <button className="me-add-inline-btn" onClick={() => setView('add')}>
+                <Plus size={16} /> Add New Item
+              </button>
+            </div>
+            <div className="me-header-right-tools">
+              <div className="me-filter-wrap" ref={meFilterRef}>
+                <button 
+                  className={`me-filter-btn${isMeFilterOpen ? ' active' : ''}`}
+                  onClick={() => setIsMeFilterOpen(!isMeFilterOpen)}
+                >
+                  <Filter size={16} /> Filters
+                  {(selectedDietary !== 'All' || selectedStatus !== 'All') && <span className="filter-dot" />}
+                </button>
+                {isMeFilterOpen && (
+                  <div className="me-filter-popover">
+                    <div className="filter-section">
+                      <span className="filter-section-title">Dietary Preference</span>
+                      <div className="filter-options-grid">
+                        {['All', 'Veg', 'Non-Veg', 'Egg'].map(opt => (
+                          <button 
+                            key={opt} 
+                            className={`filter-opt-btn${selectedDietary === opt ? ' selected' : ''}`}
+                            onClick={() => setSelectedDietary(opt)}
+                          >
+                            {opt}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    <div className="filter-section">
+                      <span className="filter-section-title">Stock Status</span>
+                      <div className="filter-options-grid">
+                        {['All', 'In Stock', 'Low Stock', 'Out of Stock'].map(opt => (
+                          <button 
+                            key={opt} 
+                            className={`filter-opt-btn${selectedStatus === opt ? ' selected' : ''}`}
+                            onClick={() => setSelectedStatus(opt)}
+                          >
+                            {opt}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    <div className="filter-popover-footer">
+                      <button className="filter-reset-btn" onClick={() => { setSelectedDietary('All'); setSelectedStatus('All'); }}>Reset All</button>
+                      <button className="filter-apply-btn" onClick={() => setIsMeFilterOpen(false)}>Done</button>
+                    </div>
+                  </div>
+                )}
+              </div>
+              <div className="me-touch-filters">
+                {['All', 'Dine-in', 'Takeaway', 'Delivery'].map(type => (
+                  <button 
+                    key={type}
+                    className={`me-touch-btn${selectedMenuType === type ? ' active' : ''}`}
+                    onClick={() => setSelectedMenuType(type as any)}
+                  >
+                    {type}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+          {/* Removed per user request */}
+          <div className="me-items-grid">
+            {isLoading ? (
+              // Loading Skeleton
+              [1, 2, 3, 4].map(i => (
+                <div key={i} className="me-item-card skeleton">
+                  <div className="skeleton-img" />
+                  <div className="me-item-details">
+                    <div className="skeleton-line title" />
+                    <div className="skeleton-line subtitle" />
+                  </div>
+                </div>
+              ))
+            ) : menuEditorItems.length === 0 ? (
+              <div className="me-empty-state">
+                <ChefHat size={48} />
+                <h3>No items found</h3>
+                <p>Try adjusting your filters or category</p>
+              </div>
+            ) : menuEditorItems.map(item => (
+              <div key={item.id} className="me-item-card list-view">
+                <img src={item.imageUrl || 'https://via.placeholder.com/60'} alt={item.name} className="me-item-img-small" />
+                <div className="me-item-details">
+                  <div className="me-item-header">
+                    <div className={`diet-icon ${item.dietary?.toLowerCase() || 'veg'}`}><div className="diet-dot" /></div>
+                    <span className="me-item-name">{item.name}</span>
+                  </div>
+                  <div className="me-item-price-row">
+                    <span className="me-item-price">₹{item.price || item.mrp}</span>
+                  </div>
+                  <div className="me-item-stats">
+                    {(() => {
+                      const kcal = ((item.id * 89) % 350 + 150).toFixed(0);
+                      const protein = ((item.id * 17) % 25 + 2).toFixed(1);
+                      const isGreat = parseFloat(protein) > 15;
+                      return (
+                        <>
+                          <span className={`me-health-badge ${isGreat ? 'great' : 'good'}`}>
+                            {isGreat ? 'GREAT' : 'GOOD'}
+                          </span>
+                          <span className="me-stat-tag kcal">{kcal} kcal</span>
+                          <span className="me-stat-tag protein">{protein}g protein</span>
+                        </>
+                      );
+                    })()}
+                  </div>
+                </div>
+                <div className="me-action-group">
+                  <button className="me-action-btn edit" title="Edit Item" onClick={(e) => { e.stopPropagation(); handleEdit(item); }}>
+                    <Edit2 size={16} />
+                  </button>
+                  <button className="me-action-btn stock" title="Update Stock" onClick={(e) => { e.stopPropagation(); setStockUpdateItem(item); }}>
+                    <PackagePlus size={16} />
+                  </button>
+                  <button className="me-action-btn delete" title="Delete Item" onClick={(e) => { e.stopPropagation(); setItemToDelete(item); }}>
+                    <Trash2 size={16} />
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+  const renderManageInventory = () => {
+    const filteredCats = foodCats.filter(cat => 
+      cat.name.toLowerCase().includes(search.toLowerCase()) || 
+      items.some(i => i.categoryId === cat.categoryId && i.name.toLowerCase().includes(search.toLowerCase()))
+    );
+    return (
+      <div className="mi-redesign-container">
+        {/* Header with Search & Filter */}
+        <div className="mi-redesign-header">
+          <div className="mi-search-wrapper">
+            <Search size={18} />
+            <input 
+              type="text" 
+              placeholder="Search dishes or categories..." 
+              value={search}
+              onChange={e => setSearch(e.target.value)}
+            />
+          </div>
+          <div className="mi-filter-wrapper" ref={miFilterRef}>
+            <button 
+              className={`mi-filter-trigger ${isMiFilterOpen ? 'active' : ''}`} 
+              onClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                setIsMiFilterOpen(prev => !prev);
+              }}
+            >
+              <SlidersHorizontal size={18} />
+              Filters
+              {(selectedStatus !== 'All' || selectedDietary !== 'All') && <span className="filter-dot" />}
+            </button>
+            {isMiFilterOpen && (
+              <div className="mi-filter-popover right-aligned">
+                <div className="filter-section">
+                  <span className="filter-section-title">Stock Status</span>
+                  <div className="filter-options-grid">
+                    {['All', 'In Stock', 'Out of Stock'].map(st => (
+                      <button key={st} 
+                        className={`filter-opt-btn ${selectedStatus === st ? 'selected' : ''}`}
+                        onClick={() => setSelectedStatus(st)}
+                      >
+                        {st}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div className="filter-section">
+                  <span className="filter-section-title">Dietary Preference</span>
+                  <div className="filter-options-grid">
+                    {['All', 'Veg', 'Non-Veg'].map(diet => (
+                      <button key={diet} 
+                        className={`filter-opt-btn ${selectedDietary === diet ? 'selected' : ''}`}
+                        onClick={() => setSelectedDietary(diet)}
+                      >
+                        {diet}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div className="filter-popover-footer">
+                  <button className="filter-reset-btn" onClick={() => { setSelectedStatus('All'); setSelectedDietary('All'); }}>Reset All</button>
+                  <button className="filter-apply-btn" onClick={() => setIsMiFilterOpen(false)}>Done</button>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+        {/* Sub-tabs: Dishes / Add Ons */}
+        <div className="mi-tab-selector">
+          <button 
+            className={`mi-tab-btn ${activeManageSubtab === 'Dishes' ? 'active' : ''}`}
+            onClick={() => setActiveManageSubtab('Dishes')}
+          >
+            Dishes
+          </button>
+          <button 
+            className={`mi-tab-btn ${activeManageSubtab === 'Add Ons' ? 'active' : ''}`}
+            onClick={() => setActiveManageSubtab('Add Ons')}
+          >
+            Add Ons
+          </button>
+        </div>
+        {/* Category-based Hierarchy */}
+        <div className="mi-categories-stack">
+          {filteredCats.map(cat => {
+            const catItems = items.filter(i => {
+              const matchesCat = i.categoryId === cat.categoryId && i.type === 'food';
+              if (!matchesCat) return false;
+              // Active Subtab filter
+              if (activeManageSubtab === 'Add Ons') return false; 
+              // Search filter
+              const matchesSearch = i.name.toLowerCase().includes(search.toLowerCase()) || cat.name.toLowerCase().includes(search.toLowerCase());
+              if (!matchesSearch) return false;
+              // Dietary filter
+              if (selectedDietary !== 'All') {
+                if (selectedDietary === 'Veg' && i.dietary !== 'Veg') return false;
+                if (selectedDietary === 'Non-Veg' && i.dietary !== 'Non-Veg') return false;
+              }
+              // Status filter
+              if (selectedStatus !== 'All') {
+                if (selectedStatus === 'In Stock' && i.stock <= 0) return false;
+                if (selectedStatus === 'Out of Stock' && i.stock > 0) return false;
+              }
+              return true;
+            });
+            // Don't show category if it has no items matching the filters (unless search is empty and we want to show empty cats)
+            if (search !== '' && catItems.length === 0 && !cat.name.toLowerCase().includes(search.toLowerCase())) return null;
+            if (selectedStatus !== 'All' && catItems.length === 0) return null;
+            if (selectedDietary !== 'All' && catItems.length === 0) return null;
+            const isExpanded = expandedCats.includes(cat.categoryId);
+            // If we are in Add Ons tab, we don't want to list categories at all (keep it empty)
+            if (activeManageSubtab === 'Add Ons') return null;
+            return (
+              <div key={cat.categoryId} className={`mi-category-block ${isExpanded ? 'is-expanded' : ''}`}>
+                <div className="mi-category-row">
+                  <div className="mi-cat-lead" onClick={() => toggleCategoryExpand(cat.categoryId)}>
+                    <div className={`mi-expand-chevron ${isExpanded ? 'rotated' : ''}`}>
+                      <ChevronRight size={20} />
+                    </div>
+                    <span className="mi-cat-label">{cat.name}</span>
+                    <span className="mi-cat-qty">({catItems.length})</span>
+                  </div>
+                  <div className="mi-cat-trail">
+                    <div className={`mi-status-indicator ${cat.isActive ? 'in-stock' : 'out-of-stock'}`}>
+                      {cat.isActive ? 'In Stock' : 'Out of Stock'}
+                    </div>
+                    <button 
+                      className={`mi-master-switch ${cat.isActive ? 'active' : ''}`}
+                      onClick={() => handleCategoryToggle(cat)}
+                    >
+                      <div className="mi-switch-knob" />
+                    </button>
+                  </div>
+                </div>
+                {isExpanded && (
+                  <div className="mi-items-expansion">
+                    {catItems.length === 0 ? (
+                      <div className="mi-empty-category">No items in this category</div>
+                    ) : (
+                      catItems.map(item => (
+                        <div key={item.id} className="mi-food-row">
+                          <div className="mi-item-main">
+                            <div className={`mi-diet-dot ${item.dietary?.toLowerCase()}`} />
+                            <span className="mi-item-name">{item.name}</span>
+                          </div>
+                          <div className="mi-item-stock-control">
+                            <span className={`mi-stock-label ${item.stock > 0 ? 'available' : 'unavailable'}`}>
+                              {item.stock > 0 ? 'In Stock' : 'Out of Stock'}
+                            </span>
+                            <button 
+                              className={`mi-item-switch ${item.stock > 0 ? 'active' : ''}`}
+                              onClick={() => toggleOutOfStock(item)}
+                            >
+                              <div className="mi-switch-knob" />
+                            </button>
+                          </div>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    );
+  };
+  const renderOOSModal = () => {
+    if (!showOOSModal) return null;
+    const options = [
+      '2 Hours',
+      '4 Hours',
+      'Next business day',
+      'Custom date & time (upto 7 days)'
+    ];
+    return (
+      <div className="oos-modal-overlay">
+        <div className="oos-modal-content">
+          <div className="oos-modal-header">
+            <h3>When will this be back in stock?</h3>
+            <button className="oos-modal-close" onClick={() => setShowOOSModal(false)}>
+              <X size={20} />
+            </button>
+          </div>
+          <div className="oos-modal-body">
+            <p className="oos-modal-subtitle">Auto turn on item after</p>
+            <div className="oos-options-list">
+              {options.map(opt => (
+                <label key={opt} className="oos-option-item">
+                  <input 
+                    type="radio" 
+                    name="oos-time" 
+                    checked={selectedOosOption === opt}
+                    onChange={() => setSelectedOosOption(opt)}
+                  />
+                  <div className="oos-radio-custom" />
+                  <span className="oos-option-label">{opt}</span>
+                </label>
+              ))}
+              <div className="oos-divider" />
+              <div className="oos-manual-section">
+                <p className="oos-modal-subtitle">Manually turn on</p>
+                <label className="oos-option-item">
+                  <input 
+                    type="radio" 
+                    name="oos-time" 
+                    checked={selectedOosOption === 'Manual'}
+                    onChange={() => setSelectedOosOption('Manual')}
+                  />
+                  <div className="oos-radio-custom" />
+                  <div className="oos-option-content">
+                    <span className="oos-option-label">I will turn it on myself</span>
+                    <p className="oos-option-subtext">
+                      This item will not be visible to customers on the Menu till you switch it on.
+                    </p>
+                  </div>
+                </label>
+              </div>
+            </div>
+          </div>
+          <div className="oos-modal-footer">
+            <button className="oos-confirm-btn" onClick={confirmOOSStatus}>
+              confirm
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  };
+  /* ======= MAIN RENDER ======= */
   return (
-    <div className="db-page" style={{ height: '100vh', overflow: 'hidden', padding: '24px 32px', display: 'flex', flexDirection: 'column' }}>
-
+    <div className="db-page">
       {/* Toast notifications */}
       <div className="toast-container">
         {toasts.map(t => (
@@ -1024,26 +1935,30 @@ const Inventory: React.FC = () => {
           </div>
         ))}
       </div>
-
-      {/* ── Header ─────────────────────── */}
-      <div className="pos-header" style={{ flexShrink: 0 }}>
-        <div className="pos-header-left">
-          <h1 className="pos-title">Inventory Management</h1>
-          <div className="pos-online-badge">
-            <span className="pos-online-dot" />
-            ONLINE & SYNCED
-          </div>
+      {/* -- Header ---------------------- */}
+      <div className="db-header">
+        <div className="db-header-left">
+          <h1 className="db-title">Inventory Management</h1>
         </div>
-        <div className="pos-header-right">
-          <button className="pos-bell-btn" type="button" aria-label="Notifications"><Bell size={18} /></button>
-          <div className="pos-user-menu-wrap" ref={userMenuRef}>
-            <button className="pos-user-pill" type="button" onClick={() => setShowUserMenu(p => !p)}>
-              <div className="pos-user-avatar">SJ</div>
-              <div className="pos-user-info">
-                <div className="pos-user-name">Sarah Jenkins</div>
-                <div className="pos-user-role">Manager · Main Branch</div>
-              </div>
-              <ChevronDown size={16} />
+        <div className="db-header-right">
+          <div 
+            className={`db-status-pill ${isOnline ? 'online' : 'offline'}`}
+            onClick={openStatusSidebar}
+            style={{ cursor: 'pointer' }}
+          >
+            <span className="status-dot" />
+            <span className="status-text">{isOnline ? 'ONLINE' : 'OFFLINE'}</span>
+            <ChevronDown size={14} className="status-chevron" />
+          </div>
+          <button className="db-bell-btn" type="button" aria-label="Notifications"><Bell size={18} /></button>
+          <div className="db-dropdown-container" ref={userMenuRef}>
+         <button className="pos-user-pill" type="button" onClick={() => setShowUserMenu(p => !p)}>
+  <div className="pos-user-avatar">{userInitials}</div>
+  <div className="pos-user-info">
+    <div className="pos-user-name">{userEmail}</div>
+    <div className="pos-user-role">{userRole}</div>
+  </div>
+              <ChevronDown size={14} />
             </button>
             {showUserMenu && (
               <div className="pos-user-dropdown" role="menu">
@@ -1054,300 +1969,309 @@ const Inventory: React.FC = () => {
           </div>
         </div>
       </div>
-
-      {/* ── Body ───────────────────────── */}
+      {/* -- Body ------------------------ */}
       <div className="inv-content-scroll">
         {view === 'add' ? renderAddForm() : (
           <>
-            {/* Tab bar */}
-            <div className="inv-tab-container">
-              {['Stock Overview', 'Purchase Entry', 'Vendors', 'Wastage Tracker', 'Consumption Reports'].map(tab => (
-                <div key={tab} className={`inv-tab${activeTab === tab ? ' active' : ''}`} onClick={() => setActiveTab(tab)}>{tab}</div>
+            {/* Top Level Module Tabs */}
+            <div className="inv-module-tabs">
+              {['Menu editor', 'Manage inventory', 'Taxes', 'Charges'].map(tab => (
+                <div 
+                  key={tab} 
+                  className={`inv-module-tab${activeTab === tab || (tab === 'Manage inventory' && ['Stock Overview', 'Purchase Entry', 'Vendors', 'Wastage Tracker', 'Consumption Reports'].includes(activeTab)) ? ' active' : ''}`} 
+                  onClick={() => {
+                    setActiveTab(tab);
+                  }}
+                >
+                  {tab}
+                </div>
               ))}
             </div>
-
-            {activeTab === 'Stock Overview' ? (
-              <div className="inv-dashboard-content">
-
-                {/* Metrics row */}
-                <div className="inv-metrics">
-                  <div className="inv-metric-card">
-                    <div className="inv-metric-icon blue"><Package size={22} /></div>
-                    <div className="inv-metric-body">
-                      <span className="inv-metric-label">Total Items</span>
-                      <span className="inv-metric-value">{subtabItems.length}</span>
-                      <span className="inv-metric-trend gray"><ArrowUpRight size={13} /> {subtabItems.filter(i => i.stock > 0).length} in stock</span>
-                    </div>
-                  </div>
-                  <div className="inv-metric-card">
-                    <div className="inv-metric-icon green"><Wallet size={22} /></div>
-                    <div className="inv-metric-body">
-                      <span className="inv-metric-label">Valuation (INR)</span>
-                      <span className="inv-metric-value">₹{(subtabItems.reduce((acc, i) => acc + (i.stock * (i.price || 0)), 0) / 1000).toFixed(1)}k</span>
-                      <span className="inv-metric-trend green"><ArrowUpRight size={13} /> Current Value</span>
-                    </div>
-                  </div>
-                  <div className="inv-metric-card">
-                    <div className="inv-metric-icon red"><AlertTriangle size={22} /></div>
-                    <div className="inv-metric-body">
-                      <span className="inv-metric-label">Low Stock</span>
-                      <span className="inv-metric-value">{subtabItems.filter(i => ['Low Stock', 'Critical'].includes(i.status)).length}</span>
-                      <span className="inv-metric-trend red"><ArrowUpRight size={13} /> {subtabItems.filter(i => i.status === 'Critical').length} critical</span>
-                    </div>
-                  </div>
-                  <div className="inv-metric-card">
-                    <div className="inv-metric-icon yellow"><Trash2 size={22} /></div>
-                    <div className="inv-metric-body">
-                      <span className="inv-metric-label">Wastage (MoM)</span>
-                      <span className="inv-metric-value">₹0.0</span>
-                      <span className="inv-metric-trend gray"><Minus size={13} /> 0 items reported</span>
-                    </div>
-                  </div>
-                  <div className="inv-metric-card">
-                    <div className="inv-metric-icon purple"><AlertCircle size={22} /></div>
-                    <div className="inv-metric-body">
-                      <span className="inv-metric-label">Expiring Soon</span>
-                      <span className="inv-metric-value">{expiringItems.length}</span>
-                      <span className="inv-metric-trend red"><ArrowDownRight size={13} /> Immediate action</span>
-                    </div>
-                  </div>
-                </div>
-
-
-                <div className="inv-main-grid">
-                  {/* Table */}
-                  <div className="inv-list-section">
-                    <div className="inv-table-tools">
-                      <div className="inv-subtab-pill">
-                        {['Kitchen Items', 'Food Items'].map(t => (
-                          <button key={t} className={`inv-subtab-item${activeSubtab === t ? ' active' : ''}`} onClick={() => { setActiveSubtab(t); setSelectedCategory('All'); }}>{t}</button>
-                        ))}
-                      </div>
-                      <div className="inv-filter-bar">
-                        <div className="inv-filter-group">
-                          <div className="inv-search-mini">
-                            <Search size={15} />
-                            <input type="text" placeholder="Search items..." value={search} onChange={e => setSearch(e.target.value)} />
-                            {search && <button className="clear-search" onClick={() => setSearch('')}><X size={14} /></button>}
-                          </div>
-                          <div style={{ position: 'relative' }} ref={catRef}>
-                            <button className="inv-tool-btn" onClick={() => setIsCatOpen(p => !p)}>
-                              <Filter size={15} /><span>Category: {selectedCategory}</span><ChevronDown size={13} />
-                            </button>
-                            {isCatOpen && (
-                              <div className="inv-dropdown-menu">
-                                {ALL_CATEGORIES.map(c => (
-                                  <div key={c} className={`inv-dropdown-item${selectedCategory === c ? ' active' : ''}`}
-                                    onClick={() => { setSelectedCategory(c); setIsCatOpen(false); }}>
-                                    {c} {selectedCategory === c && <Check size={13} />}
-                                  </div>
-                                ))}
-                              </div>
-                            )}
-                          </div>
-                          <div style={{ position: 'relative' }} ref={statRef}>
-                            <button className="inv-tool-btn" onClick={() => setIsStatOpen(p => !p)}>
-                              <SlidersHorizontal size={15} /><span>{selectedStatus === 'All' ? 'All Status' : selectedStatus}</span><ChevronDown size={13} />
-                            </button>
-                            {isStatOpen && (
-                              <div className="inv-dropdown-menu">
-                                {['All', 'In Stock', 'Adequate', 'Low Stock', 'Critical', 'Out of Stock'].map(s => (
-                                  <div key={s} className={`inv-dropdown-item${selectedStatus === s ? ' active' : ''}`}
-                                    onClick={() => { setSelectedStatus(s); setIsStatOpen(false); }}>{s}</div>
-                                ))}
-                              </div>
-                            )}
+            {activeTab === 'Menu editor' ? renderMenuEditor() : activeTab === 'Manage inventory' ? renderManageInventory() : (
+              <div className="manage-inventory-content">
+                {/* Secondary Tab bar removed */}
+                {activeTab === 'Stock Overview' ? (
+                  <div className="inv-dashboard-content">
+                    {/* Top Row: Metrics & Actions */}
+                    <div className="inv-top-row">
+                      <div className="inv-metrics">
+                        <div className="inv-metric-card">
+                          <div className="inv-metric-icon blue"><Package size={22} /></div>
+                          <div className="inv-metric-body">
+                            <span className="inv-metric-label">Total Items</span>
+                            <span className="inv-metric-value">{subtabItems.length}</span>
+                            <span className="inv-metric-trend gray"><ArrowUpRight size={13} /> {subtabItems.filter(i => i.stock > 0).length} in stock</span>
                           </div>
                         </div>
-                        <div className="inv-filter-group">
-                          <button className="inv-tool-btn" onClick={handleExport}><Download size={15} /><span>Export CSV</span></button>
-                          <button className="inv-add-btn" onClick={() => { setForm(defaultForm); setEditingId(null); setView('add'); }}>
-                            <Plus size={16} /><span>Add Item</span>
-                          </button>
+                        <div className="inv-metric-card">
+                          <div className="inv-metric-icon green"><Wallet size={22} /></div>
+                          <div className="inv-metric-body">
+                            <span className="inv-metric-label">Valuation (INR)</span>
+                            <span className="inv-metric-value">₹{(subtabItems.reduce((acc, i) => acc + (i.stock * (i.price || 0)), 0) / 1000).toFixed(1)}k</span>
+                            <span className="inv-metric-trend green"><ArrowUpRight size={13} /> Current Value</span>
+                          </div>
+                        </div>
+                        <div className="inv-metric-card">
+                          <div className="inv-metric-icon red"><AlertTriangle size={22} /></div>
+                          <div className="inv-metric-body">
+                            <span className="inv-metric-label">Low Stock</span>
+                            <span className="inv-metric-value">{subtabItems.filter(i => ['Low Stock', 'Critical'].includes(i.status)).length}</span>
+                            <span className="inv-metric-trend red"><ArrowUpRight size={13} /> {subtabItems.filter(i => i.status === 'Critical').length} critical</span>
+                          </div>
+                        </div>
+                        <div className="inv-metric-card highlighting-red">
+                          <div className="inv-metric-icon purple"><AlertCircle size={22} /></div>
+                          <div className="inv-metric-body">
+                            <span className="inv-metric-label">Expiring Soon</span>
+                            <span className="inv-metric-value">{expiringItems.length}</span>
+                            <span className="inv-metric-trend red"><ArrowDownRight size={13} /> Immediate action</span>
+                          </div>
                         </div>
                       </div>
-                    </div>
-
-                    {filteredItems.length === 0 ? (
-                      <div className="table-empty-state">
-                        <Package size={40} color="#e2e8f0" />
-                        <p>No items match your filters.</p>
-                        <button className="inv-tool-btn" onClick={() => { setSearch(''); setSelectedCategory('All'); setSelectedStatus('All'); }}>Clear Filters</button>
-                      </div>
-                    ) : (
-                      <div className="inv-table-container">
-                        <table className="inv-table">
-                          <thead>
-                            <tr>
-                              <th>ITEM DETAILS</th>
-                              <th>CURRENT STOCK</th>
-                              <th>STATUS</th>
-                              {activeSubtab === 'Kitchen Items' && <th>COST PRICE</th>}
-                              {activeSubtab === 'Kitchen Items' && <th>PREFERRED VENDOR</th>}
-                              <th></th>
-                            </tr>
-                          </thead>
-                          <tbody>
-                            {filteredItems.map(item => (
-                              <tr key={item.id}>
-                                <td>
-                                  <div className="inv-item-info">
-                                    {item.imageUrl && <img src={item.imageUrl} alt={item.name} className="item-thumb" />}
+                      {/* Requires Action Module â€” Integrated at the top */}
+                      <div className="inv-top-actions">
+                        {(() => {
+                          const alertItems = subtabItems.filter(i =>
+                            ['Low Stock', 'Critical', 'Out of Stock'].includes(i.status)
+                          );
+                          if (alertItems.length === 0) {
+                            return (
+                              <div className="requires-action-panel ra-all-good top-compact">
+                                <div className="ra-panel-header">
+                                  <div className="ra-header-left">
+                                    <div className="ra-pulse-ring"><Check size={18} /></div>
                                     <div>
-                                      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                                        {item.type === 'food' && item.dietary && (
-                                          <div className="dietary-box small" style={{ borderColor: item.dietary === 'Veg' ? '#10b981' : item.dietary === 'Egg' ? '#f59e0b' : '#ef4444' }}>
-                                            <div className="dietary-dot" style={{ backgroundColor: item.dietary === 'Veg' ? '#10b981' : item.dietary === 'Egg' ? '#f59e0b' : '#ef4444', width: 6, height: 6 }} />
-                                          </div>
-                                        )}
-                                        <span className="inv-item-primary">{item.name}</span>
-                                        {item.shelfLife && (item.shelfLife.startsWith('1 ') || item.shelfLife.startsWith('2 ') || item.shelfLife.startsWith('3 ')) && (
-                                          <span className="expiry-tag">Expiring</span>
-                                        )}
-                                      </div>
-                                      <span className="inv-item-secondary">{item.category}</span>
+                                      <span className="ra-panel-title">System Status</span>
+                                      <span className="ra-panel-subtitle">All systems operational</span>
                                     </div>
                                   </div>
-                                </td>
-                                <td>
-                                  <div className="inv-stock-display">
-                                    <span className="inv-stock-value">{item.stock} {item.unit}</span>
-                                    <div className="inv-stock-track"><div className={`inv-stock-dot ${getDotClass(item.status)}`} /></div>
-                                  </div>
-                                </td>
-                                <td><span className={`status-badge ${getBadgeClass(item.status)}`}>{item.status}</span></td>
-                                {activeSubtab === 'Kitchen Items' && <td><span className="vendor-name">₹{item.price ?? '—'}</span></td>}
-                                {activeSubtab === 'Kitchen Items' && <td><span className="vendor-name">{item.vendor || '—'}</span></td>}
-                                <td style={{ position: 'relative' }}>
-                                  <button className="action-dot-btn" onClick={() => setOpenActionId(openActionId === item.id ? null : item.id)}>
-                                    <MoreHorizontal size={18} />
-                                  </button>
-                                  {openActionId === item.id && (
-                                    <div ref={actionMenuRef} className="inv-dropdown-menu" style={{ right: 8, top: 40, width: 190 }}>
-                                      <div className="inv-dropdown-item" onClick={() => handleEdit(item)}><Edit2 size={14} /> Edit Item</div>
-                                      <div className="inv-dropdown-item" onClick={() => { setStockUpdateItem(item); setNewStockCount(String(item.stock)); setOpenActionId(null); }}>
-                                        <PackagePlus size={14} /> Update Stock
-                                      </div>
-                                      <div className="dropdown-divider" />
-                                      <div className="inv-dropdown-item danger-text" onClick={() => handleDelete(item.id)}><Trash size={14} /> Delete</div>
-                                    </div>
-                                  )}
-                                </td>
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
-                        <div className="table-footer">
-                          Showing <b>{filteredItems.length}</b> of <b>{subtabItems.length}</b> {activeSubtab}
-                        </div>
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Widgets */}
-                  <div className="inv-widget-section">
-                    {/* Expiry Alerts */}
-                    {expiringItems.length > 0 && (
-                      <div className="inv-widget-card expiry-card" style={{ border: '1px solid #fecaca' }}>
-                        <div className="widget-header">
-                          <span className="widget-title text-red" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                            <AlertTriangle size={17} style={{ marginBottom: 1 }} /> Expiry Alerts
-                          </span>
-                          <span className="count-badge" style={{ background: '#fef2f2', color: '#ef4444', border: '1px solid #fee2e2' }}>{expiringItems.length} Items</span>
-                        </div>
-                        <div className="expiry-alert-list">
-                          {expiringItems.slice(0, 3).map(item => (
-                            <div key={item.id} className="expiry-alert-item">
-                              <div className="expiry-item-info">
-                                <span className="expiry-item-name">{item.name}</span>
-                                <span className="expiry-item-time">Expires: <b>{item.shelfLife}</b></span>
+                                </div>
                               </div>
-                              <div className="expiry-dot" />
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-
-                    <div className="inv-widget-card">
-                      <div className="widget-header">
-                        <span className="widget-title">Requires Action</span>
-                        <button className="widget-link">View All</button>
-                      </div>
-                      <div className="requires-action-list">
-                        {items.filter(i => (activeSubtab === 'Kitchen Items' ? i.type === 'kitchen' : i.type === 'food') && ['Low Stock', 'Critical', 'Out of Stock'].includes(i.status)).slice(0, 4).map(item => (
-                          <div key={item.id} className="action-item">
-                            <div className="action-item-left">
-                              <span className="action-item-name">{item.name}</span>
-                              <span className={`action-item-desc${item.status === 'Out of Stock' ? ' danger' : ''}`}>
-                                {item.status === 'Out of Stock' ? 'Out of stock' : `Stock: ${item.stock} ${item.unit} (Min: ${item.minStock})`}
-                              </span>
-                            </div>
-                            <button className="action-order-btn" onClick={() => { setStockUpdateItem(item); setNewStockCount(String(item.minStock * 2)); }}>Order</button>
-                          </div>
-                        ))}
-                        {items.filter(i => (activeSubtab === 'Kitchen Items' ? i.type === 'kitchen' : i.type === 'food') && ['Low Stock', 'Critical', 'Out of Stock'].includes(i.status)).length === 0 && (
-                          <p className="widget-empty">All items are well-stocked ✓</p>
-                        )}
-                      </div>
-                    </div>
-
-                    <div className="inv-widget-card">
-                      <div className="widget-header"><span className="widget-title">Quick Actions</span></div>
-                      <div className="quick-actions-list">
-                        <button className="qa-row-btn" onClick={() => { setForm({ ...defaultForm, itemType: 'kitchen' }); setView('add'); }}>
-                          <div className="qa-row-left"><div className="qa-icon-wrap blue"><RefreshCw size={17} /></div><span>New Purchase Entry</span></div><ChevronRight size={17} />
-                        </button>
-                        <button className="qa-row-btn">
-                          <div className="qa-row-left"><div className="qa-icon-wrap yellow"><Trash2 size={17} /></div><span>Record Wastage</span></div><ChevronRight size={17} />
-                        </button>
-                        <button className="qa-row-btn">
-                          <div className="qa-row-left"><div className="qa-icon-wrap green"><Users size={17} /></div><span>Manage Vendors</span></div><ChevronRight size={17} />
-                        </button>
-                      </div>
-                    </div>
-
-                    {/* Live stock summary */}
-                    <div className="inv-widget-card">
-                      <div className="widget-header"><span className="widget-title">Stock Health</span></div>
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                        {[
-                          { label: 'In Stock', count: items.filter(i => (activeSubtab === 'Kitchen Items' ? i.type === 'kitchen' : i.type === 'food') && (i.status === 'In Stock' || i.status === 'Adequate')).length, color: '#10b981' },
-                          { label: 'Low Stock', count: items.filter(i => (activeSubtab === 'Kitchen Items' ? i.type === 'kitchen' : i.type === 'food') && i.status === 'Low Stock').length, color: '#f59e0b' },
-                          { label: 'Critical', count: items.filter(i => (activeSubtab === 'Kitchen Items' ? i.type === 'kitchen' : i.type === 'food') && i.status === 'Critical').length, color: '#ef4444' },
-                          { label: 'Out of Stock', count: items.filter(i => (activeSubtab === 'Kitchen Items' ? i.type === 'kitchen' : i.type === 'food') && i.status === 'Out of Stock').length, color: '#1e1e1e' },
-                        ].map(({ label, count, color }) => {
-                          const totalForSubtab = items.filter(i => (activeSubtab === 'Kitchen Items' ? i.type === 'kitchen' : i.type === 'food')).length;
+                            );
+                          }
+                          const criticalItems = alertItems.filter(i => i.status === 'Out of Stock' || i.status === 'Critical');
+                          const lowItems = alertItems.filter(i => i.status === 'Low Stock');
                           return (
-                            <div key={label} className="health-row">
-                              <div className="health-dot" style={{ background: color }} />
-                              <span className="health-label">{label}</span>
-                              <div className="health-bar-wrap">
-                                <div className="health-bar" style={{ width: `${totalForSubtab === 0 ? 0 : (count / totalForSubtab) * 100}%`, background: color }} />
+                            <div className="requires-action-panel top-compact">
+                              <div className="ra-panel-header">
+                                <div className="ra-header-left">
+                                  <div className="ra-pulse-ring"><AlertTriangle size={18} /></div>
+                                  <div>
+                                    <span className="ra-panel-title">Requires Action</span>
+                                    <span className="ra-panel-subtitle">{alertItems.length} items need attention</span>
+                                  </div>
+                                </div>
                               </div>
-                              <span className="health-count">{count}</span>
+                              <div className="ra-sections-vertical">
+                                {criticalItems.length > 0 && (
+                                  <div className="ra-mini-section ra-section-critical">
+                                    <div className="ra-mini-label">CRITICAL ({criticalItems.length})</div>
+                                    <div className="ra-mini-items">
+                                      {criticalItems.slice(0, 4).map(i => (
+                                        <div key={i.id} className="ra-mini-item">
+                                          <div className="ra-mini-item-info">
+                                            <span>{i.name}</span>
+                                            <b>{i.stock} {i.unit}</b>
+                                          </div>
+                                          <button className="ra-mini-action-btn" onClick={() => setStockUpdateItem(i)}>
+                                            <Plus size={12} />
+                                            Restock
+                                          </button>
+                                        </div>
+                                      ))}
+                                    </div>
+                                  </div>
+                                )}
+                                {lowItems.length > 0 && (
+                                  <div className="ra-mini-section">
+                                    <div className="ra-mini-label">LOW STOCK ({lowItems.length})</div>
+                                    <div className="ra-mini-items">
+                                      {lowItems.slice(0, 4).map(i => (
+                                        <div key={i.id} className="ra-mini-item">
+                                          <div className="ra-mini-item-info">
+                                            <span>{i.name}</span>
+                                            <b>{i.stock} {i.unit}</b>
+                                          </div>
+                                          <button className="ra-mini-action-btn" onClick={() => setStockUpdateItem(i)}>Restock</button>
+                                        </div>
+                                      ))}
+                                    </div>
+                                  </div>
+                                )}
+                              </div>
                             </div>
                           );
-                        })}
+                        })()}
+                      </div>
+                    </div>
+                    <div className="inv-main-grid">
+                      {/* Table Section */}
+                      <div className="inv-list-section">
+                        <div className="inv-table-tools">
+                          <div /> {/* Spacer for flex layout */}
+                          <div className="inv-filter-bar">
+                            <div className="inv-filter-group">
+                              <div className="inv-search-mini">
+                                <Search size={15} />
+                                <input type="text" placeholder="Search items..." value={search} onChange={e => setSearch(e.target.value)} />
+                                {search && <button className="clear-search" onClick={() => setSearch('')}><X size={14} /></button>}
+                                          </div>
+                              <div style={{ position: 'relative' }} ref={catRef}>
+                                <button className="inv-tool-btn" onClick={() => setIsCatOpen(p => !p)}>
+                                  <Filter size={15} /><span>Category: {selectedCategory}</span><ChevronDown size={13} />
+                                </button>
+                                {isCatOpen && (
+                                  <div className="inv-dropdown-menu">
+                                    {ALL_CATEGORIES.map(c => (
+                                      <div key={c} className={`inv-dropdown-item${selectedCategory === c ? ' active' : ''}`}
+                                        onClick={() => { setSelectedCategory(c); setIsCatOpen(false); }}>
+                                        {c} {selectedCategory === c && <Check size={13} />}
+                                      </div>
+                                    ))}
+                                  </div>
+                                )}
+                              </div>
+                              <div style={{ position: 'relative' }} ref={statRef}>
+                                <button className="inv-tool-btn" onClick={() => setIsStatOpen(p => !p)}>
+                                  <SlidersHorizontal size={15} /><span>{selectedStatus === 'All' ? 'All Status' : selectedStatus}</span><ChevronDown size={13} />
+                                </button>
+                                {isStatOpen && (
+                                  <div className="inv-dropdown-menu">
+                                    {['All', 'In Stock', 'Adequate', 'Low Stock', 'Critical', 'Out of Stock'].map(s => (
+                                      <div key={s} className={`inv-dropdown-item${selectedStatus === s ? ' active' : ''}`}
+                                        onClick={() => { setSelectedStatus(s); setIsStatOpen(false); }}>{s}</div>
+                                    ))}
+                                  </div>
+                                )}
+                              </div>
+                            </div>
+                            <div className="inv-filter-group">
+                              <button className="inv-tool-btn" onClick={handleExport}><Download size={15} /><span>Export CSV</span></button>
+                              <button className="inv-add-btn" onClick={() => { 
+                                const type = activeSubtab === 'Kitchen Items' ? 'kitchen' : 'food';
+                                setForm({ ...defaultForm, itemType: type }); 
+                                setEditingId(null); 
+                                setView('add'); 
+                              }}>
+                                <Plus size={16} /><span>Add Item</span>
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                        {isLoading ? (
+                          <div className="table-empty-state"><RefreshCw size={40} className="spin-icon" /><p>Loading...</p></div>
+                        ) : filteredItems.length === 0 ? (
+                          <div className="table-empty-state"><Package size={40} /><p>No items found.</p></div>
+                        ) : (
+                          <div className="inv-table-container">
+                            <table className="inv-table">
+                              <thead>
+                                <tr>
+                                  <th>ITEM DETAILS</th>
+                                  <th>CURRENT STOCK</th>
+                                  <th>STATUS</th>
+                                  {activeSubtab === 'Kitchen Items' && <th>COST</th>}
+                                  <th>OUT OF STOCK</th>
+                                  <th></th>
+                                </tr>
+                              </thead>
+                              <tbody>
+                                {filteredItems.map(item => (
+                                  <tr key={item.id}>
+                                    <td>
+                                      <div className="inv-item-info-row">
+                                        <div className="inv-item-image">
+                                          {item.imageUrl ? <img src={item.imageUrl} alt={item.name} /> : <ImageIcon size={20} />}
+                                        </div>
+                                        <div className="inv-item-details">
+                                          <span className="inv-item-name">{item.name}</span>
+                                          <span className="inv-item-secondary">{item.category}</span>
+                                        </div>
+                                      </div>
+                                    </td>
+                                    <td style={{ fontWeight: 800, color: '#0f172a' }}>{item.stock} {item.unit}</td>
+                                    <td><span className={`inv-status-tag ${item.status.toLowerCase().replace(/\s+/g, '-')}`}>{item.status}</span></td>
+                                    {activeSubtab === 'Kitchen Items' && <td style={{ fontWeight: 800, color: '#0f172a' }}>₹{item.price}</td>}
+                                    <td>
+                                      <button className={`oos-toggle-btn${item.status === 'Out of Stock' ? ' oos-active' : ''}`} onClick={() => toggleOutOfStock(item)}>
+                                        <div className="oos-toggle-thumb" />
+                                      </button>
+                                    </td>
+                                    <td style={{ position: 'relative' }}>
+                                      <button className="action-dot-btn" onClick={(e) => { e.stopPropagation(); setOpenActionId(openActionId === item.id ? null : item.id); }}><MoreHorizontal size={18} /></button>
+                                      {openActionId === item.id && (
+                                        <div className="me-item-dropdown" ref={actionMenuRef} onClick={e => e.stopPropagation()} style={{ right: 0, top: 'calc(100% - 4px)', zIndex: 100 }}>
+                                          <div className="me-item-opt" onClick={() => { handleEdit(item); }}>Edit Item</div>
+                                          <div className="me-item-opt" onClick={() => { setStockUpdateItem(item); setOpenActionId(null); }}>Update Stock</div>
+                                          <div className="me-item-opt danger" onClick={() => { setItemToDelete(item); setOpenActionId(null); }}>Delete Item</div>
+                                        </div>
+                                      )}
+                                    </td>
+                                  </tr>
+                                ))}
+                              </tbody>
+                            </table>
+                          </div>
+                        )}
+                      </div>
+                      {/* Widget Section */}
+                      <div className="inv-widget-section">
+                        {/* Expiry */}
+                        {expiringItems.length > 0 && (
+                          <div className="inv-widget-card expiry-card">
+                            <div className="widget-header"><span className="widget-title">Expiry Alerts</span></div>
+                            <div className="expiry-alert-list">
+                              {expiringItems.slice(0, 3).map(i => (
+                                <div key={i.id} className="expiry-alert-item">
+                                  <span>{i.name}</span>
+                                  <b>{i.shelfLife}</b>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+                        {/* Health Summary */}
+                        <div className="inv-widget-card">
+                          <div className="widget-header"><span className="widget-title">Stock Health</span></div>
+                          <div className="health-list" style={{ gap: 16 }}>
+                            {['In Stock', 'Low Stock', 'Critical', 'Out of Stock'].map(s => {
+                              const count = subtabItems.filter(i => i.status === s).length;
+                              const percentage = subtabItems.length > 0 ? (count / subtabItems.length) * 100 : 0;
+                              return (
+                                <div key={s} className="health-bar-container">
+                                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 2 }}>
+                                    <span className="health-label">{s}</span>
+                                    <b className="health-count">{count}</b>
+                                  </div>
+                                  <div className="health-bar-track">
+                                    <div 
+                                      className={`health-bar-fill ${s.toLowerCase().replace(/\s+/g, '-')}`} 
+                                      style={{ width: `${percentage}%` }} 
+                                    />
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
                       </div>
                     </div>
                   </div>
-                </div>
-              </div>
-            ) : (
-              <div className="inv-dashboard-content">
-                <div className="empty-state">
-                  <LayoutDashboard size={44} color="#cbd5e1" />
-                  <h3>Module in Development</h3>
-                  <p>The <b>{activeTab}</b> section is coming soon.</p>
-                  <button className="inv-add-btn" onClick={() => setActiveTab('Stock Overview')}>Back to Overview</button>
-                </div>
+                ) : (
+                  <div className="inv-dashboard-content">
+                    <div className="empty-state">
+                      <LayoutDashboard size={44} color="#cbd5e1" />
+                      <h3>Coming Soon</h3>
+                      <p>The <b>{activeTab}</b> section is under development.</p>
+                      <button className="inv-add-btn" onClick={() => setActiveTab('Stock Overview')}>Back to Overview</button>
+                    </div>
+                  </div>
+                )}
               </div>
             )}
           </>
         )}
       </div>
-
       {/* Stock Update Modal */}
       {stockUpdateItem !== null && (
         <div className="pos-modal-overlay" onClick={e => { if (e.target === e.currentTarget) setStockUpdateItem(null); }}>
@@ -1362,7 +2286,7 @@ const Inventory: React.FC = () => {
               <button className="modal-close-btn" onClick={() => setStockUpdateItem(null)}><X size={18} /></button>
             </div>
             <div className="modal-current-stock">
-              Current: <b>{stockUpdateItem.stock} {stockUpdateItem.unit}</b> &nbsp;·&nbsp; Min: <b>{stockUpdateItem.minStock} {stockUpdateItem.unit}</b>
+              Current: <b>{stockUpdateItem.stock} {stockUpdateItem.unit}</b> &nbsp;Â·&nbsp; Min: <b>{stockUpdateItem.minStock} {stockUpdateItem.unit}</b>
             </div>
             <div className="modal-input-wrap">
               <label>New Stock Count ({stockUpdateItem.unit})</label>
@@ -1381,8 +2305,156 @@ const Inventory: React.FC = () => {
           </div>
         </div>
       )}
+      {/* Category Delete Confirmation Modal */}
+      {catToDelete !== null && (
+        <div className="pos-modal-overlay" onClick={() => setCatToDelete(null)}>
+          <div className="pos-modal pos-modal--danger" style={{ maxWidth: '400px' }} onClick={(e) => e.stopPropagation()}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 20 }}>
+              <div>
+                <h2 style={{ color: '#e11d48', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <AlertTriangle size={24} /> Delete Category
+                </h2>
+                <p style={{ margin: 0, marginTop: 8, fontSize: 14, color: '#64748b', lineHeight: 1.5 }}>
+                  Are you sure you want to delete <b style={{ color: '#0f172a' }}>{catToDelete.name}</b>? This action cannot be undone and may affect items assigned to this category.
+                </p>
+              </div>
+              <button className="modal-close-btn" onClick={() => setCatToDelete(null)}><X size={18} /></button>
+            </div>
+            <div className="modal-actions" style={{ marginTop: 24 }}>
+              <button className="add-cancel-btn" onClick={() => setCatToDelete(null)} disabled={isDeleting}>
+                Cancel
+              </button>
+              <button className="add-save-btn danger" style={{ backgroundColor: '#e11d48', minWidth: '140px' }} onClick={confirmDeleteCategory} disabled={isDeleting}>
+                {isDeleting ? (
+                  <RefreshCw size={14} className="spin-icon" />
+                ) : (
+                  <><Trash2 size={15} /> Confirm Delete</>
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+      {/* Edit Category Modal */}
+      {editingCat !== null && (
+        <div className="pos-modal-overlay" onClick={() => setEditingCat(null)}>
+          <div className="pos-modal" style={{ maxWidth: '400px' }} onClick={(e) => e.stopPropagation()}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 20 }}>
+              <div>
+                <h2>Edit Category</h2>
+                <p style={{ margin: 0, marginTop: 4, fontSize: 14, color: '#64748b', fontWeight: 600 }}>
+                  Rename your menu category
+                </p>
+              </div>
+              <button className="modal-close-btn" onClick={() => setEditingCat(null)}><X size={18} /></button>
+            </div>
+            <div className="modal-input-wrap">
+              <label>Category Name</label>
+              <input
+                type="text"
+                value={editingCat.name}
+                onChange={e => setEditingCat({ ...editingCat, name: e.target.value })}
+                onKeyDown={e => e.key === 'Enter' && handleUpdateCategory()}
+                autoFocus
+              />
+            </div>
+            <div className="modal-actions">
+              <button className="add-cancel-btn" onClick={() => setEditingCat(null)}>Cancel</button>
+              <button className="add-save-btn" onClick={handleUpdateCategory}><Check size={15} /> Save Changes</button>
+            </div>
+          </div>
+        </div>
+      )}
+      {/* Item Delete Confirmation Modal */}
+      {itemToDelete !== null && (
+        <div className="pos-modal-overlay" onClick={() => setItemToDelete(null)}>
+          <div className="pos-modal pos-modal--danger" style={{ maxWidth: '400px' }} onClick={(e) => e.stopPropagation()}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 20 }}>
+              <div>
+                <h2 style={{ color: '#e11d48', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <AlertTriangle size={24} /> Delete Item
+                </h2>
+                <p style={{ margin: 0, marginTop: 8, fontSize: 14, color: '#64748b', lineHeight: 1.5 }}>
+                  Are you sure you want to delete <b style={{ color: '#0f172a' }}>{itemToDelete.name}</b>? This will permanently remove it from the inventory and POS menu.
+                </p>
+              </div>
+              <button className="modal-close-btn" onClick={() => setItemToDelete(null)} disabled={isDeleting}><X size={18} /></button>
+            </div>
+            <div className="modal-actions" style={{ marginTop: 24 }}>
+              <button className="add-cancel-btn" onClick={() => setItemToDelete(null)} disabled={isDeleting}>
+                Cancel
+              </button>
+              <button className="add-save-btn danger" style={{ backgroundColor: '#e11d48', minWidth: '140px' }} onClick={confirmDeleteItem} disabled={isDeleting}>
+                {isDeleting ? (
+                  <RefreshCw size={14} className="spin-icon" />
+                ) : (
+                  <><Trash2 size={15} /> Confirm Delete</>
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+      {/* Outlet Status Sidebar */}
+      <div className={`status-sidebar-overlay ${isStatusSidebarOpen ? 'open' : ''}`}>
+        <div className={`status-sidebar ${isStatusSidebarOpen ? 'open' : ''}`} ref={statusSidebarRef}>
+          <div className="status-sidebar-header">
+            <h3>Outlet Status</h3>
+            <button className="status-close-btn" onClick={() => setIsStatusSidebarOpen(false)}><X size={20} /></button>
+          </div>
+          <div className="status-sidebar-content">
+            <div className="outlet-info-card">
+              <div className="outlet-avatar">OP</div>
+              <div className="outlet-details">
+                <h4>Omni POS</h4>
+                <p>Main Outlet Â· Terminal 1</p>
+              </div>
+            </div>
+            <div className="status-toggle-section">
+              <div className="status-toggle-label">
+                <span className={`status-indicator ${tempStatus ? 'online' : 'offline'}`} />
+                <div>
+                  <div className="main-status-label">{tempStatus ? 'Online' : 'Offline'}</div>
+                  <p className="status-subtext">{tempStatus ? 'Accepting new orders' : 'Not accepting orders'}</p>
+                </div>
+              </div>
+              <button 
+                className={`status-switch ${tempStatus ? 'active' : ''}`}
+                onClick={() => setTempStatus(!tempStatus)}
+              >
+                <div className="switch-thumb" />
+              </button>
+            </div>
+            {!tempStatus && (
+              <div className="offline-reasons-section">
+                <h5 className="section-title">Select reason for going offline</h5>
+                <div className="reasons-list">
+                  {OFFLINE_REASONS.map((reason) => (
+                    <label key={reason} className={`reason-item ${selectedOfflineReason === reason ? 'selected' : ''}`}>
+                      <input 
+                        type="radio" 
+                        name="offlineReason" 
+                        value={reason} 
+                        checked={selectedOfflineReason === reason}
+                        onChange={() => setSelectedOfflineReason(reason)}
+                      />
+                      <div className="reason-radio-custom" />
+                      <span className="reason-text">{reason}</span>
+                    </label>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+          <div className="status-sidebar-footer">
+            <button className="status-continue-btn" onClick={handleStatusContinue}>
+              Continue
+            </button>
+          </div>
+        </div>
+      </div>
+      {renderOOSModal()}
     </div>
   );
 };
-
 export default Inventory;

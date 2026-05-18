@@ -399,8 +399,6 @@
 //	
 //}
 
-
-
 package com.restaurant.pos.Iservice.impl;
 
 import java.time.DayOfWeek;
@@ -542,7 +540,8 @@ public class StaffServiceImpl implements IStaffService {
 
 	@Override
 	public StaffListResponseDto getAllStaff() {
-		// Use the repository method that already filters by isActive and uses EntityGraph
+		// Use the repository method that already filters by isActive and uses
+		// EntityGraph
 		List<Staff> staffEntities = staffRepository.findAllByIsActiveTrue();
 
 		List<StaffDetailsDto> staffDtoList = new ArrayList<>();
@@ -805,4 +804,3 @@ public class StaffServiceImpl implements IStaffService {
 	}
 
 }
-

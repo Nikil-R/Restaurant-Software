@@ -53,7 +53,7 @@ public class ICategoryServiceimp implements ICategoryService {
 	@Override
 	public CategoryListResponseDto getAllCategories() {
 
-		List<Category> categoryEntity = categoryRepository.findByIsActiveTrueOrIsActiveIsNull();
+		List<Category> categoryEntity = categoryRepository.findAll();
 
 		List<CategorySingleResponseDto> listDto = new ArrayList<>();
 		for (Category cat : categoryEntity) {

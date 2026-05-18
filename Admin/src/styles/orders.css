@@ -536,18 +536,71 @@
 }
 
 .status-badge.preparing {
-  background: #fef3c7;
-  color: #92400e;
+  background: #fff7ed;
+  color: #c2410c;
+  border: 1px solid #ffedd5;
+}
+
+.status-badge.accepted {
+  background: #e0e7ff;
+  color: #4338ca;
+  border: 1px solid #c7d2fe;
 }
 
 .status-badge.ready {
-  background: #dcfce7;
-  color: #166534;
+  background: #f0fdf4;
+  color: #15803d;
+  border: 1px solid #dcfce7;
 }
 
 .status-badge.cancelled {
-  background: #fee2e2;
-  color: #991b1b;
+  background: #fef2f2;
+  color: #b91c1c;
+  border: 1px solid #fee2e2;
+}
+
+/* Status Tag for Order History List */
+.status-tag {
+  font-size: 10px;
+  font-weight: 850;
+  padding: 4px 10px;
+  border-radius: 6px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+}
+
+.status-tag.accepted {
+  background: #fff7ed;
+  color: #ea580c;
+  border: 1px solid rgba(234, 88, 12, 0.15);
+}
+
+.status-tag.served {
+  background: #f0fdf4;
+  color: #16a34a;
+  border: 1px solid rgba(22, 163, 74, 0.15);
+}
+
+.status-tag.cancelled {
+  background: #fef2f2;
+  color: #dc2626;
+  border: 1px solid rgba(220, 38, 38, 0.15);
+}
+
+.status-tag.preparing {
+  background: #eff6ff;
+  color: #2563eb;
+  border: 1px solid rgba(37, 99, 235, 0.15);
+}
+
+.status-tag.ready {
+  background: #f0fdf4;
+  color: #16a34a;
+  border: 1px solid rgba(22, 163, 74, 0.15);
 }
 
 /* Right Pane */
@@ -1135,138 +1188,35 @@
   }
 }
 
-/* Print Styles for KOT */
-.print-kot {
-  display: none;
+@media print {
+  body>*:not(#print-iframe) {
+    display: none !important;
+  }
 }
 
-@media print {
+/* Order History Table Styles */
+.history-row:hover {
+  background-color: #f8fafc !important;
+}
 
-  /* Hide the rest of the application */
-  body * {
-    visibility: hidden;
+.history-action-btn {
+  transition: all 0.2s ease-in-out !important;
+}
+
+.history-action-btn:hover {
+  background-color: #eff6ff !important;
+  color: #2563eb !important;
+  border-color: #2563eb !important;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+}
+
+@keyframes spin {
+  0% {
+    transform: rotate(0deg);
   }
 
-  /* Show only the KOT */
-  .print-kot,
-  .print-kot * {
-    visibility: visible;
-  }
-
-  /* Reset layout for print */
-  body,
-  html {
-    margin: 0;
-    padding: 0;
-    background: #fff;
-  }
-
-  .print-kot {
-    display: block;
-    position: absolute;
-    left: 50%;
-    top: 0;
-    transform: translateX(-50%);
-    width: 80mm;
-    /* Standard thermal printer width */
-    margin: 0;
-    padding: 10mm 5mm;
-  }
-
-  .kot-ticket {
-    font-family: 'Courier New', Courier, monospace;
-    color: #000;
-  }
-
-  .kot-header {
-    text-align: center;
-    border-bottom: 2px dashed #000;
-    padding-bottom: 15px;
-    margin-bottom: 15px;
-  }
-
-  .kot-logo-container {
-    display: flex;
-    justify-content: center;
-    margin-bottom: 8px;
-  }
-
-  .kot-header h2 {
-    font-size: 20px;
-    margin: 0 0 5px 0;
-    font-weight: bold;
-    text-transform: uppercase;
-  }
-
-  .kot-title {
-    font-size: 16px;
-    font-weight: bold;
-    margin: 0 0 15px 0;
-  }
-
-  .kot-meta-grid {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 8px;
-    text-align: left;
-    font-size: 14px;
-    margin-top: 15px;
-  }
-
-  .kot-table {
-    width: 100%;
-    border-collapse: collapse;
-    margin-bottom: 15px;
-  }
-
-  .kot-table th {
-    text-align: left;
-    border-top: 1px dashed #000;
-    border-bottom: 1px dashed #000;
-    padding: 8px 0;
-    font-size: 14px;
-    font-weight: bold;
-  }
-
-  .kot-table td {
-    padding: 8px 0;
-    font-size: 14px;
-    vertical-align: top;
-  }
-
-  .kot-qty {
-    text-align: center;
-    font-size: 16px;
-  }
-
-  .kot-item-name {
-    padding-right: 10px;
-    font-weight: bold;
-  }
-
-  .kot-item-note {
-    font-size: 12px;
-    font-style: italic;
-    margin-top: 4px;
-  }
-
-  .kot-price {
-    text-align: right;
-  }
-
-  .kot-table th:last-child {
-    text-align: right;
-  }
-
-  .kot-footer {
-    text-align: center;
-    border-top: 2px dashed #000;
-    padding-top: 15px;
-    font-size: 14px;
-  }
-
-  .kot-end {
-    margin-top: 20px;
-    font-weight: bold;
+  100% {
+    transform: rotate(360deg);
   }
 }

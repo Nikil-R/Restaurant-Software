@@ -1,0 +1,712 @@
+/* =================================================================
+   SuperAdmin · Restaurants & Payments modules
+   Extends the existing sa- design system. Drop this file into
+   SuperAdmin/src/styles/ and import it in your main entry file.
+   ================================================================= */
+
+/* ─── Shared page header row ────────────────────────────────────────────────── */
+
+.sa-rest__page-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+/* ─── Summary chips ──────────────────────────────────────────────────────────── */
+
+.sa-rest__summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.sa-rest__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 14px;
+  background: var(--sa-surface);
+  border: 1px solid var(--sa-border);
+  border-radius: var(--sa-radius-pill);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--sa-text-muted);
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.sa-rest__chip:hover {
+  background: var(--sa-bg-soft);
+  color: var(--sa-text);
+}
+
+.sa-rest__chip--active {
+  background: var(--sa-navy-800);
+  border-color: var(--sa-navy-800);
+  color: #fff;
+}
+
+.sa-layout--dark .sa-rest__chip--active {
+  background: var(--sa-accent);
+  border-color: var(--sa-accent);
+}
+
+.sa-rest__chip-val {
+  font-size: 13px;
+  font-weight: 800;
+}
+
+/* ─── Toolbar ────────────────────────────────────────────────────────────────── */
+
+.sa-rest__toolbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.sa-rest__search-wrap {
+  position: relative;
+  flex: 1;
+  min-width: 220px;
+}
+
+.sa-rest__search-icon {
+  position: absolute;
+  left: 13px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--sa-text-dim);
+  display: flex;
+  align-items: center;
+  pointer-events: none;
+}
+
+.sa-rest__search {
+  width: 100%;
+  padding: 10px 14px 10px 40px;
+  background: var(--sa-surface);
+  border: 1.5px solid var(--sa-border);
+  border-radius: var(--sa-radius-sm);
+  color: var(--sa-text);
+  font-size: 13px;
+  font-family: inherit;
+  outline: none;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.sa-rest__search::placeholder {
+  color: var(--sa-text-dim);
+}
+
+.sa-rest__search:focus {
+  border-color: var(--sa-accent);
+  box-shadow: 0 0 0 3px var(--sa-accent-tint);
+}
+
+.sa-rest__filters {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* ─── Form elements (shared by modal) ───────────────────────────────────────── */
+
+.sa-rest__input,
+.sa-rest__select {
+  width: 100%;
+  padding: 10px 12px;
+  background: var(--sa-bg-soft);
+  border: 1.5px solid var(--sa-border);
+  border-radius: var(--sa-radius-sm);
+  color: var(--sa-text);
+  font-size: 14px;
+  font-family: inherit;
+  outline: none;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease, background 0.18s ease;
+  box-sizing: border-box;
+}
+
+.sa-rest__input::placeholder {
+  color: var(--sa-text-dim);
+}
+
+.sa-rest__input:hover,
+.sa-rest__select:hover {
+  border-color: var(--sa-border-soft);
+}
+
+.sa-rest__input:focus,
+.sa-rest__select:focus {
+  background: var(--sa-surface);
+  border-color: var(--sa-accent);
+  box-shadow: 0 0 0 3px var(--sa-accent-tint);
+}
+
+.sa-rest__input--error {
+  border-color: var(--sa-danger);
+}
+
+.sa-rest__input--error:focus {
+  box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.12);
+}
+
+.sa-rest__field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sa-rest__label {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--sa-text-soft);
+  letter-spacing: 0.1px;
+}
+
+.sa-rest__required {
+  color: var(--sa-danger);
+  margin-left: 3px;
+}
+
+.sa-rest__field-error {
+  font-size: 12px;
+  color: var(--sa-danger);
+  font-weight: 600;
+}
+
+/* ─── Buttons ────────────────────────────────────────────────────────────────── */
+
+.sa-rest__btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 9px 16px;
+  border-radius: var(--sa-radius-sm);
+  border: 1.5px solid transparent;
+  font-size: 13px;
+  font-weight: 700;
+  font-family: inherit;
+  cursor: pointer;
+  letter-spacing: 0.1px;
+  transition: transform 0.12s ease, box-shadow 0.18s ease, background 0.15s ease, border-color 0.15s ease;
+  white-space: nowrap;
+}
+
+.sa-rest__btn--lg {
+  padding: 10px 18px;
+  font-size: 14px;
+}
+
+.sa-rest__btn--primary {
+  background: linear-gradient(160deg, var(--sa-navy-800), var(--sa-navy-600));
+  color: #fff;
+  border-color: transparent;
+  box-shadow: 0 8px 20px rgba(7, 33, 65, 0.22);
+}
+
+.sa-rest__btn--primary:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 12px 28px rgba(7, 33, 65, 0.30);
+}
+
+.sa-rest__btn--ghost {
+  background: var(--sa-surface);
+  color: var(--sa-text);
+  border-color: var(--sa-border);
+}
+
+.sa-rest__btn--ghost:hover {
+  background: var(--sa-bg-soft);
+  border-color: var(--sa-border-soft);
+}
+
+.sa-rest__btn--danger {
+  background: var(--sa-danger);
+  color: #fff;
+  border-color: transparent;
+  box-shadow: 0 8px 20px rgba(220, 38, 38, 0.22);
+}
+
+.sa-rest__btn--danger:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 12px 28px rgba(220, 38, 38, 0.30);
+}
+
+/* ─── Status & plan pills ────────────────────────────────────────────────────── */
+
+.sa-rest__pill,
+.sa-pay__pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: var(--sa-radius-pill);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+}
+
+.sa-rest__pill--active,
+.sa-pay__pill--paid     { background: rgba(16,185,129,0.14);  color: var(--sa-success-strong); }
+.sa-rest__pill--pending,
+.sa-pay__pill--pending  { background: rgba(217,119,6,0.14);   color: var(--sa-warning); }
+.sa-rest__pill--paused  { background: rgba(100,116,139,0.14); color: var(--sa-text-muted); }
+.sa-rest__pill--suspended,
+.sa-pay__pill--failed   { background: rgba(220,38,38,0.14);   color: var(--sa-danger); }
+.sa-pay__pill--refunded { background: rgba(99,102,241,0.14);  color: #6366f1; }
+
+.sa-rest__plan {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: var(--sa-radius-pill);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.4px;
+}
+
+.sa-rest__plan--starter  { background: rgba(100,116,139,0.12); color: var(--sa-text-muted); }
+.sa-rest__plan--standard { background: rgba(15,107,220,0.12);  color: var(--sa-accent); }
+.sa-rest__plan--pro      { background: rgba(124,58,237,0.12);  color: #7c3aed; }
+
+/* ─── Table ──────────────────────────────────────────────────────────────────── */
+
+.sa-rest__table-wrap {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.sa-rest__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.sa-rest__table thead tr {
+  border-bottom: 1.5px solid var(--sa-border);
+}
+
+.sa-rest__table th {
+  padding: 12px 16px;
+  text-align: left;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.7px;
+  text-transform: uppercase;
+  color: var(--sa-text-muted);
+  white-space: nowrap;
+  background: var(--sa-bg-soft);
+}
+
+.sa-rest__table th:first-child { border-radius: 0; }
+
+.sa-rest__row {
+  border-bottom: 1px solid var(--sa-border);
+  transition: background 0.15s ease;
+}
+
+.sa-rest__row:last-child {
+  border-bottom: none;
+}
+
+.sa-rest__row:hover {
+  background: var(--sa-bg-soft);
+}
+
+.sa-rest__table td {
+  padding: 13px 16px;
+  vertical-align: middle;
+}
+
+.sa-rest__name-cell {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.sa-rest__name {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--sa-text);
+  white-space: nowrap;
+}
+
+.sa-rest__email {
+  font-size: 12px;
+  color: var(--sa-text-muted);
+}
+
+.sa-rest__cell-primary {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--sa-text);
+}
+
+.sa-rest__cell-secondary {
+  font-size: 12px;
+  color: var(--sa-text-muted);
+}
+
+.sa-rest__cell-mono {
+  font-size: 12px;
+  font-family: 'Courier New', monospace;
+  color: var(--sa-text-soft);
+  letter-spacing: 0.3px;
+}
+
+.sa-rest__cell-dim {
+  color: var(--sa-text-dim);
+}
+
+/* ─── Row action buttons ─────────────────────────────────────────────────────── */
+
+.sa-rest__row-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.sa-rest__icon-btn {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  border: 1px solid var(--sa-border);
+  background: var(--sa-surface);
+  color: var(--sa-text-muted);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.sa-rest__icon-btn:hover {
+  background: var(--sa-bg-soft);
+  color: var(--sa-text);
+}
+
+.sa-rest__icon-btn--edit:hover {
+  background: var(--sa-accent-light);
+  color: var(--sa-accent);
+  border-color: var(--sa-accent);
+}
+
+.sa-rest__icon-btn--delete:hover {
+  background: rgba(220, 38, 38, 0.08);
+  color: var(--sa-danger);
+  border-color: rgba(220, 38, 38, 0.35);
+}
+
+/* ─── Empty state ────────────────────────────────────────────────────────────── */
+
+.sa-rest__empty {
+  padding: 48px 24px;
+  text-align: center;
+}
+
+/* ─── Modal overlay ──────────────────────────────────────────────────────────── */
+
+.sa-rest__overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(7, 14, 26, 0.55);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+  padding: 16px;
+  animation: sa-overlay-in 0.18s ease;
+}
+
+@keyframes sa-overlay-in {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+/* ─── Modal card ─────────────────────────────────────────────────────────────── */
+
+.sa-rest__modal {
+  background: var(--sa-surface);
+  border: 1px solid var(--sa-border);
+  border-radius: var(--sa-radius);
+  width: 100%;
+  max-width: 660px;
+  max-height: 90vh;
+  display: flex;
+  flex-direction: column;
+  box-shadow: var(--sa-shadow-lg);
+  animation: sa-modal-in 0.22s cubic-bezier(0.34, 1.4, 0.64, 1);
+}
+
+@keyframes sa-modal-in {
+  from { opacity: 0; transform: scale(0.96) translateY(8px); }
+  to   { opacity: 1; transform: scale(1)    translateY(0); }
+}
+
+.sa-rest__modal-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 22px 24px 16px;
+  border-bottom: 1px solid var(--sa-border);
+}
+
+.sa-rest__modal-title {
+  margin: 0 0 4px;
+  font-size: 17px;
+  font-weight: 800;
+  color: var(--sa-text);
+  letter-spacing: -0.2px;
+}
+
+.sa-rest__modal-sub {
+  margin: 0;
+  font-size: 13px;
+  color: var(--sa-text-muted);
+}
+
+.sa-rest__modal-close {
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+  background: var(--sa-bg-soft);
+  border: 1px solid var(--sa-border);
+  border-radius: 8px;
+  color: var(--sa-text-muted);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.sa-rest__modal-close:hover {
+  background: rgba(220, 38, 38, 0.08);
+  color: var(--sa-danger);
+}
+
+/* ─── Modal tabs ─────────────────────────────────────────────────────────────── */
+
+.sa-rest__tabs {
+  display: flex;
+  padding: 0 24px;
+  border-bottom: 1px solid var(--sa-border);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.sa-rest__tabs::-webkit-scrollbar { display: none; }
+
+.sa-rest__tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 11px 14px;
+  background: none;
+  border: none;
+  border-bottom: 2px solid transparent;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--sa-text-muted);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color 0.15s ease, border-color 0.15s ease;
+  margin-bottom: -1px;
+}
+
+.sa-rest__tab:hover {
+  color: var(--sa-text);
+}
+
+.sa-rest__tab--active {
+  color: var(--sa-accent);
+  border-bottom-color: var(--sa-accent);
+  font-weight: 700;
+}
+
+.sa-rest__tab-num {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--sa-border);
+  color: var(--sa-text-muted);
+  font-size: 11px;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.sa-rest__tab--active .sa-rest__tab-num {
+  background: var(--sa-accent);
+  color: #fff;
+}
+
+/* ─── Modal body & grid ──────────────────────────────────────────────────────── */
+
+.sa-rest__modal-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 22px 24px;
+}
+
+.sa-rest__grid-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+
+.sa-rest__col-span-2 {
+  grid-column: 1 / -1;
+}
+
+/* ─── Bank notice ────────────────────────────────────────────────────────────── */
+
+.sa-rest__bank-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  background: rgba(217, 119, 6, 0.08);
+  border: 1px solid rgba(217, 119, 6, 0.22);
+  border-radius: var(--sa-radius-sm);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--sa-warning);
+  line-height: 1.45;
+}
+
+/* ─── Modal footer ───────────────────────────────────────────────────────────── */
+
+.sa-rest__modal-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 24px;
+  border-top: 1px solid var(--sa-border);
+  background: var(--sa-bg-soft);
+  border-radius: 0 0 var(--sa-radius) var(--sa-radius);
+}
+
+.sa-rest__modal-step {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--sa-text-dim);
+}
+
+.sa-rest__modal-actions {
+  display: flex;
+  gap: 8px;
+}
+
+/* ─── Delete dialog ──────────────────────────────────────────────────────────── */
+
+.sa-rest__dialog {
+  background: var(--sa-surface);
+  border: 1px solid var(--sa-border);
+  border-radius: var(--sa-radius);
+  width: 100%;
+  max-width: 380px;
+  padding: 28px 28px 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  box-shadow: var(--sa-shadow-lg);
+  animation: sa-modal-in 0.22s cubic-bezier(0.34, 1.4, 0.64, 1);
+}
+
+.sa-rest__dialog-icon {
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: rgba(220, 38, 38, 0.10);
+  color: var(--sa-danger);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 16px;
+}
+
+.sa-rest__dialog-title {
+  margin: 0 0 8px;
+  font-size: 17px;
+  font-weight: 800;
+  color: var(--sa-text);
+}
+
+.sa-rest__dialog-sub {
+  margin: 0 0 22px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--sa-text-muted);
+}
+
+.sa-rest__dialog-actions {
+  display: flex;
+  gap: 10px;
+  width: 100%;
+  justify-content: center;
+}
+
+/* ─── Payments-specific ──────────────────────────────────────────────────────── */
+
+.sa-pay__invoice {
+  font-family: 'Courier New', monospace;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--sa-accent);
+  letter-spacing: 0.4px;
+}
+
+.sa-pay__amount {
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--sa-text);
+  letter-spacing: -0.2px;
+}
+
+.sa-pay__method {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+/* ─── Responsive ─────────────────────────────────────────────────────────────── */
+
+@media (max-width: 768px) {
+  .sa-rest__grid-2 {
+    grid-template-columns: 1fr;
+  }
+
+  .sa-rest__col-span-2 {
+    grid-column: 1;
+  }
+
+  .sa-rest__modal {
+    max-height: 100vh;
+    border-radius: var(--sa-radius-sm);
+  }
+
+  .sa-rest__table th,
+  .sa-rest__table td {
+    padding: 10px 12px;
+  }
+
+  .sa-rest__toolbar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .sa-rest__filters {
+    flex-direction: column;
+  }
+}

@@ -211,7 +211,15 @@ const Dashboard: React.FC = () => {
   const [selectedTable, setSelectedTable] = useState<TableItem | null>(null)
 
   // Profile Data
-  const [profileData, setProfileData] = useState({ name: 'Sarah Jenkins', role: 'Manager · Main Branch', email: 'admin@os' })
+  const [profileData, setProfileData] = useState(() => {
+  const stored = localStorage.getItem('userData')
+  const user = stored ? JSON.parse(stored) : null
+  return {
+    name: user?.email || user?.name || 'Admin',
+    role: user?.role || 'Admin',
+    email: user?.email || 'admin@gmail.com',
+  }
+})
   const [editProfileData, setEditProfileData] = useState(profileData)
 
   // Form entries
@@ -354,15 +362,42 @@ const Dashboard: React.FC = () => {
             >
               <div className="db-user-avatar">SJ</div>
               <div className="db-user-info">
-                <div className="db-user-name">{profileData.name}</div>
+                <div className="db-user-name">{profileData.email}</div>
                 <div className="db-user-role">{profileData.role}</div>
               </div>
               <ChevronDownIcon />
             </div>
             {isAdminMenuOpen && (
               <div className="db-dropdown-menu">
-                <button className="db-dropdown-item" onClick={() => { setIsAdminMenuOpen(false); setEditProfileData(profileData); setActiveModal('profile'); }}>Profile</button>
-                <button className="db-dropdown-item db-dropdown-item--danger" onClick={handleLogout}>Logout</button>
+
+                <button
+                  className="db-dropdown-item"
+                  onClick={() => {
+                    setIsAdminMenuOpen(false)
+                    setEditProfileData(profileData)
+                    setActiveModal('profile')
+                  }}
+                >
+                  Profile
+                </button>
+
+                <button
+                  className="db-dropdown-item"
+                  onClick={() => {
+                    setIsAdminMenuOpen(false)
+                    navigate('/dashboard/change-password')
+                  }}
+                >
+                  Change Password
+                </button>
+
+                <button
+                  className="db-dropdown-item db-dropdown-item--danger"
+                  onClick={handleLogout}
+                >
+                  Logout
+                </button>
+
               </div>
             )}
           </div>
