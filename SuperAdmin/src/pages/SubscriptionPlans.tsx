@@ -8,6 +8,8 @@ type PlanId = string
 type PlanStatus = 'Active' | 'Cancelled' | 'Trial'
 type AvatarVariant = 'a' | 'b' | 'c' | 'd'
 
+type DurationUnit = 'days' | 'weeks' | 'months' | 'years'
+
 interface Plan {
   id: PlanId
   name: string
@@ -17,6 +19,8 @@ interface Plan {
   subscribers: number
   popular?: boolean
   active?: boolean
+  durationValue?: number
+  durationUnit?: DurationUnit
 }
 
 interface Subscriber {
@@ -196,7 +200,13 @@ const PlanCard: React.FC<{ plan: Plan; onEdit: () => void }> = ({ plan, onEdit }
             {formatAmount(plan.price)}
           </span>
           <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--sa-text-muted)' }}>
-            / month
+            {(() => {
+              const v = plan.durationValue ?? 1
+              const unit = plan.durationUnit ?? 'months'
+              const singular: Record<DurationUnit, string> = { days: 'day', weeks: 'week', months: 'month', years: 'year' }
+              const label = v === 1 ? singular[unit] : unit
+              return v === 1 ? `/ ${label}` : `/ ${v} ${label}`
+            })()}
           </span>
         </div>
       </div>
@@ -293,9 +303,10 @@ interface EditModalProps {
   mode: 'edit' | 'create'
   onClose: () => void
   onSave: (updated: Plan) => void
+  onDelete: (id: PlanId) => void
 }
 
-const EditPlanModal: React.FC<EditModalProps> = ({ plan, mode, onClose, onSave }) => {
+const EditPlanModal: React.FC<EditModalProps> = ({ plan, mode, onClose, onSave, onDelete }) => {
   const [draft, setDraft] = useState<Plan | null>(plan)
 
   React.useEffect(() => { setDraft(plan) }, [plan])
@@ -418,12 +429,40 @@ const EditPlanModal: React.FC<EditModalProps> = ({ plan, mode, onClose, onSave }
           </div>
 
           <div>
-            <label style={labelStyle}>Price (₹ / month)</label>
+            <label style={labelStyle}>Duration</label>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+              <input
+                type="number"
+                min={1}
+                placeholder="e.g. 1"
+                value={draft.durationValue ?? ''}
+                onChange={(e) => setDraft({ ...draft, durationValue: Number(e.target.value) || 0 })}
+                style={inputStyle}
+              />
+              <select
+                value={draft.durationUnit ?? 'months'}
+                onChange={(e) => setDraft({ ...draft, durationUnit: e.target.value as DurationUnit })}
+                style={{ ...inputStyle, cursor: 'pointer' }}
+              >
+                <option value="days">Days</option>
+                <option value="weeks">Weeks</option>
+                <option value="months">Months</option>
+                <option value="years">Years</option>
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <label style={labelStyle}>Price</label>
             <input
-              type="number"
-              min={0}
+              type="text"
+              inputMode="numeric"
+              pattern="[0-9]*"
               value={draft.price}
-              onChange={(e) => setDraft({ ...draft, price: Number(e.target.value) || 0 })}
+              onChange={(e) => {
+                const v = e.target.value.replace(/[^0-9]/g, '')
+                setDraft({ ...draft, price: v === '' ? 0 : Number(v) })
+              }}
               style={inputStyle}
             />
           </div>
@@ -478,27 +517,48 @@ const EditPlanModal: React.FC<EditModalProps> = ({ plan, mode, onClose, onSave }
 
         {/* Footer */}
         <div style={{
-          display: 'flex', justifyContent: 'flex-end', gap: 10,
+          display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10,
           padding: '16px 24px', borderTop: '1px solid var(--sa-border)',
           background: 'var(--sa-bg-soft)',
         }}>
-          <button
-            onClick={onClose}
-            style={{
-              padding: '10px 18px', borderRadius: 10, fontSize: 13, fontWeight: 700,
-              cursor: 'pointer', fontFamily: 'inherit',
-              background: 'var(--sa-surface)', color: 'var(--sa-text)',
-              border: '1.5px solid var(--sa-border)',
-            }}>Cancel</button>
-          <button
-            onClick={() => onSave(draft)}
-            style={{
-              padding: '10px 18px', borderRadius: 10, fontSize: 13, fontWeight: 700,
-              cursor: 'pointer', fontFamily: 'inherit',
-              background: 'var(--sa-accent)', color: '#fff',
-              border: 'none',
-              boxShadow: '0 4px 14px rgba(15,107,220,0.3)',
-            }}>{isCreate ? 'Create Plan' : 'Save Changes'}</button>
+          <div>
+            {!isCreate && (
+              <button
+                onClick={() => {
+                  if (window.confirm(`Delete the "${plan.name}" plan? This cannot be undone.`)) {
+                    onDelete(plan.id)
+                  }
+                }}
+                style={{
+                  display: 'inline-flex', alignItems: 'center', gap: 6,
+                  padding: '10px 16px', borderRadius: 10, fontSize: 13, fontWeight: 700,
+                  cursor: 'pointer', fontFamily: 'inherit',
+                  background: 'rgba(220,38,38,0.10)', color: 'var(--sa-danger)',
+                  border: '1.5px solid rgba(220,38,38,0.25)',
+                }}>
+                <IconTrash /> Delete Plan
+              </button>
+            )}
+          </div>
+          <div style={{ display: 'flex', gap: 10 }}>
+            <button
+              onClick={onClose}
+              style={{
+                padding: '10px 18px', borderRadius: 10, fontSize: 13, fontWeight: 700,
+                cursor: 'pointer', fontFamily: 'inherit',
+                background: 'var(--sa-surface)', color: 'var(--sa-text)',
+                border: '1.5px solid var(--sa-border)',
+              }}>Cancel</button>
+            <button
+              onClick={() => onSave(draft)}
+              style={{
+                padding: '10px 18px', borderRadius: 10, fontSize: 13, fontWeight: 700,
+                cursor: 'pointer', fontFamily: 'inherit',
+                background: 'var(--sa-accent)', color: '#fff',
+                border: 'none',
+                boxShadow: '0 4px 14px rgba(15,107,220,0.3)',
+              }}>{isCreate ? 'Create Plan' : 'Save Changes'}</button>
+          </div>
         </div>
       </div>
     </>
@@ -533,6 +593,11 @@ const SubscriptionPlans: React.FC = () => {
     setEditing(null)
   }
 
+  const handleDelete = (id: PlanId) => {
+    plansStore.remove(id)
+    setEditing(null)
+  }
+
   const openEdit = (p: Plan) => { setModalMode('edit'); setEditing(p) }
   const openCreate = () => {
     setModalMode('create')
@@ -543,6 +608,9 @@ const SubscriptionPlans: React.FC = () => {
       tagline: '',
       features: [{ label: '', included: true }],
       subscribers: 0,
+      active: true,
+      durationValue: 1,
+      durationUnit: 'months',
     })
   }
 
@@ -747,7 +815,7 @@ const SubscriptionPlans: React.FC = () => {
         )}
       </div>
 
-      <EditPlanModal plan={editing} mode={modalMode} onClose={() => setEditing(null)} onSave={handleSave} />
+      <EditPlanModal plan={editing} mode={modalMode} onClose={() => setEditing(null)} onSave={handleSave} onDelete={handleDelete} />
     </div>
   )
 }

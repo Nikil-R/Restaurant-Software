@@ -1,5 +1,7 @@
 import { useSyncExternalStore } from 'react'
 
+export type DurationUnit = 'days' | 'weeks' | 'months' | 'years'
+
 export interface StoredPlan {
   id: string
   name: string
@@ -9,6 +11,8 @@ export interface StoredPlan {
   subscribers: number
   popular?: boolean
   active?: boolean
+  durationValue?: number
+  durationUnit?: DurationUnit
 }
 
 const STORAGE_KEY = 'sa.plans.v1'
@@ -28,6 +32,8 @@ const DEFAULT_PLANS: StoredPlan[] = [
     ],
     subscribers: 2,
     active: true,
+    durationValue: 1,
+    durationUnit: 'months',
   },
   {
     id: 'standard',
@@ -97,6 +103,10 @@ export const plansStore = {
     plans = idx >= 0
       ? plans.map((p) => (p.id === plan.id ? plan : p))
       : [...plans, plan]
+    emit()
+  },
+  remove: (id: string) => {
+    plans = plans.filter((p) => p.id !== id)
     emit()
   },
 }
