@@ -5,6 +5,7 @@ import DashboardLayout from './layouts/DashboardLayout'
 import Dashboard from './pages/Dashboard'
 import Restaurants from './pages/Restaurants'
 import Payments from './pages/Payments'
+import SubscriptionPlans from './pages/SubscriptionPlans'
 
 const App: React.FC = () => {
   return (
@@ -15,6 +16,7 @@ const App: React.FC = () => {
           <Route index element={<Dashboard />} />
           <Route path="restaurants" element={<Restaurants />} />
           <Route path="payments" element={<Payments />} />
+          <Route path="subscription-plans" element={<SubscriptionPlans />} />
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

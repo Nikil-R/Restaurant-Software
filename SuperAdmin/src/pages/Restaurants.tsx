@@ -1,4 +1,5 @@
 import React, { useState } from 'react'
+import { usePlans } from '../state/plansStore'
 
 /* ─────────────────────────────────────────────
    Types
@@ -198,11 +199,14 @@ interface DrawerProps {
 }
 
 const Drawer: React.FC<DrawerProps> = ({ open, editing, onClose, onSave }) => {
+  const allPlans = usePlans()
+  const activePlans = allPlans.filter((p) => p.active !== false)
   const [form, setForm] = useState<typeof EMPTY_FORM>(EMPTY_FORM)
   const [errors, setErrors] = useState<Partial<Record<keyof typeof EMPTY_FORM, string>>>({})
 
   React.useEffect(() => {
     if (open) {
+      const defaultPlan = (activePlans[0]?.name as Plan) || 'Starter'
       setForm(editing ? {
         name: editing.name,
         ownerName: editing.ownerName,
@@ -214,7 +218,7 @@ const Drawer: React.FC<DrawerProps> = ({ open, editing, onClose, onSave }) => {
         city: editing.city,
         plan: editing.plan,
         status: editing.status,
-      } : EMPTY_FORM)
+      } : { ...EMPTY_FORM, plan: defaultPlan })
       setErrors({})
     }
   }, [open, editing])
@@ -310,7 +314,14 @@ const Drawer: React.FC<DrawerProps> = ({ open, editing, onClose, onSave }) => {
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px' }}>
             <Field label="Plan" error={errors.plan}>
               <select className="sa-login__input" style={{ paddingLeft: '14px', cursor: 'pointer' }} value={form.plan} onChange={set('plan')}>
-                {PLANS.map(p => <option key={p}>{p}</option>)}
+                {allPlans.map(p => {
+                  const inactive = p.active === false
+                  return (
+                    <option key={p.id} value={p.name} disabled={inactive}>
+                      {p.name}{inactive ? ' (Inactive)' : ''}
+                    </option>
+                  )
+                })}
               </select>
             </Field>
             <Field label="Status" error={errors.status}>
