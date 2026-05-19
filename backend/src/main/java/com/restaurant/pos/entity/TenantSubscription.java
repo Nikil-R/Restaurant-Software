@@ -60,6 +60,12 @@ public class TenantSubscription {
 	@Column(name = "is_active")
 	private Boolean isActive = true;
 
+	@Column(name = "balance_due_date")
+	private LocalDate balanceDueDate;
+
+	@Column(name = "is_partially_paid")
+	private Boolean isPartiallyPaid = false;
+
 	@Column(nullable = false, updatable = false)
 	private LocalDateTime created_at;
 
@@ -133,6 +139,22 @@ public class TenantSubscription {
 
 	public void setIsActive(Boolean isActive) {
 		this.isActive = isActive;
+	}
+
+	public LocalDate getBalanceDueDate() {
+		return balanceDueDate;
+	}
+
+	public void setBalanceDueDate(LocalDate balanceDueDate) {
+		this.balanceDueDate = balanceDueDate;
+	}
+
+	public Boolean getIsPartiallyPaid() {
+		return isPartiallyPaid;
+	}
+
+	public void setIsPartiallyPaid(Boolean isPartiallyPaid) {
+		this.isPartiallyPaid = isPartiallyPaid;
 	}
 
 	public LocalDateTime getCreated_at() {

@@ -24,18 +24,15 @@ public class SubscriptionFeature {
 
 	// ManyToOne → Subscription
 	@ManyToOne(fetch = FetchType.LAZY)
-	@JoinColumn(name = "plan_id", nullable = false)
+	@JoinColumn(name = "subscription_id", nullable = false)
 	@JsonBackReference(value = "plan-planFeature")
 	private Subscription subscription;
 
-	// ManyToOne → SubscriptionFeature
-	@ManyToOne(fetch = FetchType.LAZY)
-	@JoinColumn(name = "feature_id", nullable = false)
-	@JsonBackReference(value = "feature-planFeature")
-	private Feature feature;
+	@Column(name = "feature_name", nullable = false, length = 255)
+	private String featureName;
 
 	@Column(name = "enabled")
-	private Boolean enabled = true;// Initially Enabled
+	private Boolean enabled = true; // Initially Enabled
 
 	@Column(nullable = false, updatable = false)
 	private LocalDateTime created_at;
@@ -71,12 +68,12 @@ public class SubscriptionFeature {
 		this.subscription = subscription;
 	}
 
-	public Feature getFeature() {
-		return feature;
+	public String getFeatureName() {
+		return featureName;
 	}
 
-	public void setFeature(Feature feature) {
-		this.feature = feature;
+	public void setFeatureName(String featureName) {
+		this.featureName = featureName;
 	}
 
 	public Boolean getEnabled() {

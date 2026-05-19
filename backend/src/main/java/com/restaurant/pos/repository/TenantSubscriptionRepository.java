@@ -16,4 +16,6 @@ public interface TenantSubscriptionRepository extends JpaRepository<TenantSubscr
 
 	List<TenantSubscription> findByStatus(SubscriptionStatus status);
 
+	List<TenantSubscription> findByIsActiveTrueAndIsPartiallyPaidTrue();
+
 }

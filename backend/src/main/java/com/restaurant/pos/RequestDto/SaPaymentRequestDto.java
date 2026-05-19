@@ -10,6 +10,7 @@ public class SaPaymentRequestDto {
 	private BigDecimal amount;
 	private String transactionId;
 	private SaPaymentMethod paymentMethod;
+	private Integer graceDays;
 
 	// Getters and Setters
 	public Integer getTenantId() {
@@ -50,6 +51,14 @@ public class SaPaymentRequestDto {
 
 	public void setPaymentMethod(SaPaymentMethod paymentMethod) {
 		this.paymentMethod = paymentMethod;
+	}
+
+	public Integer getGraceDays() {
+		return graceDays;
+	}
+
+	public void setGraceDays(Integer graceDays) {
+		this.graceDays = graceDays;
 	}
 
 }

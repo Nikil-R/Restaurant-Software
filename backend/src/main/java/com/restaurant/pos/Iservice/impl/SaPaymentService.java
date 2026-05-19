@@ -29,17 +29,20 @@ import com.restaurant.pos.repository.TenantSubscriptionRepository;
 @Service
 public class SaPaymentService implements ISaPaymentService {
 
-	@Autowired
 	private SaPaymentRepository saPaymentRepo;
-
-	@Autowired
 	private TenantRepository tenantRepo;
-
-	@Autowired
 	private SubscriptionRepository subscriptionRepo;
+	private TenantSubscriptionRepository tenantSubscriptionRepo;
 
 	@Autowired
-	private TenantSubscriptionRepository tenantSubscriptionRepo;
+	public SaPaymentService(SaPaymentRepository saPaymentRepo, TenantRepository tenantRepo,
+			SubscriptionRepository subscriptionRepo, TenantSubscriptionRepository tenantSubscriptionRepo) {
+		super();
+		this.saPaymentRepo = saPaymentRepo;
+		this.tenantRepo = tenantRepo;
+		this.subscriptionRepo = subscriptionRepo;
+		this.tenantSubscriptionRepo = tenantSubscriptionRepo;
+	}
 
 	public SaPaymentResponseWithMessDto processPaymentAndActivateSubscription(SaPaymentRequestDto reqDto) {
 		// Validate required fields
@@ -70,22 +73,51 @@ public class SaPaymentService implements ISaPaymentService {
 		Subscription subscription = subscriptionRepo.findById(reqDto.getSubscriptionId())
 				.orElseThrow(() -> new SubscriptionNotFoundException("Subscription not found"));
 
-		// Verify that the payment amount matches the configured subscription price exactly
-		if (reqDto.getAmount().compareTo(subscription.getPrice()) != 0) {
-			throw new PaymentAmountMismatchException("Payment amount does not match the subscription plan price of " + subscription.getPrice());
+		// Verify that the payment amount does not exceed the configured subscription price
+		if (reqDto.getAmount().compareTo(subscription.getPrice()) > 0) {
+			throw new PaymentAmountMismatchException(
+					"Payment amount cannot exceed the subscription plan price of " + subscription.getPrice());
 		}
 
 		// 3. Create TenantSubscription (Junction logic triggered upon payment)
 		TenantSubscription tenantSub = new TenantSubscription();
 		tenantSub.setTenant(tenant);
 		tenantSub.setSubscription(subscription);
-		
+
 		tenantSub.setStatus(SubscriptionStatus.ACTIVE);
 		tenantSub.setStartDate(LocalDate.now());
-		tenantSub.setEndDate(LocalDate.now().plusDays(subscription.getDurationDays()));
-		
+
+		LocalDate endDate = LocalDate.now();
+		int count = subscription.getCountNo() != null ? subscription.getCountNo() : 1;
+		if (subscription.getPlanType() != null) {
+			switch (subscription.getPlanType()) {
+			case DAYS:
+				endDate = endDate.plusDays(count);
+				break;
+			case WEEKS:
+				endDate = endDate.plusWeeks(count);
+				break;
+			case MONTHS:
+				endDate = endDate.plusMonths(count);
+				break;
+			case YEARS:
+				endDate = endDate.plusYears(count);
+				break;
+			}
+		} else {
+			endDate = endDate.plusDays(count);
+		}
+		tenantSub.setEndDate(endDate);
+
 		tenantSub.setIsActive(true);
-		
+
+		boolean isPartial = reqDto.getAmount().compareTo(subscription.getPrice()) < 0;
+		tenantSub.setIsPartiallyPaid(isPartial);
+		if (isPartial) {
+			int graceDays = reqDto.getGraceDays() != null ? reqDto.getGraceDays() : 7;
+			tenantSub.setBalanceDueDate(LocalDate.now().plusDays(graceDays));
+		}
+
 		// Save TenantSubscription
 		tenantSub = tenantSubscriptionRepo.save(tenantSub);
 
@@ -98,7 +130,7 @@ public class SaPaymentService implements ISaPaymentService {
 		payment.setPaymentStatus(paymentStatus);
 		payment.setTransactionId(reqDto.getTransactionId());
 		payment.setPaidAt(LocalDateTime.now());
-		
+
 		saPaymentRepo.save(payment);
 
 		// 5. Update Tenant Status to Active and set plan

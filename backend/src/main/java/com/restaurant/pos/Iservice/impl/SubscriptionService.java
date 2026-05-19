@@ -2,9 +2,7 @@ package com.restaurant.pos.Iservice.impl;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Optional;
 
-import org.modelmapper.ModelMapper;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -16,26 +14,19 @@ import com.restaurant.pos.RequestDto.SubscriptionRequestDto;
 import com.restaurant.pos.ResponseDto.SubscriptionListResponseDto;
 import com.restaurant.pos.ResponseDto.SubscriptionResponseDto;
 import com.restaurant.pos.ResponseDto.SubscriptionResponseMessDto;
-import com.restaurant.pos.entity.Feature;
 import com.restaurant.pos.entity.Subscription;
 import com.restaurant.pos.entity.SubscriptionFeature;
-import com.restaurant.pos.repository.FeatureRepository;
 import com.restaurant.pos.repository.SubscriptionRepository;
 
 @Service
 public class SubscriptionService implements ISubscriptionService {
 
 	private SubscriptionRepository subscriptionRepo;
-	private FeatureRepository featureRepo;
-	private ModelMapper modelMapper;
 
 	@Autowired
-	public SubscriptionService(SubscriptionRepository subscriptionRepo, FeatureRepository featureRepo,
-			ModelMapper mapper) {
+	public SubscriptionService(SubscriptionRepository subscriptionRepo) {
 		super();
 		this.subscriptionRepo = subscriptionRepo;
-		this.featureRepo = featureRepo;
-		this.modelMapper = mapper;
 	}
 
 	@Override
@@ -53,28 +44,15 @@ public class SubscriptionService implements ISubscriptionService {
 		if (subsreqDto.getPrice().compareTo(java.math.BigDecimal.ZERO) < 0) {
 			throw new SubscriptionMissingFieldException("Price must be zero or greater");
 		}
-		if (subsreqDto.getDurationDays() == null) {
-			throw new SubscriptionMissingFieldException("Duration days is required");
+		if (subsreqDto.getCountNo() == null) {
+			throw new SubscriptionMissingFieldException("Duration count (countNo) is required");
 		}
-		if (subsreqDto.getDurationDays() < 1) {
-			throw new SubscriptionMissingFieldException("Duration must be at least 1 day");
+		if (subsreqDto.getCountNo() < 1) {
+			throw new SubscriptionMissingFieldException("Duration count must be at least 1");
 		}
-		if (subsreqDto.getMaxUsers() == null) {
-			throw new SubscriptionMissingFieldException("Max users is required");
+		if (subsreqDto.getPlanType() == null) {
+			throw new SubscriptionMissingFieldException("Plan type (planType) is required");
 		}
-		if (subsreqDto.getMaxUsers() < 1) {
-			throw new SubscriptionMissingFieldException("Max users must be at least 1");
-		}
-		if (subsreqDto.getMaxBranches() == null) {
-			throw new SubscriptionMissingFieldException("Max branches is required");
-		}
-		if (subsreqDto.getMaxBranches() < 1) {
-			throw new SubscriptionMissingFieldException("Max branches must be at least 1");
-		}
-		if (subsreqDto.getTrialDays() != null && subsreqDto.getTrialDays() < 0) {
-			throw new SubscriptionMissingFieldException("Trial days cannot be negative");
-		}
-
 		if (subscriptionRepo.existsByName(subsreqDto.getName())) {
 			throw new SubscriptionAlreadyExistsException(subsreqDto.getName() + " Subscription already exists");
 		}
@@ -82,24 +60,23 @@ public class SubscriptionService implements ISubscriptionService {
 		Subscription subscriptionENTITY = new Subscription();
 		subscriptionENTITY.setName(subsreqDto.getName());
 		subscriptionENTITY.setPrice(subsreqDto.getPrice());
-		subscriptionENTITY.setDescription(subsreqDto.getDescription());
-		subscriptionENTITY.setDurationDays(subsreqDto.getDurationDays());
+		subscriptionENTITY.setTagLine(subsreqDto.getTagLine());
+		subscriptionENTITY.setCountNo(subsreqDto.getCountNo());
+		subscriptionENTITY.setPlanType(subsreqDto.getPlanType());
 		subscriptionENTITY.setIsActive(subsreqDto.getIsActive());
-		subscriptionENTITY.setMaxBranches(subsreqDto.getMaxBranches());
-		subscriptionENTITY.setMaxUsers(subsreqDto.getMaxUsers());
-		subscriptionENTITY.setTrialDays(subsreqDto.getTrialDays());
+		subscriptionENTITY.setIsTrial(subsreqDto.getIsTrial());
 
 		List<SubscriptionFeature> lisOfSUBsFeature = new ArrayList<>();
 		
-		if (subsreqDto.getFeatureIds() != null) {
-			for (Integer featureId : subsreqDto.getFeatureIds()) {
-				Feature featureOpt = featureRepo.findById(featureId)
-						.orElseThrow(() -> new com.restaurant.pos.CustomException.FeatureNotFoundException("Feature with ID " + featureId + " not found"));
-				
+		if (subsreqDto.getFeatures() != null) {
+			for (String featText : subsreqDto.getFeatures()) {
+				if (featText == null || featText.trim().isEmpty()) {
+					continue; // skip empty features
+				}
 				SubscriptionFeature subscriptionFeature = new SubscriptionFeature();
 				subscriptionFeature.setSubscription(subscriptionENTITY);
-				subscriptionFeature.setFeature(featureOpt);
-				subscriptionFeature.setEnabled(true);
+				subscriptionFeature.setFeatureName(featText);
+				subscriptionFeature.setEnabled(true); // Default to enabled
 				lisOfSUBsFeature.add(subscriptionFeature);
 			}
 		}
@@ -116,16 +93,15 @@ public class SubscriptionService implements ISubscriptionService {
 
 	@Override
 	public SubscriptionListResponseDto getAllSubscription() {
-		if (subscriptionRepo.findByIsActiveTrue() == null) {
+		List<Subscription> subsfromDB = subscriptionRepo.findByIsActiveTrue();
+		if (subsfromDB == null || subsfromDB.isEmpty()) {
 			throw new SubscriptionNotFoundException("Not yet Subscription created");
 		}
 
-		List<Subscription> subsfromDB = subscriptionRepo.findByIsActiveTrue();
-
-		List<SubscriptionResponseDto> listSubsDto = new ArrayList<SubscriptionResponseDto>();
-		for (Subscription EachSubs : subsfromDB) {
-			SubscriptionResponseDto subscriptionResponseDto = modelMapper.map(EachSubs, SubscriptionResponseDto.class);
-			listSubsDto.add(subscriptionResponseDto);
+		List<SubscriptionResponseDto> listSubsDto = new ArrayList<>();
+		for (Subscription subscription : subsfromDB) {
+			SubscriptionResponseDto dto = mapToResponseDto(subscription);
+			listSubsDto.add(dto);
 		}
 
 		SubscriptionListResponseDto response = new SubscriptionListResponseDto();
@@ -140,7 +116,9 @@ public class SubscriptionService implements ISubscriptionService {
 		Subscription subscriptionEntity = subscriptionRepo.findById(subsId)
 				.orElseThrow(() -> new SubscriptionNotFoundException("No subscription Found"));
 
-		subscriptionRepo.deleteById(subsId);
+		subscriptionEntity.setIsActive(false);
+		subscriptionRepo.save(subscriptionEntity);
+
 		SubscriptionResponseMessDto response = new SubscriptionResponseMessDto();
 		response.setMessage(subscriptionEntity.getName() + " Subscription Successfully Deleted");
 		response.setStatusCode(200);
@@ -151,7 +129,7 @@ public class SubscriptionService implements ISubscriptionService {
 	public SubscriptionResponseDto getSubscriptionById(Integer subsId) {
 		Subscription subscription = subscriptionRepo.findById(subsId)
 				.orElseThrow(() -> new SubscriptionNotFoundException("Subscription with ID " + subsId + " not found"));
-		return modelMapper.map(subscription, SubscriptionResponseDto.class);
+		return mapToResponseDto(subscription);
 	}
 
 	@Override
@@ -169,28 +147,15 @@ public class SubscriptionService implements ISubscriptionService {
 		if (subsreqDto.getPrice().compareTo(java.math.BigDecimal.ZERO) < 0) {
 			throw new SubscriptionMissingFieldException("Price must be zero or greater");
 		}
-		if (subsreqDto.getDurationDays() == null) {
-			throw new SubscriptionMissingFieldException("Duration days is required");
+		if (subsreqDto.getCountNo() == null) {
+			throw new SubscriptionMissingFieldException("Duration count (countNo) is required");
 		}
-		if (subsreqDto.getDurationDays() < 1) {
-			throw new SubscriptionMissingFieldException("Duration must be at least 1 day");
+		if (subsreqDto.getCountNo() < 1) {
+			throw new SubscriptionMissingFieldException("Duration count must be at least 1");
 		}
-		if (subsreqDto.getMaxUsers() == null) {
-			throw new SubscriptionMissingFieldException("Max users is required");
+		if (subsreqDto.getPlanType() == null) {
+			throw new SubscriptionMissingFieldException("Plan type (planType) is required");
 		}
-		if (subsreqDto.getMaxUsers() < 1) {
-			throw new SubscriptionMissingFieldException("Max users must be at least 1");
-		}
-		if (subsreqDto.getMaxBranches() == null) {
-			throw new SubscriptionMissingFieldException("Max branches is required");
-		}
-		if (subsreqDto.getMaxBranches() < 1) {
-			throw new SubscriptionMissingFieldException("Max branches must be at least 1");
-		}
-		if (subsreqDto.getTrialDays() != null && subsreqDto.getTrialDays() < 0) {
-			throw new SubscriptionMissingFieldException("Trial days cannot be negative");
-		}
-
 		Subscription subscriptionENTITY = subscriptionRepo.findById(subsId)
 				.orElseThrow(() -> new SubscriptionNotFoundException("Subscription with ID " + subsId + " not found"));
 
@@ -201,32 +166,28 @@ public class SubscriptionService implements ISubscriptionService {
 
 		subscriptionENTITY.setName(subsreqDto.getName());
 		subscriptionENTITY.setPrice(subsreqDto.getPrice());
-		subscriptionENTITY.setDescription(subsreqDto.getDescription());
-		subscriptionENTITY.setDurationDays(subsreqDto.getDurationDays());
+		subscriptionENTITY.setTagLine(subsreqDto.getTagLine());
+		subscriptionENTITY.setCountNo(subsreqDto.getCountNo());
+		subscriptionENTITY.setPlanType(subsreqDto.getPlanType());
 		subscriptionENTITY.setIsActive(subsreqDto.getIsActive());
-		subscriptionENTITY.setMaxBranches(subsreqDto.getMaxBranches());
-		subscriptionENTITY.setMaxUsers(subsreqDto.getMaxUsers());
-		subscriptionENTITY.setTrialDays(subsreqDto.getTrialDays());
+		subscriptionENTITY.setIsTrial(subsreqDto.getIsTrial());
 
 		// Update features
-		if (subsreqDto.getFeatureIds() != null) {
-			// Clear old features to let orphan removal or cascade handle deletion if configured
-			// Or we just clear and re-add. Since it's CascadeType.ALL, clearing and adding might work if orphanRemoval=true.
-			// The safest way is to clear the collection and add new ones.
-			if (subscriptionENTITY.getSubscriptionFeature() != null) {
-				subscriptionENTITY.getSubscriptionFeature().clear();
-			} else {
-				subscriptionENTITY.setSubscriptionFeature(new ArrayList<>());
-			}
+		if (subscriptionENTITY.getSubscriptionFeature() != null) {
+			subscriptionENTITY.getSubscriptionFeature().clear();
+		} else {
+			subscriptionENTITY.setSubscriptionFeature(new ArrayList<>());
+		}
 
-			for (Integer featureId : subsreqDto.getFeatureIds()) {
-				Feature featureOpt = featureRepo.findById(featureId)
-						.orElseThrow(() -> new com.restaurant.pos.CustomException.FeatureNotFoundException("Feature with ID " + featureId + " not found"));
-				
+		if (subsreqDto.getFeatures() != null) {
+			for (String featText : subsreqDto.getFeatures()) {
+				if (featText == null || featText.trim().isEmpty()) {
+					continue; // skip empty features
+				}
 				SubscriptionFeature subscriptionFeature = new SubscriptionFeature();
 				subscriptionFeature.setSubscription(subscriptionENTITY);
-				subscriptionFeature.setFeature(featureOpt);
-				subscriptionFeature.setEnabled(true);
+				subscriptionFeature.setFeatureName(featText);
+				subscriptionFeature.setEnabled(true); // Default to enabled
 				subscriptionENTITY.getSubscriptionFeature().add(subscriptionFeature);
 			}
 		}
@@ -237,6 +198,38 @@ public class SubscriptionService implements ISubscriptionService {
 		response.setMessage("Subscription Updated Successfully");
 		response.setStatusCode(200);
 		return response;
+	}
+
+	private SubscriptionResponseDto mapToResponseDto(Subscription subscription) {
+		SubscriptionResponseDto dto = new SubscriptionResponseDto();
+		dto.setId(subscription.getId());
+		dto.setName(subscription.getName());
+		dto.setTagLine(subscription.getTagLine());
+		dto.setPrice(subscription.getPrice());
+		dto.setCountNo(subscription.getCountNo());
+		dto.setPlanType(subscription.getPlanType());
+		dto.setIsTrial(subscription.getIsTrial());
+		dto.setIsActive(subscription.getIsActive());
+
+		List<String> featTexts = new ArrayList<>();
+		if (subscription.getSubscriptionFeature() != null) {
+			for (SubscriptionFeature sf : subscription.getSubscriptionFeature()) {
+				featTexts.add(sf.getFeatureName());
+			}
+		}
+		dto.setFeatures(featTexts);
+
+		int subscribersCount = 0;
+		if (subscription.getTenantSubscriptions() != null) {
+			for (com.restaurant.pos.entity.TenantSubscription ts : subscription.getTenantSubscriptions()) {
+				if (Boolean.TRUE.equals(ts.getIsActive())) {
+					subscribersCount++;
+				}
+			}
+		}
+		dto.setSubscribers(subscribersCount);
+
+		return dto;
 	}
 
 }

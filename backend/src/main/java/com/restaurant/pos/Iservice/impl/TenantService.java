@@ -207,6 +207,10 @@ public class TenantService implements ITenantService {
 		tenant.setState(reqDto.getState());
 		tenant.setPincode(reqDto.getPincode());
 
+		if (reqDto.getStatus() != null) {
+			tenant.setStatus(reqDto.getStatus());
+		}
+
 		if (reqDto.getSelectedSubscriptionId() != null) {
 			Subscription subscription = subscriptionRepo.findById(reqDto.getSelectedSubscriptionId().intValue())
 					.orElseThrow(() -> new SubscriptionNotFoundException("Subscription not found"));

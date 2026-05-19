@@ -11,7 +11,6 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import com.restaurant.pos.RequestDto.MessageResponse;
 import com.restaurant.pos.ResponseDto.CategoryResponseWithMessDto;
 import com.restaurant.pos.ResponseDto.DineInResponseWithMessDto;
-import com.restaurant.pos.ResponseDto.FeatureResponsewithMessDto;
 import com.restaurant.pos.ResponseDto.FoodItemResponseWithMessDto;
 import com.restaurant.pos.ResponseDto.ImageUploadResponseExceptionWithMessDto;
 import com.restaurant.pos.ResponseDto.OrderItemResponseDto;
@@ -236,21 +235,6 @@ public class GobalException {
 		return new ResponseEntity<SubscriptionResponseMessDto>(response, HttpStatus.NOT_FOUND);
 	}
 
-	@ExceptionHandler(FeatureNotFoundException.class)
-	public ResponseEntity<FeatureResponsewithMessDto> handleFeatureNotFoundException(FeatureNotFoundException ex) {
-		FeatureResponsewithMessDto response = new FeatureResponsewithMessDto();
-		response.setMessage(ex.getMessage());
-		response.setStatusCode(404);
-		return new ResponseEntity<>(response, HttpStatus.NOT_FOUND);
-	}
-	
-	@ExceptionHandler(FeatureAlreadyExistsException.class)
-	public ResponseEntity<FeatureResponsewithMessDto> handleFeatureAlreadyExistsException(FeatureAlreadyExistsException ex) {
-		FeatureResponsewithMessDto response = new FeatureResponsewithMessDto();
-		response.setMessage(ex.getMessage());
-		response.setStatusCode(409);
-		return new ResponseEntity<>(response, HttpStatus.CONFLICT);
-	}
 	
 	@ExceptionHandler(TenantNotFoundException.class)
 	public ResponseEntity<TenantResponsewthMessDto> handleTenantNotException(TenantNotFoundException ex) {
@@ -278,13 +262,6 @@ public class GobalException {
 		return new ResponseEntity<>(response, HttpStatus.BAD_REQUEST);
 	}
 
-	@ExceptionHandler(FeatureMissingFieldException.class)
-	public ResponseEntity<FeatureResponsewithMessDto> handleFeatureMissingFieldException(FeatureMissingFieldException ex) {
-		FeatureResponsewithMessDto response = new FeatureResponsewithMessDto();
-		response.setMessage(ex.getMessage());
-		response.setStatusCode(400);
-		return new ResponseEntity<>(response, HttpStatus.BAD_REQUEST);
-	}
 
 	@ExceptionHandler(SaPaymentMissingFieldException.class)
 	public ResponseEntity<MessageResponse> handleSaPaymentMissingFieldException(SaPaymentMissingFieldException ex) {

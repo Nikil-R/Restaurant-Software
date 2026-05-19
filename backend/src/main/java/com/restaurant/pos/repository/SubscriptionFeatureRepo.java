@@ -11,8 +11,4 @@ public interface SubscriptionFeatureRepo extends JpaRepository<SubscriptionFeatu
 
 	List<SubscriptionFeature> findBySubscriptionId(Integer planId);
 
-	List<SubscriptionFeature> findByFeatureId(Integer featureId);
-
-	boolean existsBySubscriptionIdAndFeatureId(Integer planId, Integer featureId);
-
 }

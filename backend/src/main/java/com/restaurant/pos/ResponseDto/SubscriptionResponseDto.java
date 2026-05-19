@@ -1,24 +1,29 @@
 package com.restaurant.pos.ResponseDto;
 
 import java.math.BigDecimal;
+import java.util.List;
+import com.restaurant.pos.Enum.PlanType;
 
 public class SubscriptionResponseDto {
 
+	private Integer id;
 	private String name;
-
-	private String description;
-
+	private String tagLine;
 	private BigDecimal price;
-
-	private Integer durationDays;
-
-	private Integer maxUsers;
-
-	private Integer maxBranches;
-
-	private Integer trialDays;
-
+	private Integer countNo;
+	private PlanType planType;
+	private Boolean isTrial;
 	private Boolean isActive;
+	private List<String> features;
+	private Integer subscribers;
+
+	public Integer getId() {
+		return id;
+	}
+
+	public void setId(Integer id) {
+		this.id = id;
+	}
 
 	public String getName() {
 		return name;
@@ -28,12 +33,12 @@ public class SubscriptionResponseDto {
 		this.name = name;
 	}
 
-	public String getDescription() {
-		return description;
+	public String getTagLine() {
+		return tagLine;
 	}
 
-	public void setDescription(String description) {
-		this.description = description;
+	public void setTagLine(String tagLine) {
+		this.tagLine = tagLine;
 	}
 
 	public BigDecimal getPrice() {
@@ -44,36 +49,28 @@ public class SubscriptionResponseDto {
 		this.price = price;
 	}
 
-	public Integer getDurationDays() {
-		return durationDays;
+	public Integer getCountNo() {
+		return countNo;
 	}
 
-	public void setDurationDays(Integer durationDays) {
-		this.durationDays = durationDays;
+	public void setCountNo(Integer countNo) {
+		this.countNo = countNo;
 	}
 
-	public Integer getMaxUsers() {
-		return maxUsers;
+	public PlanType getPlanType() {
+		return planType;
 	}
 
-	public void setMaxUsers(Integer maxUsers) {
-		this.maxUsers = maxUsers;
+	public void setPlanType(PlanType planType) {
+		this.planType = planType;
 	}
 
-	public Integer getMaxBranches() {
-		return maxBranches;
+	public Boolean getIsTrial() {
+		return isTrial;
 	}
 
-	public void setMaxBranches(Integer maxBranches) {
-		this.maxBranches = maxBranches;
-	}
-
-	public Integer getTrialDays() {
-		return trialDays;
-	}
-
-	public void setTrialDays(Integer trialDays) {
-		this.trialDays = trialDays;
+	public void setIsTrial(Boolean isTrial) {
+		this.isTrial = isTrial;
 	}
 
 	public Boolean getIsActive() {
@@ -82,6 +79,22 @@ public class SubscriptionResponseDto {
 
 	public void setIsActive(Boolean isActive) {
 		this.isActive = isActive;
+	}
+
+	public List<String> getFeatures() {
+		return features;
+	}
+
+	public void setFeatures(List<String> features) {
+		this.features = features;
+	}
+
+	public Integer getSubscribers() {
+		return subscribers;
+	}
+
+	public void setSubscribers(Integer subscribers) {
+		this.subscribers = subscribers;
 	}
 
 }

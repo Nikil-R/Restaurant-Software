@@ -2,18 +2,18 @@ package com.restaurant.pos.RequestDto;
 
 import java.math.BigDecimal;
 import java.util.List;
+import com.restaurant.pos.Enum.PlanType;
 
 public class SubscriptionRequestDto {
 
 	private String name;
-	private String description;
+	private String tagLine;
 	private BigDecimal price;
-	private Integer durationDays;
-	private Integer maxUsers;
-	private Integer maxBranches;
-	private Integer trialDays;
+	private Integer countNo;
+	private PlanType planType;
+	private Boolean isTrial = false;
 	private Boolean isActive = true;
-	private List<Integer> featureIds;
+	private List<String> features;
 
 	public String getName() {
 		return name;
@@ -23,12 +23,12 @@ public class SubscriptionRequestDto {
 		this.name = name;
 	}
 
-	public String getDescription() {
-		return description;
+	public String getTagLine() {
+		return tagLine;
 	}
 
-	public void setDescription(String description) {
-		this.description = description;
+	public void setTagLine(String tagLine) {
+		this.tagLine = tagLine;
 	}
 
 	public BigDecimal getPrice() {
@@ -39,36 +39,28 @@ public class SubscriptionRequestDto {
 		this.price = price;
 	}
 
-	public Integer getDurationDays() {
-		return durationDays;
+	public Integer getCountNo() {
+		return countNo;
 	}
 
-	public void setDurationDays(Integer durationDays) {
-		this.durationDays = durationDays;
+	public void setCountNo(Integer countNo) {
+		this.countNo = countNo;
 	}
 
-	public Integer getMaxUsers() {
-		return maxUsers;
+	public PlanType getPlanType() {
+		return planType;
 	}
 
-	public void setMaxUsers(Integer maxUsers) {
-		this.maxUsers = maxUsers;
+	public void setPlanType(PlanType planType) {
+		this.planType = planType;
 	}
 
-	public Integer getMaxBranches() {
-		return maxBranches;
+	public Boolean getIsTrial() {
+		return isTrial;
 	}
 
-	public void setMaxBranches(Integer maxBranches) {
-		this.maxBranches = maxBranches;
-	}
-
-	public Integer getTrialDays() {
-		return trialDays;
-	}
-
-	public void setTrialDays(Integer trialDays) {
-		this.trialDays = trialDays;
+	public void setIsTrial(Boolean isTrial) {
+		this.isTrial = isTrial;
 	}
 
 	public Boolean getIsActive() {
@@ -79,12 +71,12 @@ public class SubscriptionRequestDto {
 		this.isActive = isActive;
 	}
 
-	public List<Integer> getFeatureIds() {
-		return featureIds;
+	public List<String> getFeatures() {
+		return features;
 	}
 
-	public void setFeatureIds(List<Integer> featureIds) {
-		this.featureIds = featureIds;
+	public void setFeatures(List<String> features) {
+		this.features = features;
 	}
 
 }

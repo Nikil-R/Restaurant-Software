@@ -5,10 +5,13 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 import com.fasterxml.jackson.annotation.JsonManagedReference;
+import com.restaurant.pos.Enum.PlanType;
 
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
@@ -26,25 +29,23 @@ public class Subscription {
 	@Column(nullable = false, length = 100)
 	private String name;
 
-	@Column(columnDefinition = "TEXT")
-	private String description;
+	@Column(name = "tagline", columnDefinition = "TEXT")
+	private String tagLine;
 
 	@Column(nullable = false, precision = 10, scale = 2)
 	private BigDecimal price;
 
-	@Column(name = "duration_days", nullable = false)
-	private Integer durationDays;
+	@Column(name = "count_no", nullable = false)
+	private Integer countNo;
 
-	@Column(name = "max_users", nullable = false)
-	private Integer maxUsers;
+	@Enumerated(EnumType.STRING)
+	@Column(name = "plan_type", nullable = false)
+	private PlanType planType;
 
-	@Column(name = "max_branches", nullable = false)
-	private Integer maxBranches;
+	@Column(name = "is_trial")
+	private Boolean isTrial = false;
 
-	@Column(name = "trial_days")
-	private Integer trialDays;
-
-//	Is this plan is avaible in market for people to buy.
+	// Is this plan available in market for people to buy.
 	@Column(name = "is_active")
 	private Boolean isActive = true;
 
@@ -54,8 +55,8 @@ public class Subscription {
 	@Column(nullable = false)
 	private LocalDateTime updated_at;
 	
-	// OneToMany → PlanFeature
-	@OneToMany(mappedBy = "subscription", cascade = CascadeType.ALL)
+	// OneToMany → SubscriptionFeature
+	@OneToMany(mappedBy = "subscription", cascade = CascadeType.ALL, orphanRemoval = true)
 	@JsonManagedReference(value = "plan-planFeature")
 	private List<SubscriptionFeature> subscriptionFeature;
 
@@ -92,12 +93,12 @@ public class Subscription {
 		this.name = name;
 	}
 
-	public String getDescription() {
-		return description;
+	public String getTagLine() {
+		return tagLine;
 	}
 
-	public void setDescription(String description) {
-		this.description = description;
+	public void setTagLine(String tagLine) {
+		this.tagLine = tagLine;
 	}
 
 	public BigDecimal getPrice() {
@@ -108,36 +109,28 @@ public class Subscription {
 		this.price = price;
 	}
 
-	public Integer getDurationDays() {
-		return durationDays;
+	public Integer getCountNo() {
+		return countNo;
 	}
 
-	public void setDurationDays(Integer durationDays) {
-		this.durationDays = durationDays;
+	public void setCountNo(Integer countNo) {
+		this.countNo = countNo;
 	}
 
-	public Integer getMaxUsers() {
-		return maxUsers;
+	public PlanType getPlanType() {
+		return planType;
 	}
 
-	public void setMaxUsers(Integer maxUsers) {
-		this.maxUsers = maxUsers;
+	public void setPlanType(PlanType planType) {
+		this.planType = planType;
 	}
 
-	public Integer getMaxBranches() {
-		return maxBranches;
+	public Boolean getIsTrial() {
+		return isTrial;
 	}
 
-	public void setMaxBranches(Integer maxBranches) {
-		this.maxBranches = maxBranches;
-	}
-
-	public Integer getTrialDays() {
-		return trialDays;
-	}
-
-	public void setTrialDays(Integer trialDays) {
-		this.trialDays = trialDays;
+	public void setIsTrial(Boolean isTrial) {
+		this.isTrial = isTrial;
 	}
 
 	public Boolean getIsActive() {
