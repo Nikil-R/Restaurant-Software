@@ -3,6 +3,7 @@ package com.restaurant.pos.Iservice.impl;
 import java.time.LocalDate;
 
 import java.time.LocalDateTime;
+import java.math.BigDecimal;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -11,6 +12,7 @@ import com.restaurant.pos.CustomException.SaPaymentMissingFieldException;
 import com.restaurant.pos.CustomException.TenantNotFoundException;
 import com.restaurant.pos.CustomException.SubscriptionNotFoundException;
 import com.restaurant.pos.CustomException.PaymentAmountMismatchException;
+import com.restaurant.pos.CustomException.TransactionIdAlreadyExistsException;
 import com.restaurant.pos.Enum.PaymentStatus;
 import com.restaurant.pos.Enum.SubscriptionStatus;
 import com.restaurant.pos.Enum.TenantStatus;
@@ -60,6 +62,11 @@ public class SaPaymentService implements ISaPaymentService {
 		}
 		if (reqDto.getPaymentMethod() == null) {
 			throw new SaPaymentMissingFieldException("Payment method is required");
+		}
+		if (reqDto.getTransactionId() != null && !reqDto.getTransactionId().trim().isEmpty()) {
+			if (saPaymentRepo.findByTransactionId(reqDto.getTransactionId()).isPresent()) {
+				throw new TransactionIdAlreadyExistsException("Payment failed: Transaction ID '" + reqDto.getTransactionId() + "' already exists.");
+			}
 		}
 
 		// Automatically set payment status as SUCCESS securely in the backend
@@ -116,6 +123,10 @@ public class SaPaymentService implements ISaPaymentService {
 		if (isPartial) {
 			int graceDays = reqDto.getGraceDays() != null ? reqDto.getGraceDays() : 7;
 			tenantSub.setBalanceDueDate(LocalDate.now().plusDays(graceDays));
+			BigDecimal balance = subscription.getPrice().subtract(reqDto.getAmount());
+			tenantSub.setBalanceAmount(balance);
+		} else {
+			tenantSub.setBalanceAmount(BigDecimal.ZERO);
 		}
 
 		// Save TenantSubscription

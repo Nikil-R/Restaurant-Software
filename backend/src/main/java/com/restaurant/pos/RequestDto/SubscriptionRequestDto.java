@@ -13,6 +13,7 @@ public class SubscriptionRequestDto {
 	private PlanType planType;
 	private Boolean isTrial = false;
 	private Boolean isActive = true;
+	private Boolean isDeleted = false;
 	private List<String> features;
 
 	public String getName() {
@@ -69,6 +70,14 @@ public class SubscriptionRequestDto {
 
 	public void setIsActive(Boolean isActive) {
 		this.isActive = isActive;
+	}
+
+	public Boolean getIsDeleted() {
+		return isDeleted;
+	}
+
+	public void setIsDeleted(Boolean isDeleted) {
+		this.isDeleted = isDeleted;
 	}
 
 	public List<String> getFeatures() {

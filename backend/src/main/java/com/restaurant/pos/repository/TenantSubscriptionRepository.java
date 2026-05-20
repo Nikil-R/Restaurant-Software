@@ -18,4 +18,6 @@ public interface TenantSubscriptionRepository extends JpaRepository<TenantSubscr
 
 	List<TenantSubscription> findByIsActiveTrueAndIsPartiallyPaidTrue();
 
+	List<TenantSubscription> findByIsActiveTrue();
+
 }

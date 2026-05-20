@@ -282,4 +282,10 @@ public class GobalException {
 		response.setStatusCode(400);
 		return new ResponseEntity<>(response, HttpStatus.BAD_REQUEST);
 	}
+
+	@ExceptionHandler(TransactionIdAlreadyExistsException.class)
+	public ResponseEntity<MessageResponse> handleTransactionIdAlreadyExistsException(TransactionIdAlreadyExistsException ex) {
+		MessageResponse response = new MessageResponse(409, ex.getMessage());
+		return new ResponseEntity<>(response, HttpStatus.CONFLICT);
+	}
 }

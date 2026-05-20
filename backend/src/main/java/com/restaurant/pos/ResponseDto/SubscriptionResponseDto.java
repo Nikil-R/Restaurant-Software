@@ -14,6 +14,7 @@ public class SubscriptionResponseDto {
 	private PlanType planType;
 	private Boolean isTrial;
 	private Boolean isActive;
+	private Boolean isDeleted = false;
 	private List<String> features;
 	private Integer subscribers;
 
@@ -79,6 +80,14 @@ public class SubscriptionResponseDto {
 
 	public void setIsActive(Boolean isActive) {
 		this.isActive = isActive;
+	}
+
+	public Boolean getIsDeleted() {
+		return isDeleted;
+	}
+
+	public void setIsDeleted(Boolean isDeleted) {
+		this.isDeleted = isDeleted;
 	}
 
 	public List<String> getFeatures() {

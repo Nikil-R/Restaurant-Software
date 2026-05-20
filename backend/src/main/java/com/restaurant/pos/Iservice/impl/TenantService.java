@@ -117,6 +117,9 @@ public class TenantService implements ITenantService {
 		if (reqDto.getSelectedSubscriptionId() != null) {
 			Subscription subscription = subscriptionRepo.findById(reqDto.getSelectedSubscriptionId().intValue())
 					.orElseThrow(() -> new SubscriptionNotFoundException("Subscription not found"));
+			if (Boolean.TRUE.equals(subscription.getIsDeleted()) || !Boolean.TRUE.equals(subscription.getIsActive())) {
+				throw new SubscriptionNotFoundException("Subscription is either deleted or inactive");
+			}
 			tenant.setCurrentPlan(subscription);
 		}
 
@@ -214,6 +217,9 @@ public class TenantService implements ITenantService {
 		if (reqDto.getSelectedSubscriptionId() != null) {
 			Subscription subscription = subscriptionRepo.findById(reqDto.getSelectedSubscriptionId().intValue())
 					.orElseThrow(() -> new SubscriptionNotFoundException("Subscription not found"));
+			if (Boolean.TRUE.equals(subscription.getIsDeleted()) || !Boolean.TRUE.equals(subscription.getIsActive())) {
+				throw new SubscriptionNotFoundException("Subscription is either deleted or inactive");
+			}
 			tenant.setCurrentPlan(subscription);
 		}
 

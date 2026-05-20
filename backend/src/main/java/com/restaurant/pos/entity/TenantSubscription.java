@@ -3,6 +3,7 @@ package com.restaurant.pos.entity;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.math.BigDecimal;
 
 import com.fasterxml.jackson.annotation.JsonBackReference;
 import com.fasterxml.jackson.annotation.JsonManagedReference;
@@ -65,6 +66,9 @@ public class TenantSubscription {
 
 	@Column(name = "is_partially_paid")
 	private Boolean isPartiallyPaid = false;
+
+	@Column(name = "balance_amount", precision = 10, scale = 2)
+	private BigDecimal balanceAmount = BigDecimal.ZERO;
 
 	@Column(nullable = false, updatable = false)
 	private LocalDateTime created_at;
@@ -155,6 +159,14 @@ public class TenantSubscription {
 
 	public void setIsPartiallyPaid(Boolean isPartiallyPaid) {
 		this.isPartiallyPaid = isPartiallyPaid;
+	}
+
+	public BigDecimal getBalanceAmount() {
+		return balanceAmount;
+	}
+
+	public void setBalanceAmount(BigDecimal balanceAmount) {
+		this.balanceAmount = balanceAmount;
 	}
 
 	public LocalDateTime getCreated_at() {

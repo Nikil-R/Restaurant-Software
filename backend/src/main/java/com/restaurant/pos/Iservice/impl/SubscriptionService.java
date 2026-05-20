@@ -65,6 +65,7 @@ public class SubscriptionService implements ISubscriptionService {
 		subscriptionENTITY.setPlanType(subsreqDto.getPlanType());
 		subscriptionENTITY.setIsActive(subsreqDto.getIsActive());
 		subscriptionENTITY.setIsTrial(subsreqDto.getIsTrial());
+		subscriptionENTITY.setIsDeleted(subsreqDto.getIsDeleted() != null ? subsreqDto.getIsDeleted() : false);
 
 		List<SubscriptionFeature> lisOfSUBsFeature = new ArrayList<>();
 		
@@ -93,7 +94,7 @@ public class SubscriptionService implements ISubscriptionService {
 
 	@Override
 	public SubscriptionListResponseDto getAllSubscription() {
-		List<Subscription> subsfromDB = subscriptionRepo.findByIsActiveTrue();
+		List<Subscription> subsfromDB = subscriptionRepo.findByIsDeletedFalse();
 		if (subsfromDB == null || subsfromDB.isEmpty()) {
 			throw new SubscriptionNotFoundException("Not yet Subscription created");
 		}
@@ -116,7 +117,7 @@ public class SubscriptionService implements ISubscriptionService {
 		Subscription subscriptionEntity = subscriptionRepo.findById(subsId)
 				.orElseThrow(() -> new SubscriptionNotFoundException("No subscription Found"));
 
-		subscriptionEntity.setIsActive(false);
+		subscriptionEntity.setIsDeleted(true);
 		subscriptionRepo.save(subscriptionEntity);
 
 		SubscriptionResponseMessDto response = new SubscriptionResponseMessDto();
@@ -171,6 +172,9 @@ public class SubscriptionService implements ISubscriptionService {
 		subscriptionENTITY.setPlanType(subsreqDto.getPlanType());
 		subscriptionENTITY.setIsActive(subsreqDto.getIsActive());
 		subscriptionENTITY.setIsTrial(subsreqDto.getIsTrial());
+		if (subsreqDto.getIsDeleted() != null) {
+			subscriptionENTITY.setIsDeleted(subsreqDto.getIsDeleted());
+		}
 
 		// Update features
 		if (subscriptionENTITY.getSubscriptionFeature() != null) {
@@ -210,6 +214,7 @@ public class SubscriptionService implements ISubscriptionService {
 		dto.setPlanType(subscription.getPlanType());
 		dto.setIsTrial(subscription.getIsTrial());
 		dto.setIsActive(subscription.getIsActive());
+		dto.setIsDeleted(subscription.getIsDeleted());
 
 		List<String> featTexts = new ArrayList<>();
 		if (subscription.getSubscriptionFeature() != null) {

@@ -10,6 +10,10 @@ public interface SubscriptionRepository extends JpaRepository<Subscription, Inte
 
 	List<Subscription> findByIsActiveTrue();
 
+	List<Subscription> findByIsDeletedFalse();
+
+	List<Subscription> findByIsActiveTrueAndIsDeletedFalse();
+
 	boolean existsByName(String name);
 
 }

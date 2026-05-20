@@ -49,6 +49,9 @@ public class Subscription {
 	@Column(name = "is_active")
 	private Boolean isActive = true;
 
+	@Column(name = "is_deleted")
+	private Boolean isDeleted = false;
+
 	@Column(nullable = false, updatable = false)
 	private LocalDateTime created_at;
 
@@ -139,6 +142,14 @@ public class Subscription {
 
 	public void setIsActive(Boolean isActive) {
 		this.isActive = isActive;
+	}
+
+	public Boolean getIsDeleted() {
+		return isDeleted;
+	}
+
+	public void setIsDeleted(Boolean isDeleted) {
+		this.isDeleted = isDeleted;
 	}
 
 	public LocalDateTime getCreated_at() {
