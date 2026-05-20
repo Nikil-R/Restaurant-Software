@@ -80,6 +80,10 @@ public class SaPaymentService implements ISaPaymentService {
 		Subscription subscription = subscriptionRepo.findById(reqDto.getSubscriptionId())
 				.orElseThrow(() -> new SubscriptionNotFoundException("Subscription not found"));
 
+		if (Boolean.TRUE.equals(subscription.getIsDeleted())) {
+			throw new SubscriptionNotFoundException("Subscription not found");
+		}
+
 		// Verify that the payment amount does not exceed the configured subscription price
 		if (reqDto.getAmount().compareTo(subscription.getPrice()) > 0) {
 			throw new PaymentAmountMismatchException(
