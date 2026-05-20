@@ -117,6 +117,10 @@ public class SubscriptionService implements ISubscriptionService {
 		Subscription subscriptionEntity = subscriptionRepo.findById(subsId)
 				.orElseThrow(() -> new SubscriptionNotFoundException("No subscription Found"));
 
+		if (Boolean.TRUE.equals(subscriptionEntity.getIsDeleted())) {
+			throw new SubscriptionNotFoundException("No subscription Found");
+		}
+
 		subscriptionEntity.setIsDeleted(true);
 		subscriptionRepo.save(subscriptionEntity);
 
@@ -130,6 +134,9 @@ public class SubscriptionService implements ISubscriptionService {
 	public SubscriptionResponseDto getSubscriptionById(Integer subsId) {
 		Subscription subscription = subscriptionRepo.findById(subsId)
 				.orElseThrow(() -> new SubscriptionNotFoundException("Subscription with ID " + subsId + " not found"));
+		if (Boolean.TRUE.equals(subscription.getIsDeleted())) {
+			throw new SubscriptionNotFoundException("Subscription with ID " + subsId + " not found");
+		}
 		return mapToResponseDto(subscription);
 	}
 
@@ -159,6 +166,10 @@ public class SubscriptionService implements ISubscriptionService {
 		}
 		Subscription subscriptionENTITY = subscriptionRepo.findById(subsId)
 				.orElseThrow(() -> new SubscriptionNotFoundException("Subscription with ID " + subsId + " not found"));
+
+		if (Boolean.TRUE.equals(subscriptionENTITY.getIsDeleted())) {
+			throw new SubscriptionNotFoundException("Subscription with ID " + subsId + " not found");
+		}
 
 		// Check if name is being changed and if it already exists
 		if (!subscriptionENTITY.getName().equals(subsreqDto.getName()) && subscriptionRepo.existsByName(subsreqDto.getName())) {
