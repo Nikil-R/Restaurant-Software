@@ -1,6 +1,7 @@
 package com.restaurant.pos.ResponseDto;
 
 import com.restaurant.pos.Enum.FoodType;
+import java.util.List;
 
 /**
  * Pure food item data DTO — NO message or statusCode fields here.
@@ -25,6 +26,7 @@ public class FoodItemDataDto {
 
     // Only categoryId + categoryName — no full category object
     private CategoryInFoodDto category;
+    private List<FoodItemVariantDto> variants;
 
     public Integer getFoodItemId() {
         return foodItemId;
@@ -144,5 +146,13 @@ public class FoodItemDataDto {
 
     public void setIsLowStock(Boolean isLowStock) {
         this.isLowStock = isLowStock;
+    }
+
+    public List<FoodItemVariantDto> getVariants() {
+        return variants;
+    }
+
+    public void setVariants(List<FoodItemVariantDto> variants) {
+        this.variants = variants;
     }
 }

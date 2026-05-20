@@ -16,6 +16,7 @@ import com.restaurant.pos.CustomException.DineInTableNotSelectedException;
 import com.restaurant.pos.CustomException.FoodItemNotFoundException;
 import com.restaurant.pos.CustomException.OrderItemNotFoundException;
 import com.restaurant.pos.CustomException.PaymentNotDoneException;
+import com.restaurant.pos.CustomException.OutOfStockException;
 import com.restaurant.pos.Enum.DiscountType;
 import com.restaurant.pos.Enum.OrderType;
 import com.restaurant.pos.Iservice.IOrdersService;
@@ -35,6 +36,8 @@ import com.restaurant.pos.repository.FoodItemRepository;
 import com.restaurant.pos.repository.OrdersRepository;
 import com.restaurant.pos.repository.OrderPaymentRepository;
 import com.restaurant.pos.entity.OrderPayment;
+import com.restaurant.pos.entity.FoodItemVariant;
+import com.restaurant.pos.repository.FoodItemVariantRepository;
 import com.restaurant.pos.Enum.PaymentMethod;
 import com.restaurant.pos.Enum.OrderStatus;
 import org.springframework.beans.factory.annotation.Value;
@@ -47,18 +50,21 @@ public class OrdersServiceImpl implements IOrdersService {
 	private DineIn_Repository dineInRepo;
 	private FoodItemRepository foodItemRepo;
 	private OrderPaymentRepository orderPaymentRepo;
+	private FoodItemVariantRepository foodItemVariantRepo;
 
 	@Value("${tax.percentage:0.0}")
 	private Double taxPercentage;
 
 	@Autowired
 	public OrdersServiceImpl(ModelMapper modelMapper, OrdersRepository ordersRepo, DineIn_Repository dineInRepo,
-			FoodItemRepository foodItemRepo, OrderPaymentRepository orderPaymentRepo) {
+			FoodItemRepository foodItemRepo, OrderPaymentRepository orderPaymentRepo,
+			FoodItemVariantRepository foodItemVariantRepo) {
 		this.modelMapper = modelMapper;
 		this.ordersRepo = ordersRepo;
 		this.dineInRepo = dineInRepo;
 		this.foodItemRepo = foodItemRepo;
 		this.orderPaymentRepo = orderPaymentRepo;
+		this.foodItemVariantRepo = foodItemVariantRepo;
 	}
 
 	@Override
@@ -109,19 +115,46 @@ public class OrdersServiceImpl implements IOrdersService {
 
 		for (OrderItemRequestDto t : orderItemfromUser) {
 			Integer food_itemId = t.getFoodItemId();
+			Integer variant_id = t.getVariantId();
 			Integer quantity = t.getQuantity();
 
-			FoodItem foodEntity = foodItemRepo.findById(food_itemId)
-					.orElseThrow(() -> new FoodItemNotFoundException("Food item not found"));
-
-			OrderItem orderItem = new OrderItem(); // orderItem
 			if (quantity <= 0) {
 				throw new OrderItemNotFoundException("Quantity must be AtLeast One");
 			}
 
-			orderItem.setFoodItem(foodEntity);
+			FoodItem foodEntity = null;
+			FoodItemVariant variantEntity = null;
 
-			Double foodPrice = foodEntity.getPrice();
+			if (variant_id != null) {
+				variantEntity = foodItemVariantRepo.findById(variant_id)
+						.orElseThrow(() -> new FoodItemNotFoundException("Food variant not found"));
+				foodEntity = variantEntity.getFoodItem();
+				if (foodEntity == null) {
+					throw new FoodItemNotFoundException("Food item associated with variant not found");
+				}
+			} else {
+				if (food_itemId == null) {
+					throw new FoodItemNotFoundException("Either foodItemId or variantId is required");
+				}
+				foodEntity = foodItemRepo.findById(food_itemId)
+						.orElseThrow(() -> new FoodItemNotFoundException("Food item not found"));
+				
+				if (foodEntity.getVariants() != null && !foodEntity.getVariants().isEmpty()) {
+					variantEntity = foodEntity.getVariants().get(0);
+				} else {
+					variantEntity = new FoodItemVariant();
+					variantEntity.setVariantName("Regular");
+					variantEntity.setPrice(foodEntity.getPrice());
+					variantEntity.setMrp(foodEntity.getMrp());
+					variantEntity.setFoodItem(foodEntity);
+				}
+			}
+
+			OrderItem orderItem = new OrderItem(); // orderItem
+			orderItem.setFoodItem(foodEntity);
+			orderItem.setFoodItemVariant(variantEntity);
+
+			Double foodPrice = variantEntity.getPrice();
 			orderItem.setFoodItemPrice(foodPrice);
 			orderItem.setQuantity(quantity);
 			orderItem.setOrderTable(order);
@@ -132,28 +165,27 @@ public class OrdersServiceImpl implements IOrdersService {
 			subTotal = subTotal + itemTotal;
 			lisorderItem.add(orderItem);
 
-			// ── Stock Deduction & Low-Stock / Out-of-Stock Alert ─────────────────
+			// ── Stock Deduction & Out-of-Stock Validation ─────────────────
 			Double currentStock = foodEntity.getStockQuantity();
 			Double alertThreshold = foodEntity.getLowStockAlertQuantity();
 
-			if (currentStock != null && currentStock <= 0) {
-				// Already out of stock — flag it, do NOT go negative
-				lowStockWarnings.add("🚫 OUT OF STOCK: '" + foodEntity.getName()
-						+ "' is currently out of stock and cannot be fulfilled.");
-			} else if (currentStock != null && currentStock > 0) {
+			if (currentStock != null) {
+				if (currentStock <= 0 || quantity > currentStock) {
+					throw new OutOfStockException("OUT OF STOCK: '" + foodEntity.getName()
+							+ "' is currently out of stock and cannot be fulfilled.");
+				}
+
 				Double newStock = currentStock - quantity;
-				if (newStock < 0)
-					newStock = 0.0; // floor at 0, never go negative
 				foodEntity.setStockQuantity(newStock);
 				updatedFoodItems.add(foodEntity);
 
 				if (newStock == 0) {
 					// Dropped to exactly zero after this order
-					lowStockWarnings.add("🚫 OUT OF STOCK: '" + foodEntity.getName()
+					lowStockWarnings.add("OUT OF STOCK: '" + foodEntity.getName()
 							+ "' is now out of stock after this order.");
 				} else if (alertThreshold != null && alertThreshold > 0 && newStock <= alertThreshold) {
 					// alert if stock has reached or dropped below the configured threshold
-					lowStockWarnings.add("⚠ LOW STOCK ALERT: '" + foodEntity.getName() + "' " + newStock + " units left");
+					lowStockWarnings.add("LOW STOCK ALERT: '" + foodEntity.getName() + "' " + newStock + " units left");
 				}
 			}
 		}
@@ -266,8 +298,9 @@ public class OrdersServiceImpl implements IOrdersService {
 		OrdersMessResponseDto response = new OrdersMessResponseDto();
 		response.setMessage("Order Created successFully");
 		response.setStatusCode(201);
-		// Always set lowStockWarnings — never null in the JSON response
-		response.setLowStockWarnings(lowStockWarnings.isEmpty() ? null : lowStockWarnings);
+		if (!lowStockWarnings.isEmpty()) {
+			response.setLowStockWarning(String.join("; ", lowStockWarnings));
+		}
 		return response;
 	}
 
@@ -315,6 +348,10 @@ public class OrdersServiceImpl implements IOrdersService {
 				OrderFoodItemDto itemDto = new OrderFoodItemDto();
 				itemDto.setFoodItemId(item.getFoodItem() != null ? item.getFoodItem().getFoodItemId() : null);
 				itemDto.setFoodName(item.getFoodItem() != null ? item.getFoodItem().getName() : "Unknown");
+				if (item.getFoodItemVariant() != null) {
+					itemDto.setVariantId(item.getFoodItemVariant().getVariantId());
+					itemDto.setVariantName(item.getFoodItemVariant().getVariantName());
+				}
 				itemDto.setFoodItemPrice(item.getFoodItemPrice());
 				itemDto.setQuantity(item.getQuantity());
 				itemDto.setTotal(item.getTotal());

@@ -1,6 +1,7 @@
 package com.restaurant.pos.CustomException;
 
 import java.net.BindException;
+import org.springframework.dao.DataIntegrityViolationException;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -287,5 +288,30 @@ public class GobalException {
 	public ResponseEntity<MessageResponse> handleTransactionIdAlreadyExistsException(TransactionIdAlreadyExistsException ex) {
 		MessageResponse response = new MessageResponse(409, ex.getMessage());
 		return new ResponseEntity<>(response, HttpStatus.CONFLICT);
+	}
+
+	@ExceptionHandler(OutOfStockException.class)
+	public ResponseEntity<OrdersMessResponseDto> handleOutOfStockException(OutOfStockException ex) {
+		OrdersMessResponseDto response = new OrdersMessResponseDto();
+		response.setMessage(ex.getMessage());
+		response.setStatusCode(400);
+		return new ResponseEntity<OrdersMessResponseDto>(response, HttpStatus.BAD_REQUEST);
+	}
+
+	@ExceptionHandler(DataIntegrityViolationException.class)
+	public ResponseEntity<OrdersMessResponseDto> handleDataIntegrityViolationException(DataIntegrityViolationException ex) {
+		OrdersMessResponseDto response = new OrdersMessResponseDto();
+		String message = ex.getRootCause() != null ? ex.getRootCause().getMessage() : ex.getMessage();
+		
+		if (message.contains("Cannot delete or update a parent row") && message.contains("foreign key constraint fails")) {
+			response.setMessage("ACTION DENIED: Cannot delete or modify this item because it is referenced by existing orders or records.");
+		} else if (message.contains("Duplicate entry")) {
+			response.setMessage("CONFLICT: A record with this unique value already exists.");
+		} else {
+			response.setMessage("DATABASE ERROR: " + message);
+		}
+		
+		response.setStatusCode(409);
+		return new ResponseEntity<OrdersMessResponseDto>(response, HttpStatus.CONFLICT);
 	}
 }
