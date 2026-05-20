@@ -229,6 +229,11 @@ const Inventory: React.FC = () => {
   const [selectedOfflineReason, setSelectedOfflineReason] = useState<string | null>(null);
   const [tempStatus, setTempStatus] = useState(true);
 
+  const [isVariantModalOpen, setIsVariantModalOpen] = useState(false);
+  const [variantStep, setVariantStep] = useState<1 | 2>(1);
+  const [variantProperties, setVariantProperties] = useState([{ name: 'Quantity', options: ['250ml', '450ml', '750ml'] }]);
+  const [variantPricing, setVariantPricing] = useState<{ option: string, price: string, stock: string }[]>([]);
+
   /* ─────────────────────────────────────────────────────────────────────────────
      REFS & INTERACTION CONTROL
      ───────────────────────────────────────────────────────────────────────────── */
@@ -1334,6 +1339,59 @@ const Inventory: React.FC = () => {
               </div>
             </div>
           )}
+          {/* Variants Section - Conditionally Rendered */}
+          {(form.itemType === 'food' && (form.availableTakeaway || form.availableDelivery)) && (
+            <div className="add-form-card">
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+                <span className="add-form-card-title">Variants</span>
+                <Minus size={16} color="#64748b" style={{ cursor: 'pointer' }} />
+              </div>
+              <span className="add-form-card-subtitle" style={{ display: 'block', marginBottom: 16 }}>
+                You can offer variations of a item, such as size/base/crust, etc. When customers place an order, they must choose at least one from the defined variants.
+              </span>
+              
+              <button 
+                className="create-variant-btn" 
+                onClick={(e) => { 
+                  e.preventDefault(); 
+                  setVariantStep(1);
+                  setVariantProperties([{ name: 'Size', options: ['Small', 'Medium', 'Large'] }]);
+                  setIsVariantModalOpen(true);
+                }}
+                style={{
+                  width: '100%',
+                  padding: '24px',
+                  border: '1px solid #bfdbfe',
+                  borderRadius: '12px',
+                  backgroundColor: '#ffffff',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: '12px',
+                  color: '#2563eb',
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                  transition: 'all 0.2s ease',
+                  boxShadow: '0 1px 2px rgba(0,0,0,0.05)'
+                }}
+              >
+                <div style={{ 
+                  width: '32px', 
+                  height: '32px', 
+                  borderRadius: '50%', 
+                  backgroundColor: '#3b82f6', 
+                  display: 'flex', 
+                  alignItems: 'center', 
+                  justifyContent: 'center',
+                  color: 'white'
+                }}>
+                  <Plus size={18} strokeWidth={3} />
+                </div>
+                Create a new variant
+              </button>
+            </div>
+          )}
         </div>
         {/* ------------------------------------ Right sidebar ------------------------------------ */}
         <div className="add-item-sidebar">
@@ -1453,25 +1511,27 @@ const Inventory: React.FC = () => {
               </div>
             </div>
           ) : (
-            <div className="add-form-card">
-              <span className="add-form-card-title">Availability</span>
-              <span className="add-form-card-subtitle" style={{ display: 'block', marginBottom: 16 }}>Where can customers order this?</span>
-              <div className="settings-toggle-list">
-                {[
-                  { key: 'availableDineIn' as const, label: 'Dine-in', desc: 'Available for table orders' },
-                  { key: 'availableTakeaway' as const, label: 'Takeaway', desc: 'Available for pickup' },
-                  { key: 'availableDelivery' as const, label: 'Delivery', desc: 'Available on delivery apps' },
-                ].map(({ key, label, desc }) => (
-                  <div key={key} className={`settings-toggle-item${form[key] ? ' active' : ''}`} onClick={() => setF(key, !form[key])}>
-                    <div className="settings-toggle-info">
-                      <span className="settings-toggle-name">{label}</span>
-                      <span className="settings-toggle-desc">{desc}</span>
+            <>
+              <div className="add-form-card">
+                <span className="add-form-card-title">Availability</span>
+                <span className="add-form-card-subtitle" style={{ display: 'block', marginBottom: 16 }}>Where can customers order this?</span>
+                <div className="settings-toggle-list">
+                  {[
+                    { key: 'availableDineIn' as const, label: 'Dine-in', desc: 'Available for table orders' },
+                    { key: 'availableTakeaway' as const, label: 'Takeaway', desc: 'Available for pickup' },
+                    { key: 'availableDelivery' as const, label: 'Delivery', desc: 'Available on delivery apps' },
+                  ].map(({ key, label, desc }) => (
+                    <div key={key} className={`settings-toggle-item${form[key] ? ' active' : ''}`} onClick={() => setF(key, !form[key])}>
+                      <div className="settings-toggle-info">
+                        <span className="settings-toggle-name">{label}</span>
+                        <span className="settings-toggle-desc">{desc}</span>
+                      </div>
+                      <div className={`mini-toggle${form[key] ? ' on' : ''}`}><div className="mini-toggle-thumb" /></div>
                     </div>
-                    <div className={`mini-toggle${form[key] ? ' on' : ''}`}><div className="mini-toggle-thumb" /></div>
-                  </div>
-                ))}
+                  ))}
+                </div>
               </div>
-            </div>
+            </>
           )}
         </div>
       </div>
@@ -1860,6 +1920,260 @@ const Inventory: React.FC = () => {
       </div>
     );
   };
+
+  const renderVariantModal = () => {
+    if (!isVariantModalOpen) return null;
+
+    const getDefaultOptions = (name: string) => {
+      switch(name) {
+        case 'Quantity': return ['250ml', '450ml', '750ml'];
+        case 'Size': return ['Small', 'Medium', 'Large'];
+        case 'Crust Type': return ['Thin Crust', 'Cheese Burst', 'Pan Tossed'];
+        case 'Add-ons': return ['Extra Cheese', 'Extra Veggies'];
+        case 'Spice Level': return ['Mild', 'Medium', 'Spicy'];
+        case 'Flavor': return ['Vanilla', 'Chocolate', 'Strawberry'];
+        case 'Choice of Meat': return ['Chicken', 'Beef', 'Pork'];
+        case 'Choice of Base': return ['Rice', 'Noodles'];
+        default: return [''];
+      }
+    };
+
+    const handleNext = () => {
+      const opts = variantProperties.flatMap(p => p.options.filter(o => o.trim()));
+      setVariantPricing(opts.map(o => ({ option: o, price: '', stock: '' })));
+      setVariantStep(2);
+    };
+
+    return (
+      <div className="oos-modal-overlay" style={{ backgroundColor: 'rgba(0,0,0,0.5)', zIndex: 1000, position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+        <div className="oos-modal-content" style={{ backgroundColor: 'white', borderRadius: '12px', width: '600px', maxWidth: '90%', display: 'flex', flexDirection: 'column', maxHeight: '90vh', overflow: 'hidden' }}>
+          
+          {/* Header */}
+          <div style={{ padding: '20px 24px', borderBottom: '1px solid #e2e8f0' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '20px' }}>
+              <ArrowLeft size={20} style={{ cursor: 'pointer', color: '#1e293b' }} onClick={() => setIsVariantModalOpen(false)} />
+              <h2 style={{ margin: 0, fontSize: '20px', fontWeight: 600, color: '#1e293b' }}>Create Variants</h2>
+            </div>
+            
+            <div style={{ display: 'flex', alignItems: 'center', gap: '16px', fontSize: '14px', fontWeight: 500 }}>
+              <div 
+                style={{ 
+                  color: variantStep === 1 ? '#3b82f6' : '#64748b', 
+                  borderBottom: variantStep === 1 ? '2px solid #3b82f6' : '2px solid transparent',
+                  paddingBottom: '8px',
+                  cursor: 'pointer'
+                }}
+                onClick={() => setVariantStep(1)}
+              >
+                Define Properties
+              </div>
+              <ChevronRight size={16} color="#94a3b8" style={{ marginBottom: '8px' }} />
+              <div 
+                style={{ 
+                  color: variantStep === 2 ? '#3b82f6' : '#64748b', 
+                  borderBottom: variantStep === 2 ? '2px solid #3b82f6' : '2px solid transparent',
+                  paddingBottom: '8px',
+                  cursor: variantStep === 2 ? 'pointer' : 'default'
+                }}
+                onClick={() => { if (variantStep === 2) setVariantStep(2); }}
+              >
+                Enter Pricing
+              </div>
+            </div>
+          </div>
+          
+          {/* Body */}
+          <div style={{ padding: '24px', overflowY: 'auto', flex: 1, backgroundColor: '#f8fafc' }}>
+            {variantStep === 1 ? (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+                {variantProperties.map((prop, pIdx) => (
+                  <div key={pIdx} style={{ backgroundColor: 'white', border: '1px solid #e2e8f0', borderRadius: '8px', padding: '16px' }}>
+                    
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontWeight: 600, color: '#1e293b' }}>
+                        <Edit2 size={16} color="#3b82f6" />
+                        <select 
+                          value={prop.name || 'Quantity'}
+                          onChange={(e) => {
+                            const newProps = [...variantProperties];
+                            newProps[pIdx].name = e.target.value;
+                            newProps[pIdx].options = getDefaultOptions(e.target.value);
+                            setVariantProperties(newProps);
+                          }}
+                          style={{ 
+                            border: 'none', 
+                            fontWeight: 600, 
+                            color: '#1e293b', 
+                            fontSize: '16px', 
+                            outline: 'none', 
+                            cursor: 'pointer',
+                            backgroundColor: 'transparent',
+                            padding: 0
+                          }}
+                        >
+                          <option value="Quantity">Quantity</option>
+                          <option value="Size">Size</option>
+                          <option value="Crust Type">Crust Type</option>
+                          <option value="Add-ons">Add-ons</option>
+                          <option value="Spice Level">Spice Level</option>
+                          <option value="Flavor">Flavor</option>
+                          <option value="Choice of Meat">Choice of Meat</option>
+                          <option value="Choice of Base">Choice of Base</option>
+                        </select>
+                      </div>
+                      <Trash2 size={16} color="#ef4444" style={{ cursor: 'pointer' }} onClick={() => {
+                        const newProps = variantProperties.filter((_, i) => i !== pIdx);
+                        setVariantProperties(newProps.length ? newProps : [{ name: 'Quantity', options: [''] }]);
+                      }} />
+                    </div>
+
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                      {prop.options.map((opt, oIdx) => (
+                        <div key={oIdx}>
+                          <label style={{ fontSize: '12px', color: '#64748b', marginBottom: '4px', display: 'block', fontWeight: 500 }}>
+                            {prop.name || 'Quantity'} {oIdx + 1}
+                          </label>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                            <input 
+                              type="text" 
+                              value={opt}
+                              onChange={(e) => {
+                                const newProps = [...variantProperties];
+                                newProps[pIdx].options[oIdx] = e.target.value;
+                                setVariantProperties(newProps);
+                              }}
+                              style={{ 
+                                flex: 1, 
+                                padding: '10px 12px', 
+                                border: '1px solid #cbd5e1', 
+                                borderRadius: '6px', 
+                                outline: 'none',
+                                fontSize: '14px'
+                              }}
+                              onFocus={(e) => e.target.style.borderColor = '#3b82f6'}
+                              onBlur={(e) => e.target.style.borderColor = '#cbd5e1'}
+                            />
+                            <Trash2 size={16} color="#ef4444" style={{ cursor: 'pointer', opacity: 0.7 }} onClick={() => {
+                              const newProps = [...variantProperties];
+                              newProps[pIdx].options = newProps[pIdx].options.filter((_, i) => i !== oIdx);
+                              if (newProps[pIdx].options.length === 0) newProps[pIdx].options = [''];
+                              setVariantProperties(newProps);
+                            }} />
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+
+                    <button 
+                      onClick={() => {
+                        const newProps = [...variantProperties];
+                        newProps[pIdx].options.push('');
+                        setVariantProperties(newProps);
+                      }}
+                      style={{ 
+                        marginTop: '16px', 
+                        background: 'none', 
+                        border: 'none', 
+                        color: '#3b82f6', 
+                        fontWeight: 600, 
+                        fontSize: '13px',
+                        cursor: 'pointer',
+                        padding: 0
+                      }}
+                    >
+                      + Add new {prop.name || 'Quantity'}
+                    </button>
+                  </div>
+                ))}
+
+                <button 
+                  onClick={() => {
+                    setVariantProperties([...variantProperties, { name: 'Size', options: getDefaultOptions('Size') }]);
+                  }}
+                  style={{
+                    width: '100%',
+                    padding: '24px',
+                    border: '1px dashed #cbd5e1',
+                    borderRadius: '8px',
+                    backgroundColor: 'white',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: '8px',
+                    color: '#3b82f6',
+                    fontWeight: 500,
+                    cursor: 'pointer'
+                  }}
+                >
+                  <Plus size={20} />
+                  Add new property
+                </button>
+              </div>
+            ) : (
+              <div style={{ backgroundColor: 'white', border: '1px solid #e2e8f0', borderRadius: '8px', padding: '16px' }}>
+                {variantPricing.map((vp, idx) => (
+                  <div key={idx} style={{ display: 'flex', gap: '16px', alignItems: 'center', marginBottom: idx !== variantPricing.length - 1 ? '16px' : '0' }}>
+                    <div style={{ flex: 1, fontWeight: 500, color: '#1e293b', fontSize: '14px', display: 'flex', alignItems: 'center' }}>
+                      {vp.option}
+                      <span style={{ color: '#ef4444', marginLeft: '2px' }}>*</span>
+                    </div>
+                    <div style={{ flex: 2 }}>
+                      <input 
+                        type="number" 
+                        value={vp.price}
+                        placeholder="Enter price"
+                        onChange={e => {
+                          const newPricing = [...variantPricing];
+                          newPricing[idx].price = e.target.value;
+                          setVariantPricing(newPricing);
+                        }}
+                        style={{ 
+                          width: '100%',
+                          padding: '10px 12px', 
+                          border: '1px solid #cbd5e1', 
+                          borderRadius: '6px', 
+                          outline: 'none',
+                          fontSize: '14px'
+                        }}
+                        onFocus={(e) => e.target.style.borderColor = '#3b82f6'}
+                        onBlur={(e) => e.target.style.borderColor = '#cbd5e1'}
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+          
+          <div style={{ padding: '16px 24px', borderTop: '1px solid #e2e8f0', display: 'flex', justifyContent: 'flex-end', gap: '12px', backgroundColor: 'white' }}>
+            <button 
+              onClick={() => {
+                if (variantStep === 2) setVariantStep(1);
+                else setIsVariantModalOpen(false);
+              }}
+              style={{ padding: '8px 16px', borderRadius: '6px', border: '1px solid #cbd5e1', backgroundColor: 'white', color: '#475569', fontWeight: 500, cursor: 'pointer' }}
+            >
+              {variantStep === 2 ? 'Back' : 'Cancel'}
+            </button>
+            <button 
+              onClick={() => {
+                if (variantStep === 1) handleNext();
+                else {
+                  setIsVariantModalOpen(false);
+                  addToast('success', 'Variants saved successfully');
+                }
+              }}
+              style={{ padding: '8px 24px', borderRadius: '6px', border: 'none', backgroundColor: '#3b82f6', color: 'white', fontWeight: 500, cursor: 'pointer' }}
+            >
+              {variantStep === 1 ? 'Next' : 'Save'}
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  };
+
   const renderOOSModal = () => {
     if (!showOOSModal) return null;
     const options = [
@@ -2454,6 +2768,7 @@ const Inventory: React.FC = () => {
         </div>
       </div>
       {renderOOSModal()}
+      {renderVariantModal()}
     </div>
   );
 };
