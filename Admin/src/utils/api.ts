@@ -45,7 +45,7 @@ const getHeaders = (includeAuth = true) => {
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
   }
-  
+
   // Add authorization token if it exists
   if (includeAuth) {
     const token = localStorage.getItem('authToken')
@@ -53,7 +53,7 @@ const getHeaders = (includeAuth = true) => {
       headers['Authorization'] = `Bearer ${token}`
     }
   }
-  
+
   return headers
 }
 
@@ -133,7 +133,7 @@ export const apiCall = async (
   }
 }
 
-// ========================================
+// ========================================`
 // Authentication API Functions
 // ========================================
 export const authAPI = {

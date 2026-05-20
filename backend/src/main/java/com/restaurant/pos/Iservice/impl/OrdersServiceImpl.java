@@ -1,4 +1,5 @@
 package com.restaurant.pos.Iservice.impl;
+
 //added the dateType of BEGdecimal in orderentity for dicount 
 import java.math.BigDecimal;
 import com.restaurant.pos.RequestDto.OrderPaymentRequestDto;
@@ -8,6 +9,7 @@ import java.util.List;
 import org.modelmapper.ModelMapper;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import java.util.stream.Collectors;
 import org.springframework.transaction.annotation.Transactional;
 import com.restaurant.pos.CustomException.DineInTableIsNotFoundException;
 import com.restaurant.pos.CustomException.DineInTableNotSelectedException;
@@ -24,7 +26,6 @@ import com.restaurant.pos.ResponseDto.OrderResponseDto;
 import com.restaurant.pos.ResponseDto.OrdersMessResponseDto;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
-import java.util.stream.Collectors;
 import com.restaurant.pos.entity.DineIn;
 import com.restaurant.pos.entity.FoodItem;
 import com.restaurant.pos.entity.OrderItem;
@@ -100,6 +101,12 @@ public class OrdersServiceImpl implements IOrdersService {
 
 		List<OrderItem> lisorderItem = new ArrayList<OrderItem>();
 
+		// Holds food items whose stock needs to be saved after order loop
+		List<FoodItem> updatedFoodItems = new ArrayList<>();
+
+		// Accumulates low-stock warning messages to include in the response
+		List<String> lowStockWarnings = new ArrayList<>();
+
 		for (OrderItemRequestDto t : orderItemfromUser) {
 			Integer food_itemId = t.getFoodItemId();
 			Integer quantity = t.getQuantity();
@@ -124,6 +131,31 @@ public class OrdersServiceImpl implements IOrdersService {
 
 			subTotal = subTotal + itemTotal;
 			lisorderItem.add(orderItem);
+
+			// ── Stock Deduction & Low-Stock / Out-of-Stock Alert ─────────────────
+			Double currentStock = foodEntity.getStockQuantity();
+			Double alertThreshold = foodEntity.getLowStockAlertQuantity();
+
+			if (currentStock != null && currentStock <= 0) {
+				// Already out of stock — flag it, do NOT go negative
+				lowStockWarnings.add("🚫 OUT OF STOCK: '" + foodEntity.getName()
+						+ "' is currently out of stock and cannot be fulfilled.");
+			} else if (currentStock != null && currentStock > 0) {
+				Double newStock = currentStock - quantity;
+				if (newStock < 0)
+					newStock = 0.0; // floor at 0, never go negative
+				foodEntity.setStockQuantity(newStock);
+				updatedFoodItems.add(foodEntity);
+
+				if (newStock == 0) {
+					// Dropped to exactly zero after this order
+					lowStockWarnings.add("🚫 OUT OF STOCK: '" + foodEntity.getName()
+							+ "' is now out of stock after this order.");
+				} else if (alertThreshold != null && alertThreshold > 0 && newStock <= alertThreshold) {
+					// alert if stock has reached or dropped below the configured threshold
+					lowStockWarnings.add("⚠ LOW STOCK ALERT: '" + foodEntity.getName() + "' " + newStock + " units left");
+				}
+			}
 		}
 
 		order.setSubTotal(subTotal);
@@ -174,8 +206,8 @@ public class OrdersServiceImpl implements IOrdersService {
 
 		// Calculate Tax ON THE DISCOUNTED SUBTOTAL
 		BigDecimal bdTaxPercentage = BigDecimal.valueOf(this.taxPercentage);
-		BigDecimal bdTaxAmount = discountedSubTotal.multiply(bdTaxPercentage)
-				.divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
+		BigDecimal bdTaxAmount = discountedSubTotal.multiply(bdTaxPercentage).divide(BigDecimal.valueOf(100), 2,
+				RoundingMode.HALF_UP);
 
 		BigDecimal bdGrandTotal = discountedSubTotal.add(bdTaxAmount);
 
@@ -184,7 +216,7 @@ public class OrdersServiceImpl implements IOrdersService {
 		order.setTotalAmount(bdGrandTotal.doubleValue());
 		order.setTotalTax(bdTaxAmount.doubleValue());
 		order.setTaxPercentage(this.taxPercentage);
-		
+
 		// Logic for SPLIT payment and OrderStatus mapping
 		if (orderRequestDto.getPaymentMethod() == PaymentMethod.SPLIT) {
 			List<OrderPaymentRequestDto> paymentDtos = orderRequestDto.getPayments();
@@ -199,16 +231,14 @@ public class OrdersServiceImpl implements IOrdersService {
 
 			if (roundedPaid < roundedGrandTotal) {
 				double remaining = Math.round((roundedGrandTotal - roundedPaid) * 100.0) / 100.0;
-				throw new PaymentNotDoneException(
-						"Underpayment: Paid ₹" + roundedPaid + " but total is ₹" + roundedGrandTotal
-						+ ". Remaining ₹" + remaining + " still needs to be paid.");
+				throw new PaymentNotDoneException("Underpayment: Paid ₹" + roundedPaid + " but total is ₹"
+						+ roundedGrandTotal + ". Remaining ₹" + remaining + " still needs to be paid.");
 			}
 
 			if (roundedPaid > roundedGrandTotal) {
 				double excess = Math.round((roundedPaid - roundedGrandTotal) * 100.0) / 100.0;
-				throw new PaymentNotDoneException(
-						"Overpayment: Paid ₹" + roundedPaid + " but total is ₹" + roundedGrandTotal
-						+ ". Please reduce payment by ₹" + excess + ".");
+				throw new PaymentNotDoneException("Overpayment: Paid ₹" + roundedPaid + " but total is ₹"
+						+ roundedGrandTotal + ". Please reduce payment by ₹" + excess + ".");
 			}
 
 			List<OrderPayment> orderPayments = new ArrayList<>();
@@ -228,9 +258,16 @@ public class OrdersServiceImpl implements IOrdersService {
 
 		ordersRepo.save(order);
 
+		// Persist updated stock quantities for all touched food items
+		if (!updatedFoodItems.isEmpty()) {
+			foodItemRepo.saveAll(updatedFoodItems);
+		}
+
 		OrdersMessResponseDto response = new OrdersMessResponseDto();
 		response.setMessage("Order Created successFully");
 		response.setStatusCode(201);
+		// Always set lowStockWarnings — never null in the JSON response
+		response.setLowStockWarnings(lowStockWarnings.isEmpty() ? null : lowStockWarnings);
 		return response;
 	}
 
@@ -291,7 +328,8 @@ public class OrdersServiceImpl implements IOrdersService {
 
 	@Override
 	@Transactional
-	public OrdersMessResponseDto processPayment(Integer orderId, List<com.restaurant.pos.RequestDto.OrderPaymentRequestDto> paymentDtos) {
+	public OrdersMessResponseDto processPayment(Integer orderId,
+			List<com.restaurant.pos.RequestDto.OrderPaymentRequestDto> paymentDtos) {
 		Orders order = ordersRepo.findById(orderId)
 				.orElseThrow(() -> new RuntimeException("Order not found with ID: " + orderId));
 
@@ -309,7 +347,8 @@ public class OrdersServiceImpl implements IOrdersService {
 
 		if (roundedPaid < roundedGrandTotal) {
 			double remaining = Math.round((roundedGrandTotal - roundedPaid) * 100.0) / 100.0;
-			throw new PaymentNotDoneException("Total Paid: " + roundedPaid + ". Remaining balance to be paid: " + remaining);
+			throw new PaymentNotDoneException(
+					"Total Paid: " + roundedPaid + ". Remaining balance to be paid: " + remaining);
 		}
 
 		List<OrderPayment> orderPayments = new ArrayList<>();
@@ -320,11 +359,11 @@ public class OrdersServiceImpl implements IOrdersService {
 			op.setOrder(order);
 			orderPayments.add(op);
 		}
-		
+
 		order.setPayments(orderPayments);
 		order.setPaymentMethod(PaymentMethod.SPLIT);
 		order.setStatus(OrderStatus.PAID);
-		
+
 		ordersRepo.save(order);
 
 		OrdersMessResponseDto response = new OrdersMessResponseDto();

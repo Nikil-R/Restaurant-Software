@@ -12,5 +12,12 @@ public interface Ifood_itemService22 {
     FoodItemResponseDto22 getFoodItemById(Integer id);
     FoodItemResponseWithMessDto updateFoodItem(Integer id, FoodItemRequestDto foodItemDto); // throws S3Exception, AwsServiceException, SdkClientException, IOException;
     FoodItemResponseWithMessDto deleteFoodItem(Integer id);
+
+    /**
+     * Sets the stockQuantity of the given food item to 0,
+     * effectively marking it as OUT OF STOCK.
+     * Called by the inventory-page toggle button on the frontend.
+     */
+    FoodItemResponseWithMessDto markOutOfStock(Integer id);
 }
 	

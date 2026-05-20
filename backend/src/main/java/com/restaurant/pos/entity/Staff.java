@@ -23,10 +23,7 @@ import jakarta.persistence.Table;
 @Entity
 @Table(name = "staff_table")
 public class Staff {
-	public Staff() {
-		super();
-	}
-
+	
 	@Id
 	@GeneratedValue(strategy = GenerationType.IDENTITY)
 	private Integer staffId;
@@ -73,6 +70,10 @@ public class Staff {
 		this.updatedAt = LocalDateTime.now();
 	}
 
+	public Staff() {
+		super();
+	}
+	
 	// Getters and Setters
 
 	public Integer getStaffId() {

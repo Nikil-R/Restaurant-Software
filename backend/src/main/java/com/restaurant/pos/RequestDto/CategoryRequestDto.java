@@ -4,8 +4,8 @@ import com.restaurant.pos.Enum.CategoryType;
 
 public class CategoryRequestDto {
 	private String name;
-	private Boolean isActive;
-	private Integer displayOrder;
+	private Boolean isActive = true; // i made by default is TRUE while creating the category
+	private Integer displayOrder; 
 	private CategoryType type;
 
 	// Getters and Setters

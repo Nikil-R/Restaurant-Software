@@ -1,11 +1,14 @@
 package com.restaurant.pos.CustomException;
 
-import org.springframework.dao.DataIntegrityViolationException;
+import java.net.BindException;
+
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.validation.FieldError;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
+import com.restaurant.pos.RequestDto.MessageResponse;
 import com.restaurant.pos.ResponseDto.CategoryResponseWithMessDto;
 import com.restaurant.pos.ResponseDto.DineInResponseWithMessDto;
 import com.restaurant.pos.ResponseDto.FoodItemResponseWithMessDto;
@@ -14,6 +17,8 @@ import com.restaurant.pos.ResponseDto.OrderItemResponseDto;
 import com.restaurant.pos.ResponseDto.OrdersMessResponseDto;
 import com.restaurant.pos.ResponseDto.ShiftResponseWithMessageDto;
 import com.restaurant.pos.ResponseDto.StaffResponseWithMessageDto;
+import com.restaurant.pos.ResponseDto.SubscriptionResponseMessDto;
+import com.restaurant.pos.ResponseDto.TenantResponsewthMessDto;
 
 @RestControllerAdvice
 public class GobalException {
@@ -201,17 +206,86 @@ public class GobalException {
 	// Spring fails to convert it and immediately throws a BindException BEFORE reaching our service logic.
 	// This handler catches that early crash, checks if it was caused by the 'role' field failing to map,
 	// and returns our clean, custom error message instead of Spring's default trace.
-	@ExceptionHandler(org.springframework.validation.BindException.class)
-	public ResponseEntity<com.restaurant.pos.RequestDto.MessageResponse> handleBindException(org.springframework.validation.BindException ex) {
-		for (org.springframework.validation.FieldError error : ex.getFieldErrors()) {
+	@ExceptionHandler(BindException.class)
+	public ResponseEntity<MessageResponse> handleBindException(org.springframework.validation.BindException ex) {
+		for (FieldError error : ex.getFieldErrors()) {
 			if ("role".equals(error.getField()) && "typeMismatch".equals(error.getCode())) {
 				String badValue = error.getRejectedValue() != null ? error.getRejectedValue().toString() : "null";
-				com.restaurant.pos.RequestDto.MessageResponse response = new com.restaurant.pos.RequestDto.MessageResponse(400, "Role '" + badValue + "' is not a valid role.");
+				MessageResponse response = new MessageResponse(400, "Role '" + badValue + "' is not a valid role.");
 				return new ResponseEntity<>(response, HttpStatus.BAD_REQUEST);
 			}
 		}
-		com.restaurant.pos.RequestDto.MessageResponse response = new com.restaurant.pos.RequestDto.MessageResponse(400, "Validation Error: " + ex.getAllErrors().get(0).getDefaultMessage());
+		MessageResponse response = new MessageResponse(400, "Validation Error: " + ex.getAllErrors().get(0).getDefaultMessage());
 		return new ResponseEntity<>(response, HttpStatus.BAD_REQUEST);
 	}
 
+	@ExceptionHandler(SubscriptionAlreadyExistsException.class)
+	public ResponseEntity<SubscriptionResponseMessDto> handleSubscriptionAlreadyExitsException(SubscriptionAlreadyExistsException ex) {
+		SubscriptionResponseMessDto response = new SubscriptionResponseMessDto();
+		response.setMessage(ex.getMessage());
+		response.setStatusCode(409); // Conflict
+		return new ResponseEntity<SubscriptionResponseMessDto>(response, HttpStatus.CONFLICT);
+	}
+	
+	@ExceptionHandler(SubscriptionNotFoundException.class)
+	public ResponseEntity<SubscriptionResponseMessDto> SubscriptionNotFoundException(SubscriptionNotFoundException ex) {
+		SubscriptionResponseMessDto response = new SubscriptionResponseMessDto();
+		response.setMessage(ex.getMessage());
+		response.setStatusCode(404); // Not Found
+		return new ResponseEntity<SubscriptionResponseMessDto>(response, HttpStatus.NOT_FOUND);
+	}
+
+	
+	@ExceptionHandler(TenantNotFoundException.class)
+	public ResponseEntity<TenantResponsewthMessDto> handleTenantNotException(TenantNotFoundException ex) {
+		TenantResponsewthMessDto response = new TenantResponsewthMessDto();
+		response.setMessage(ex.getMessage());
+		response.setStatusCode(404);
+		return new ResponseEntity<TenantResponsewthMessDto>(response, HttpStatus.NOT_FOUND);
+	}
+
+	@ExceptionHandler(GstNumberAlreadyExistsException.class)
+	public ResponseEntity<MessageResponse> handleGstNumberAlreadyExistsException(GstNumberAlreadyExistsException ex) {
+		MessageResponse response = new MessageResponse(409, ex.getMessage());
+		return new ResponseEntity<>(response, HttpStatus.CONFLICT);
+	}
+
+	@ExceptionHandler(FssaiNumberAlreadyExistsException.class)
+	public ResponseEntity<MessageResponse> handleFssaiNumberAlreadyExistsException(FssaiNumberAlreadyExistsException ex) {
+		MessageResponse response = new MessageResponse(409, ex.getMessage());
+		return new ResponseEntity<>(response, HttpStatus.CONFLICT);
+	}
+
+	@ExceptionHandler(TenantMissingFieldException.class)
+	public ResponseEntity<MessageResponse> handleTenantMissingFieldException(TenantMissingFieldException ex) {
+		MessageResponse response = new MessageResponse(400, ex.getMessage());
+		return new ResponseEntity<>(response, HttpStatus.BAD_REQUEST);
+	}
+
+
+	@ExceptionHandler(SaPaymentMissingFieldException.class)
+	public ResponseEntity<MessageResponse> handleSaPaymentMissingFieldException(SaPaymentMissingFieldException ex) {
+		MessageResponse response = new MessageResponse(400, ex.getMessage());
+		return new ResponseEntity<>(response, HttpStatus.BAD_REQUEST);
+	}
+
+	@ExceptionHandler(PaymentAmountMismatchException.class)
+	public ResponseEntity<MessageResponse> handlePaymentAmountMismatchException(PaymentAmountMismatchException ex) {
+		MessageResponse response = new MessageResponse(400, ex.getMessage());
+		return new ResponseEntity<>(response, HttpStatus.BAD_REQUEST);
+	}
+
+	@ExceptionHandler(SubscriptionMissingFieldException.class)
+	public ResponseEntity<SubscriptionResponseMessDto> handleSubscriptionMissingFieldException(SubscriptionMissingFieldException ex) {
+		SubscriptionResponseMessDto response = new SubscriptionResponseMessDto();
+		response.setMessage(ex.getMessage());
+		response.setStatusCode(400);
+		return new ResponseEntity<>(response, HttpStatus.BAD_REQUEST);
+	}
+
+	@ExceptionHandler(TransactionIdAlreadyExistsException.class)
+	public ResponseEntity<MessageResponse> handleTransactionIdAlreadyExistsException(TransactionIdAlreadyExistsException ex) {
+		MessageResponse response = new MessageResponse(409, ex.getMessage());
+		return new ResponseEntity<>(response, HttpStatus.CONFLICT);
+	}
 }

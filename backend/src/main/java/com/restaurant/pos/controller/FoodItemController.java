@@ -6,6 +6,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -60,5 +61,16 @@ public class FoodItemController {
             @PathVariable Integer id) {
         return new ResponseEntity<>(
             foodItemService.deleteFoodItem(id), HttpStatus.OK);
+    }
+
+    /**
+     * Inventory toggle – marks a food item as OUT OF STOCK by setting stockQuantity = 0.
+     * Frontend calls: PATCH /api/v1/food-items/{id}/out-of-stock
+     */
+    @PatchMapping("/{id}")
+    public ResponseEntity<FoodItemResponseWithMessDto> markOutOfStock(
+            @PathVariable Integer id) {
+        return new ResponseEntity<>(
+            foodItemService.markOutOfStock(id), HttpStatus.OK);
     }
 }

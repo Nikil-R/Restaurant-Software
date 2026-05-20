@@ -69,7 +69,7 @@ public class Ifood_itemServiceimp22 implements Ifood_itemService22 {
 		}
 
 		Category categoryEntity = categoryRepo.findById(foodItemDto.getCategoryId()).orElseThrow(
-				() -> new CategoryNotFoundException("category is Not found with id :" + foodItemDto.getCategoryId()));
+				() -> new CategoryNotFoundException(foodItemDto.getName()+" category is Not found"));
 
 		FoodItem foodItem_entity = modelMapper.map(foodItemDto, FoodItem.class);
 		foodItem_entity.setFoodItemId(null); // MANDATORY: Prevents categoryId from being used as the item's primary key
@@ -255,6 +255,20 @@ public class Ifood_itemServiceimp22 implements Ifood_itemService22 {
 
 		FoodItemResponseWithMessDto dto = new FoodItemResponseWithMessDto();
 		dto.setMessage("Item updated successfully");
+		dto.setStatus(200);
+		return dto;
+	}
+
+	@Override
+	public FoodItemResponseWithMessDto markOutOfStock(Integer id) {
+		FoodItem foodEntity = foodItemRepo.findById(id)
+				.orElseThrow(() -> new FoodItemNotFoundException("foodItem is not found"));
+
+		foodEntity.setStockQuantity(0.0);
+		foodItemRepo.save(foodEntity);
+
+		FoodItemResponseWithMessDto dto = new FoodItemResponseWithMessDto();
+		dto.setMessage(foodEntity.getName()+"  marked as OUT OF STOCK successfully");
 		dto.setStatus(200);
 		return dto;
 	}
