@@ -2,6 +2,7 @@ package com.restaurant.pos.ResponseDto;
 
 import com.fasterxml.jackson.annotation.JsonPropertyOrder;
 import com.restaurant.pos.Enum.FoodType;
+import java.util.List;
 
 @JsonPropertyOrder({
     "message", "statusCode",
@@ -9,7 +10,7 @@ import com.restaurant.pos.Enum.FoodType;
     "mrp", "price", "type", "imageUrl",
     "availableDineIn", "availableTakeaway", "availableDelivery",
     "stockQuantity", "lowStockAlertQuantity", "isLowStock",
-    "category"
+    "category", "variants"
 })
 public class FoodItemResponseDto22 {
 	private Integer foodItemId;
@@ -29,6 +30,7 @@ public class FoodItemResponseDto22 {
 	private Double lowStockAlertQuantity;
 	private Boolean isLowStock;
 	private CategoryResponseDto category;
+	private List<FoodItemVariantDto> variants;
 
 	public String getMessage() {
 		return message;
@@ -164,6 +166,14 @@ public class FoodItemResponseDto22 {
 
 	public void setIsLowStock(Boolean isLowStock) {
 		this.isLowStock = isLowStock;
+	}
+
+	public List<FoodItemVariantDto> getVariants() {
+		return variants;
+	}
+
+	public void setVariants(List<FoodItemVariantDto> variants) {
+		this.variants = variants;
 	}
 
 }

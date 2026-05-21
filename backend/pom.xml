@@ -138,6 +138,15 @@
 					</excludes>
 				</configuration>
 			</plugin>
+			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-compiler-plugin</artifactId>
+				<configuration>
+					<fork>true</fork>
+					<maxmem>256m</maxmem>
+					<meminitial>128m</meminitial>
+				</configuration>
+			</plugin>
 		</plugins>
 	</build>
 </project>

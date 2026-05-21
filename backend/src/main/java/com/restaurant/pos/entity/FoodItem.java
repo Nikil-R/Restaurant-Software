@@ -1,6 +1,7 @@
 package com.restaurant.pos.entity;
 
 import java.time.LocalDateTime;
+import jakarta.persistence.Transient;
 import java.util.List;
 import com.fasterxml.jackson.annotation.JsonPropertyOrder;
 import com.restaurant.pos.Enum.FoodType;
@@ -18,6 +19,9 @@ import jakarta.persistence.OneToMany;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
+import jakarta.persistence.FetchType;
+import com.fasterxml.jackson.annotation.JsonManagedReference;
+import java.util.ArrayList;
 
 @Entity
 @Table(name = "food_item_table")
@@ -50,10 +54,15 @@ public class FoodItem {
 
 	private String sku;
 
+	@Column(nullable = false)
 	private Double mrp;
 
 	@Column(nullable = false)
 	private Double price;
+
+	@OneToMany(mappedBy = "foodItem", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
+	@JsonManagedReference
+	private List<FoodItemVariant> variants = new ArrayList<>();
 
 	@Column(name = "image_url")
 	private String imageUrl;
@@ -87,11 +96,24 @@ public class FoodItem {
 	public void onCreate() {
 		this.created_at = LocalDateTime.now();
 		this.updated_at = LocalDateTime.now();
+		syncLegacyPriceAndMrp();
 	}
 
 	@PreUpdate
 	public void onUpdate() {
 		this.updated_at = LocalDateTime.now();
+		syncLegacyPriceAndMrp();
+	}
+
+	private void syncLegacyPriceAndMrp() {
+		if (this.variants != null && !this.variants.isEmpty()) {
+			FoodItemVariant defaultVar = this.variants.get(0);
+			this.price = defaultVar.getPrice() != null ? defaultVar.getPrice() : 0.0;
+			this.mrp = defaultVar.getMrp() != null ? defaultVar.getMrp() : 0.0;
+		} else {
+			if (this.price == null) this.price = 0.0;
+			if (this.mrp == null) this.mrp = 0.0;
+		}
 	}
 
 	// Getters and Setters
@@ -136,19 +158,55 @@ public class FoodItem {
 	}
 
 	public Double getMrp() {
+		if (variants != null && !variants.isEmpty()) {
+			return variants.get(0).getMrp();
+		}
 		return mrp;
 	}
 
 	public void setMrp(Double mrp) {
 		this.mrp = mrp;
+		updateDefaultVariant();
 	}
 
 	public Double getPrice() {
+		if (variants != null && !variants.isEmpty()) {
+			return variants.get(0).getPrice();
+		}
 		return price;
 	}
 
 	public void setPrice(Double price) {
 		this.price = price;
+		updateDefaultVariant();
+	}
+
+	public List<FoodItemVariant> getVariants() {
+		return variants;
+	}
+
+	public void setVariants(List<FoodItemVariant> variants) {
+		this.variants = variants;
+	}
+
+	private void updateDefaultVariant() {
+		if (this.price != null || this.mrp != null) {
+			if (this.variants == null) {
+				this.variants = new ArrayList<>();
+			}
+			if (this.variants.isEmpty()) {
+				FoodItemVariant defaultVar = new FoodItemVariant();
+				defaultVar.setVariantName("Regular");
+				defaultVar.setPrice(this.price != null ? this.price : 0.0);
+				defaultVar.setMrp(this.mrp != null ? this.mrp : 0.0);
+				defaultVar.setFoodItem(this);
+				this.variants.add(defaultVar);
+			} else {
+				FoodItemVariant defaultVar = this.variants.get(0);
+				if (this.price != null) defaultVar.setPrice(this.price);
+				if (this.mrp != null) defaultVar.setMrp(this.mrp);
+			}
+		}
 	}
 
 	public String getImageUrl() {
@@ -215,7 +273,7 @@ public class FoodItem {
 		this.lowStockAlertQuantity = lowStockAlertQuantity;
 	}
 
-	@jakarta.persistence.Transient
+	@Transient
 	public Boolean getIsLowStock() {
 		if (stockQuantity != null && lowStockAlertQuantity != null) {
 			return stockQuantity <= lowStockAlertQuantity;

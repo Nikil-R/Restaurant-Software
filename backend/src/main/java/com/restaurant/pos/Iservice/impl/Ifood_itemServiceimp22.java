@@ -1,6 +1,7 @@
 package com.restaurant.pos.Iservice.impl;
 
 import java.util.List;
+import java.util.ArrayList;
 
 import org.modelmapper.ModelMapper;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -19,8 +20,13 @@ import com.restaurant.pos.ResponseDto.FoodItemResponseDto22;
 import com.restaurant.pos.ResponseDto.FoodItemResponseWithMessDto;
 import com.restaurant.pos.entity.Category;
 import com.restaurant.pos.entity.FoodItem;
+import com.restaurant.pos.entity.FoodItemVariant;
+import com.restaurant.pos.ResponseDto.FoodItemVariantDto;
+import com.restaurant.pos.RequestDto.FoodItemVariantRequestDto;
 import com.restaurant.pos.repository.CategoryRepository;
 import com.restaurant.pos.repository.FoodItemRepository;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.core.type.TypeReference;
 
 @Service
 public class Ifood_itemServiceimp22 implements Ifood_itemService22 {
@@ -29,14 +35,16 @@ public class Ifood_itemServiceimp22 implements Ifood_itemService22 {
 	private CategoryRepository categoryRepo;
 	private ModelMapper modelMapper;
 	private S3Service s3Service;
+	private ObjectMapper objectMapper;
 
 	@Autowired
 	public Ifood_itemServiceimp22(FoodItemRepository foodItemRepo, CategoryRepository categoryRepo,
-			ModelMapper modelMapper, S3Service s3Service) {
+			ModelMapper modelMapper, S3Service s3Service, ObjectMapper objectMapper) {
 		this.foodItemRepo = foodItemRepo;
 		this.categoryRepo = categoryRepo;
 		this.modelMapper = modelMapper;
 		this.s3Service = s3Service;
+		this.objectMapper = objectMapper;
 	}
 
 	@Override
@@ -50,11 +58,13 @@ public class Ifood_itemServiceimp22 implements Ifood_itemService22 {
 		if (foodItemDto.getName() == null || foodItemDto.getName().isBlank()) {
 			throw new FoodItemMissingFieldException("Food item name is required.");
 		}
-		if (foodItemDto.getPrice() == null) {
-			throw new FoodItemMissingFieldException("Price is required for the food item.");
-		}
-		if (foodItemDto.getMrp() == null) {
-			throw new FoodItemMissingFieldException("MRP is required for the food item.");
+		if (foodItemDto.getVariantsJson() == null || foodItemDto.getVariantsJson().isBlank()) {
+			if (foodItemDto.getPrice() == null) {
+				throw new FoodItemMissingFieldException("Price is required for the food item.");
+			}
+			if (foodItemDto.getMrp() == null) {
+				throw new FoodItemMissingFieldException("MRP is required for the food item.");
+			}
 		}
 		if (foodItemDto.getType() == null) {
 			throw new FoodItemMissingFieldException("Food item type is required (e.g. VEG, NON_VEG).");
@@ -96,6 +106,30 @@ public class Ifood_itemServiceimp22 implements Ifood_itemService22 {
 		String imageUrl = s3Service.uploadFile(foodItemDto.getImageFile());
 		foodItem_entity.setImageUrl(imageUrl);
 
+		// Handle variantsJson if present (Option B)
+		if (foodItemDto.getVariantsJson() != null && !foodItemDto.getVariantsJson().isBlank()) {
+			try {
+				List<FoodItemVariantRequestDto> reqVariants = objectMapper.readValue(
+						foodItemDto.getVariantsJson(),
+						new TypeReference<List<FoodItemVariantRequestDto>>() {}
+				);
+				
+				// Clear any auto-generated variant from ModelMapper setter mapping
+				foodItem_entity.getVariants().clear();
+
+				for (FoodItemVariantRequestDto reqVar : reqVariants) {
+					FoodItemVariant v = new FoodItemVariant();
+					v.setVariantName(reqVar.getVariantName());
+					v.setPrice(reqVar.getPrice() != null ? reqVar.getPrice() : 0.0);
+					v.setMrp(reqVar.getMrp() != null ? reqVar.getMrp() : 0.0);
+					v.setFoodItem(foodItem_entity);
+					foodItem_entity.getVariants().add(v);
+				}
+			} catch (Exception e) {
+				throw new FoodItemMissingFieldException("Invalid variants JSON format: " + e.getMessage());
+			}
+		}
+
 		foodItemRepo.save(foodItem_entity);
 
 		FoodItemResponseWithMessDto foodItemResponseWithMessDto = modelMapper.map(foodItem_entity,
@@ -136,6 +170,13 @@ public class Ifood_itemServiceimp22 implements Ifood_itemService22 {
 			categoryDto.setCategoryName(food.getCategory().getName());
 			dto.setCategory(categoryDto);
 
+			// Map variants
+			if (food.getVariants() != null) {
+				dto.setVariants(food.getVariants().stream()
+						.map(v -> new FoodItemVariantDto(v.getVariantId(), v.getVariantName(), v.getPrice(), v.getMrp()))
+						.toList());
+			}
+
 			return dto;
 		}).toList();
 
@@ -154,6 +195,13 @@ public class Ifood_itemServiceimp22 implements Ifood_itemService22 {
 				.orElseThrow(() -> new FoodItemNotFoundException("food-item not found with id: " + id));
 
 		FoodItemResponseDto22 foodItemResponseDto22 = modelMapper.map(foodItemEntity, FoodItemResponseDto22.class);
+		
+		if (foodItemEntity.getVariants() != null) {
+			foodItemResponseDto22.setVariants(foodItemEntity.getVariants().stream()
+					.map(v -> new FoodItemVariantDto(v.getVariantId(), v.getVariantName(), v.getPrice(), v.getMrp()))
+					.toList());
+		}
+
 		foodItemResponseDto22.setMessage("food-item is found successfully");
 		foodItemResponseDto22.setStatusCode(200);
 		return foodItemResponseDto22;
@@ -249,6 +297,67 @@ public class Ifood_itemServiceimp22 implements Ifood_itemService22 {
 			}
 			foodEntity.setImageUrl(null);
 			clearedImage = true;
+		}
+
+		// Handle variantsJson in update (Option B)
+		if (foodItemDto.getVariantsJson() != null && !foodItemDto.getVariantsJson().isBlank()) {
+			try {
+				List<FoodItemVariantRequestDto> reqVariants = objectMapper.readValue(
+						foodItemDto.getVariantsJson(),
+						new TypeReference<List<FoodItemVariantRequestDto>>() {}
+				);
+
+				List<FoodItemVariant> existingVariants = foodEntity.getVariants();
+				List<FoodItemVariant> updatedVariantsList = new ArrayList<>();
+
+				for (FoodItemVariantRequestDto reqVar : reqVariants) {
+					FoodItemVariant matched = null;
+
+					// 1. Match by ID if provided
+					if (reqVar.getVariantId() != null) {
+						matched = existingVariants.stream()
+								.filter(v -> reqVar.getVariantId().equals(v.getVariantId()))
+								.findFirst()
+								.orElse(null);
+					}
+
+					// 2. Match by variantName case-insensitively if not matched by ID
+					if (matched == null && reqVar.getVariantName() != null) {
+						matched = existingVariants.stream()
+								.filter(v -> reqVar.getVariantName().equalsIgnoreCase(v.getVariantName()))
+								.findFirst()
+								.orElse(null);
+					}
+
+					if (matched != null) {
+						// Update fields in place
+						matched.setVariantName(reqVar.getVariantName());
+						matched.setPrice(reqVar.getPrice() != null ? reqVar.getPrice() : 0.0);
+						matched.setMrp(reqVar.getMrp() != null ? reqVar.getMrp() : 0.0);
+						updatedVariantsList.add(matched);
+					} else {
+						// Create new variant
+						FoodItemVariant v = new FoodItemVariant();
+						v.setVariantName(reqVar.getVariantName());
+						v.setPrice(reqVar.getPrice() != null ? reqVar.getPrice() : 0.0);
+						v.setMrp(reqVar.getMrp() != null ? reqVar.getMrp() : 0.0);
+						v.setFoodItem(foodEntity);
+						updatedVariantsList.add(v);
+					}
+				}
+
+				// Safely keep only the variants present in the request
+				existingVariants.retainAll(updatedVariantsList);
+
+				// Add the newly created/updated ones that are not already in the collection
+				for (FoodItemVariant v : updatedVariantsList) {
+					if (!existingVariants.contains(v)) {
+						existingVariants.add(v);
+					}
+				}
+			} catch (Exception e) {
+				throw new FoodItemMissingFieldException("Invalid variants JSON format: " + e.getMessage());
+			}
 		}
 
 		foodItemRepo.save(foodEntity);

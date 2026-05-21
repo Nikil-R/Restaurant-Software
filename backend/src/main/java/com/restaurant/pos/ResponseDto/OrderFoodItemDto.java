@@ -3,6 +3,8 @@ package com.restaurant.pos.ResponseDto;
 public class OrderFoodItemDto {
     private Integer foodItemId;
     private String foodName;
+    private Integer variantId;
+    private String variantName;
     private Double foodItemPrice;
     private Integer quantity;
     private Double total;
@@ -45,5 +47,21 @@ public class OrderFoodItemDto {
 
     public void setTotal(Double total) {
         this.total = total;
+    }
+
+    public Integer getVariantId() {
+        return variantId;
+    }
+
+    public void setVariantId(Integer variantId) {
+        this.variantId = variantId;
+    }
+
+    public String getVariantName() {
+        return variantName;
+    }
+
+    public void setVariantName(String variantName) {
+        this.variantName = variantName;
     }
 }

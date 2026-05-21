@@ -132,4 +132,13 @@ public class FoodItemRequestDto {
 		this.lowStockAlertQuantity = lowStockAlertQuantity;
 	}
 
+	private String variantsJson;
+
+	public String getVariantsJson() {
+		return variantsJson;
+	}
+
+	public void setVariantsJson(String variantsJson) {
+		this.variantsJson = variantsJson;
+	}
 }
