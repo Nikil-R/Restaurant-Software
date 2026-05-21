@@ -184,6 +184,12 @@ public class GobalException {
 		return new ResponseEntity<>(response, HttpStatus.UNAUTHORIZED);
 	}
 
+	@ExceptionHandler(UnauthorizedSuperAdminAccessException.class)
+	public ResponseEntity<com.restaurant.pos.RequestDto.MessageResponse> handleUnauthorizedSuperAdminAccessException(UnauthorizedSuperAdminAccessException ex) {
+		com.restaurant.pos.RequestDto.MessageResponse response = new com.restaurant.pos.RequestDto.MessageResponse(401, ex.getMessage());
+		return new ResponseEntity<>(response, HttpStatus.UNAUTHORIZED);
+	}
+
 	@ExceptionHandler(InvalidOldPasswordException.class)
 	public ResponseEntity<com.restaurant.pos.RequestDto.MessageResponse> handleInvalidOldPasswordException(InvalidOldPasswordException ex) {
 		com.restaurant.pos.RequestDto.MessageResponse response = new com.restaurant.pos.RequestDto.MessageResponse(400, ex.getMessage());

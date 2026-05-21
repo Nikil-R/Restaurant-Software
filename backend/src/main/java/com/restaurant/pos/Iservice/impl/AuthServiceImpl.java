@@ -33,7 +33,9 @@ import com.restaurant.pos.security.UserDetailsImpl;
 import com.restaurant.pos.CustomException.InvalidLoginException;
 import com.restaurant.pos.CustomException.InvalidOldPasswordException;
 import com.restaurant.pos.CustomException.EmailAlreadyExistsException;
+import com.restaurant.pos.CustomException.UnauthorizedSuperAdminAccessException;
 import com.restaurant.pos.RequestDto.ChangePasswordRequestDto;
+import java.util.Optional;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.transaction.Transactional;
@@ -129,6 +131,33 @@ public class AuthServiceImpl implements AuthService {
 		return new JwtResponse(jwt, name, roleName, avatarUrl, initials);
 	}
 
+	@Transactional
+	@Override
+	public JwtResponse authenticateSuperAdmin(LoginRequest loginRequest) {
+		String identifier = loginRequest.getIdentifier();
+
+		// Check if the identifier belongs to a Staff member
+		boolean staffExists = staffRepo.findByEmailOrPhoneNumber(identifier, identifier).isPresent();
+		if (staffExists) {
+			throw new UnauthorizedSuperAdminAccessException("You don't have access to the super admin side.");
+		}
+
+		// Check if the identifier belongs to a SignUpUser (Admin) and verify they are not a SuperAdmin
+		Optional<SignUpUser> userOpt = userRepo.findByEmailOrPhone(identifier);
+		if (userOpt.isPresent()) {
+			SignUpUser user = userOpt.get();
+			if (user.getRole() != Role.SUPER_ADMIN) {
+				throw new UnauthorizedSuperAdminAccessException("You don't have access to the super admin side.");
+			}
+		}
+
+		JwtResponse response = authenticateUser(loginRequest);
+		if (!Role.SUPER_ADMIN.name().equals(response.getRole())) {
+			throw new UnauthorizedSuperAdminAccessException("You don't have access to the super admin side.");
+		}
+		return response;
+	}
+
 	private boolean isShiftActive(Staff staff) {
 		// Admin and SuperAdmin can login anytime
 		if (staff.getRole() == Role.ADMIN || staff.getRole() == Role.SUPER_ADMIN) {
@@ -198,6 +227,25 @@ public class AuthServiceImpl implements AuthService {
 		user.setPhone(signUpRequest.getPhone());
 		user.setPassword(encoder.encode(signUpRequest.getPassword()));
 		user.setRole(Role.ADMIN);
+
+		iSignUpUserService.save(user);
+
+		return new MessageResponse(200, "Register succesfully");
+	}
+
+	@Override
+	public MessageResponse registerSuperAdmin(SignupRequestDto signUpRequest) {
+		if (iSignUpUserService.existsByEmail(signUpRequest.getEmail())) {
+			throw new EmailAlreadyExistsException("Error: Email is already in use!");
+		}
+
+		// Create new user's account with SuperAdmin role
+		SignUpUser user = new SignUpUser();
+		user.setName(signUpRequest.getName());
+		user.setEmail(signUpRequest.getEmail());
+		user.setPhone(signUpRequest.getPhone());
+		user.setPassword(encoder.encode(signUpRequest.getPassword()));
+		user.setRole(Role.SUPER_ADMIN);
 
 		iSignUpUserService.save(user);
 

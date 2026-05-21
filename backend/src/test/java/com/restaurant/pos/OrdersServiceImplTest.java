@@ -1,9 +1,11 @@
 package com.restaurant.pos;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.verify;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -18,12 +20,17 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.modelmapper.ModelMapper;
 
 import com.restaurant.pos.CustomException.OutOfStockException;
+import com.restaurant.pos.Enum.OrderStatus;
 import com.restaurant.pos.Enum.OrderType;
 import com.restaurant.pos.Enum.PaymentMethod;
 import com.restaurant.pos.Iservice.impl.OrdersServiceImpl;
 import com.restaurant.pos.RequestDto.OrderItemRequestDto;
+import com.restaurant.pos.RequestDto.OrderStatusUpdateDto;
 import com.restaurant.pos.RequestDto.OrdersRequestDto;
+import com.restaurant.pos.ResponseDto.OrdersMessResponseDto;
 import com.restaurant.pos.entity.FoodItem;
+import com.restaurant.pos.entity.OrderItem;
+import com.restaurant.pos.entity.Orders;
 import com.restaurant.pos.repository.DineIn_Repository;
 import com.restaurant.pos.repository.FoodItemRepository;
 import com.restaurant.pos.repository.FoodItemVariantRepository;
@@ -53,6 +60,8 @@ public class OrdersServiceImplTest {
 	public void setUp() {
 		// Mock dependency injection completed by @InjectMocks
 	}
+
+	// ── Out-of-Stock Tests ─────────────────────────────────────────────────
 
 	@Test
 	public void testCreateOrder_OutOfStockException_AlreadyZero() {
@@ -118,5 +127,121 @@ public class OrdersServiceImplTest {
 
 		assertTrue(exception.getMessage().contains("OUT OF STOCK"));
 		assertTrue(exception.getMessage().contains("Chicken Pizza"));
+	}
+
+	// ── Status Transition Tests ────────────────────────────────────────────
+
+	@Test
+	public void testUpdateOrderStatus_AcceptedToPreparing() {
+		Orders order = new Orders();
+		order.setOrderId(1);
+		order.setStatus(OrderStatus.ACCEPTED);
+
+		when(ordersRepo.findById(1)).thenReturn(Optional.of(order));
+
+		OrderStatusUpdateDto dto = new OrderStatusUpdateDto();
+		dto.setStatus(OrderStatus.PREPARING);
+
+		OrdersMessResponseDto response = ordersService.updateOrderStatus(1, dto);
+
+		assertEquals(OrderStatus.PREPARING, order.getStatus());
+		assertEquals(200, response.getStatusCode());
+	}
+
+	@Test
+	public void testUpdateOrderStatus_AcceptedToCancel_RestoresStock() {
+		FoodItem food = new FoodItem();
+		food.setFoodItemId(1);
+		food.setName("Idli");
+		food.setStockQuantity(8.0); // stock after deduction during order creation
+
+		OrderItem orderItem = new OrderItem();
+		orderItem.setFoodItem(food);
+		orderItem.setQuantity(2); // 2 were ordered
+
+		Orders order = new Orders();
+		order.setOrderId(1);
+		order.setStatus(OrderStatus.ACCEPTED);
+		order.setOrderItems(List.of(orderItem));
+
+		when(ordersRepo.findById(1)).thenReturn(Optional.of(order));
+
+		OrderStatusUpdateDto dto = new OrderStatusUpdateDto();
+		dto.setStatus(OrderStatus.CANCEL);
+
+		OrdersMessResponseDto response = ordersService.updateOrderStatus(1, dto);
+
+		// Stock should be restored: 8 + 2 = 10
+		assertEquals(10.0, food.getStockQuantity());
+		assertEquals(OrderStatus.CANCEL, order.getStatus());
+		assertEquals(200, response.getStatusCode());
+	}
+
+	@Test
+	public void testUpdateOrderStatus_PreparingToReady() {
+		Orders order = new Orders();
+		order.setOrderId(1);
+		order.setStatus(OrderStatus.PREPARING);
+
+		when(ordersRepo.findById(1)).thenReturn(Optional.of(order));
+
+		OrderStatusUpdateDto dto = new OrderStatusUpdateDto();
+		dto.setStatus(OrderStatus.READY);
+
+		ordersService.updateOrderStatus(1, dto);
+
+		assertEquals(OrderStatus.READY, order.getStatus());
+	}
+
+	@Test
+	public void testUpdateOrderStatus_ReadyToServed() {
+		Orders order = new Orders();
+		order.setOrderId(1);
+		order.setStatus(OrderStatus.READY);
+
+		when(ordersRepo.findById(1)).thenReturn(Optional.of(order));
+
+		OrderStatusUpdateDto dto = new OrderStatusUpdateDto();
+		dto.setStatus(OrderStatus.SERVED);
+
+		ordersService.updateOrderStatus(1, dto);
+
+		assertEquals(OrderStatus.SERVED, order.getStatus());
+	}
+
+	@Test
+	public void testUpdateOrderStatus_InvalidTransition_AcceptedToServed() {
+		Orders order = new Orders();
+		order.setOrderId(1);
+		order.setStatus(OrderStatus.ACCEPTED);
+
+		when(ordersRepo.findById(1)).thenReturn(Optional.of(order));
+
+		OrderStatusUpdateDto dto = new OrderStatusUpdateDto();
+		dto.setStatus(OrderStatus.SERVED);
+
+		RuntimeException exception = assertThrows(RuntimeException.class, () -> {
+			ordersService.updateOrderStatus(1, dto);
+		});
+
+		assertTrue(exception.getMessage().contains("Invalid status transition"));
+	}
+
+	@Test
+	public void testUpdateOrderStatus_InvalidTransition_ReadyToPreparing() {
+		Orders order = new Orders();
+		order.setOrderId(1);
+		order.setStatus(OrderStatus.READY);
+
+		when(ordersRepo.findById(1)).thenReturn(Optional.of(order));
+
+		OrderStatusUpdateDto dto = new OrderStatusUpdateDto();
+		dto.setStatus(OrderStatus.PREPARING);
+
+		RuntimeException exception = assertThrows(RuntimeException.class, () -> {
+			ordersService.updateOrderStatus(1, dto);
+		});
+
+		assertTrue(exception.getMessage().contains("Invalid status transition"));
 	}
 }
