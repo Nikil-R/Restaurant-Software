@@ -10,6 +10,7 @@ import jakarta.servlet.http.HttpServletRequest;
 public interface AuthService {
     JwtResponse authenticateUser(LoginRequest loginRequest);
     MessageResponse registerUser(SignupRequestDto signUpRequest);
+    MessageResponse registerSuperAdmin(SignupRequestDto signUpRequest);
     MessageResponse logoutUser(HttpServletRequest request);
     MessageResponse changePassword(com.restaurant.pos.RequestDto.ChangePasswordRequestDto request);
 }

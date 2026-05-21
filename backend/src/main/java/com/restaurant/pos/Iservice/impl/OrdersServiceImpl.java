@@ -21,6 +21,7 @@ import com.restaurant.pos.Enum.DiscountType;
 import com.restaurant.pos.Enum.OrderType;
 import com.restaurant.pos.Iservice.IOrdersService;
 import com.restaurant.pos.RequestDto.OrderItemRequestDto;
+import com.restaurant.pos.RequestDto.OrderStatusUpdateDto;
 import com.restaurant.pos.RequestDto.OrdersRequestDto;
 import com.restaurant.pos.ResponseDto.OrderFoodItemDto;
 import com.restaurant.pos.ResponseDto.OrderResponseDto;
@@ -40,6 +41,8 @@ import com.restaurant.pos.entity.FoodItemVariant;
 import com.restaurant.pos.repository.FoodItemVariantRepository;
 import com.restaurant.pos.Enum.PaymentMethod;
 import com.restaurant.pos.Enum.OrderStatus;
+import java.util.Map;
+import java.util.Set;
 import org.springframework.beans.factory.annotation.Value;
 
 @Service
@@ -284,8 +287,8 @@ public class OrdersServiceImpl implements IOrdersService {
 			order.setPayments(orderPayments);
 			order.setStatus(OrderStatus.PAID); // Automatically mark as PAID for split
 		} else {
-			// For non-split payments, use the status provided in the request
-			order.setStatus(orderRequestDto.getOrderStatus());
+			// Backend enforces ACCEPTED as the initial status — never trust client value
+			order.setStatus(OrderStatus.ACCEPTED);
 		}
 
 		ordersRepo.save(order);
@@ -409,4 +412,60 @@ public class OrdersServiceImpl implements IOrdersService {
 		return response;
 	}
 
+	// ── Valid status transitions ─────────────────────────────────────────
+	private static final Map<OrderStatus, Set<OrderStatus>> VALID_TRANSITIONS = Map.of(
+		OrderStatus.ACCEPTED, Set.of(OrderStatus.PREPARING, OrderStatus.CANCEL),
+		OrderStatus.PREPARING, Set.of(OrderStatus.READY, OrderStatus.CANCEL),
+		OrderStatus.READY, Set.of(OrderStatus.SERVED)
+	);
+
+	@Override
+	@Transactional
+	public OrdersMessResponseDto updateOrderStatus(Integer orderId, OrderStatusUpdateDto statusDto) {
+		Orders order = ordersRepo.findById(orderId)
+				.orElseThrow(() -> new RuntimeException("Order not found with ID: " + orderId));
+
+		OrderStatus currentStatus = order.getStatus();
+		OrderStatus newStatus = statusDto.getStatus();
+
+		if (newStatus == null) {
+			throw new RuntimeException("New status is required.");
+		}
+
+		// Validate transition
+		Set<OrderStatus> allowedNext = VALID_TRANSITIONS.get(currentStatus);
+		if (allowedNext == null || !allowedNext.contains(newStatus)) {
+			throw new RuntimeException("Invalid status transition: " + currentStatus + " -> " + newStatus
+					+ ". Allowed transitions from " + currentStatus + ": "
+					+ (allowedNext != null ? allowedNext : "none"));
+		}
+
+		// Restore stock when order is cancelled/rejected
+		if (newStatus == OrderStatus.CANCEL) {
+			List<OrderItem> orderItems = order.getOrderItems();
+			if (orderItems != null && !orderItems.isEmpty()) {
+				List<FoodItem> itemsToRestore = new ArrayList<>();
+				for (OrderItem item : orderItems) {
+					FoodItem foodItem = item.getFoodItem();
+					if (foodItem != null && foodItem.getStockQuantity() != null) {
+						foodItem.setStockQuantity(foodItem.getStockQuantity() + item.getQuantity());
+						itemsToRestore.add(foodItem);
+					}
+				}
+				if (!itemsToRestore.isEmpty()) {
+					foodItemRepo.saveAll(itemsToRestore);
+				}
+			}
+		}
+
+		order.setStatus(newStatus);
+		ordersRepo.save(order);
+
+		OrdersMessResponseDto response = new OrdersMessResponseDto();
+		response.setMessage("Order status updated: " + currentStatus + " -> " + newStatus);
+		response.setStatusCode(200);
+		return response;
+	}
+
 }
+

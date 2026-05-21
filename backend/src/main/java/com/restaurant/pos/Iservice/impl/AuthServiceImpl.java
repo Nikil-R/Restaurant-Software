@@ -204,6 +204,25 @@ public class AuthServiceImpl implements AuthService {
 		return new MessageResponse(200, "Register succesfully");
 	}
 
+	@Override
+	public MessageResponse registerSuperAdmin(SignupRequestDto signUpRequest) {
+		if (iSignUpUserService.existsByEmail(signUpRequest.getEmail())) {
+			throw new EmailAlreadyExistsException("Error: Email is already in use!");
+		}
+
+		// Create new user's account with SuperAdmin role
+		SignUpUser user = new SignUpUser();
+		user.setName(signUpRequest.getName());
+		user.setEmail(signUpRequest.getEmail());
+		user.setPhone(signUpRequest.getPhone());
+		user.setPassword(encoder.encode(signUpRequest.getPassword()));
+		user.setRole(Role.SUPER_ADMIN);
+
+		iSignUpUserService.save(user);
+
+		return new MessageResponse(200, "Register succesfully");
+	}
+
 	public MessageResponse changePassword(ChangePasswordRequestDto request) {
 		Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
 		if (authentication == null || !(authentication.getPrincipal() instanceof UserDetailsImpl)) {
