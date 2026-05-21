@@ -304,6 +304,14 @@ public class GobalException {
 		return new ResponseEntity<OrdersMessResponseDto>(response, HttpStatus.BAD_REQUEST);
 	}
 
+	@ExceptionHandler(OrderProcessingException.class)
+	public ResponseEntity<OrdersMessResponseDto> handleOrderProcessingException(OrderProcessingException ex) {
+		OrdersMessResponseDto response = new OrdersMessResponseDto();
+		response.setMessage(ex.getMessage());
+		response.setStatusCode(400);
+		return new ResponseEntity<OrdersMessResponseDto>(response, HttpStatus.BAD_REQUEST);
+	}
+
 	@ExceptionHandler(DataIntegrityViolationException.class)
 	public ResponseEntity<OrdersMessResponseDto> handleDataIntegrityViolationException(DataIntegrityViolationException ex) {
 		OrdersMessResponseDto response = new OrdersMessResponseDto();

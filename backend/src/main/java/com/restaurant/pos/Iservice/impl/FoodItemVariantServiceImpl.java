@@ -7,6 +7,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.restaurant.pos.CustomException.FoodItemNotFoundException;
 import com.restaurant.pos.Iservice.IFoodItemVariantService;
 import com.restaurant.pos.RequestDto.FoodItemVariantRequestDto;
+import com.restaurant.pos.RequestDto.FoodItemVariantUpdateDto;
 import com.restaurant.pos.ResponseDto.FoodItemVariantDto;
 import com.restaurant.pos.entity.FoodItem;
 import com.restaurant.pos.entity.FoodItemVariant;
@@ -32,23 +33,37 @@ public class FoodItemVariantServiceImpl implements IFoodItemVariantService {
 				.orElseThrow(() -> new FoodItemNotFoundException("Food item not found with id: " + foodItemId));
 
 		FoodItemVariant variant = new FoodItemVariant();
-		variant.setVariantName(request.getVariantName());
+		variant.setPropertyType(request.getPropertyType());
+		variant.setVariantValue(request.getVariantValue());
 		variant.setPrice(request.getPrice() != null ? request.getPrice() : 0.0);
 		variant.setMrp(request.getMrp() != null ? request.getMrp() : 0.0);
+		variant.setIsActive(request.getIsActive() != null ? request.getIsActive() : true);
 		variant.setFoodItem(foodItem);
 
 		FoodItemVariant saved = foodItemVariantRepo.save(variant);
-		return new FoodItemVariantDto(saved.getVariantId(), saved.getVariantName(), saved.getPrice(), saved.getMrp());
+		return new FoodItemVariantDto(
+				saved.getId(),
+				saved.getPropertyType(),
+				saved.getVariantValue(),
+				saved.getPrice(),
+				saved.getMrp(),
+				saved.getIsActive(),
+				saved.getCreatedAt(),
+				saved.getUpdatedAt()
+		);
 	}
 
 	@Override
 	@Transactional
-	public FoodItemVariantDto updateVariant(Integer variantId, FoodItemVariantRequestDto request) {
+	public FoodItemVariantDto updateVariant(Integer variantId, FoodItemVariantUpdateDto request) {
 		FoodItemVariant variant = foodItemVariantRepo.findById(variantId)
 				.orElseThrow(() -> new FoodItemNotFoundException("Food variant not found with id: " + variantId));
 
-		if (request.getVariantName() != null) {
-			variant.setVariantName(request.getVariantName());
+		if (request.getPropertyType() != null) {
+			variant.setPropertyType(request.getPropertyType());
+		}
+		if (request.getVariantValue() != null) {
+			variant.setVariantValue(request.getVariantValue());
 		}
 		if (request.getPrice() != null) {
 			variant.setPrice(request.getPrice());
@@ -56,9 +71,21 @@ public class FoodItemVariantServiceImpl implements IFoodItemVariantService {
 		if (request.getMrp() != null) {
 			variant.setMrp(request.getMrp());
 		}
+		if (request.getIsActive() != null) {
+			variant.setIsActive(request.getIsActive());
+		}
 
 		FoodItemVariant saved = foodItemVariantRepo.save(variant);
-		return new FoodItemVariantDto(saved.getVariantId(), saved.getVariantName(), saved.getPrice(), saved.getMrp());
+		return new FoodItemVariantDto(
+				saved.getId(),
+				saved.getPropertyType(),
+				saved.getVariantValue(),
+				saved.getPrice(),
+				saved.getMrp(),
+				saved.getIsActive(),
+				saved.getCreatedAt(),
+				saved.getUpdatedAt()
+		);
 	}
 
 	@Override

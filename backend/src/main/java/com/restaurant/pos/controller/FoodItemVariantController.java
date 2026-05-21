@@ -13,7 +13,9 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.restaurant.pos.Iservice.IFoodItemVariantService;
 import com.restaurant.pos.RequestDto.FoodItemVariantRequestDto;
+import com.restaurant.pos.RequestDto.FoodItemVariantUpdateDto;
 import com.restaurant.pos.ResponseDto.FoodItemVariantDto;
+import com.restaurant.pos.ResponseDto.FoodItemVariantResponseMessDto;
 
 @RestController
 @RequestMapping("/api/v1/food-items")
@@ -36,13 +38,14 @@ public class FoodItemVariantController {
 	@PutMapping("/variants/{variantId}")
 	public ResponseEntity<FoodItemVariantDto> updateVariant(
 			@PathVariable Integer variantId,
-			@RequestBody FoodItemVariantRequestDto request) {
+			@RequestBody FoodItemVariantUpdateDto request) {
 		return new ResponseEntity<>(variantService.updateVariant(variantId, request), HttpStatus.OK);
 	}
 
 	@DeleteMapping("/variants/{variantId}")
-	public ResponseEntity<Void> deleteVariant(@PathVariable Integer variantId) {
+	public ResponseEntity<FoodItemVariantResponseMessDto> deleteVariant(@PathVariable Integer variantId) {
 		variantService.deleteVariant(variantId);
-		return new ResponseEntity<>(HttpStatus.NO_CONTENT);
+		FoodItemVariantResponseMessDto response = new FoodItemVariantResponseMessDto("Variant deleted successfully", 200);
+		return new ResponseEntity<>(response, HttpStatus.OK);
 	}
 }

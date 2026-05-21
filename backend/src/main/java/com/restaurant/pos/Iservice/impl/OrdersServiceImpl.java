@@ -17,6 +17,7 @@ import com.restaurant.pos.CustomException.FoodItemNotFoundException;
 import com.restaurant.pos.CustomException.OrderItemNotFoundException;
 import com.restaurant.pos.CustomException.PaymentNotDoneException;
 import com.restaurant.pos.CustomException.OutOfStockException;
+import com.restaurant.pos.CustomException.OrderProcessingException;
 import com.restaurant.pos.Enum.DiscountType;
 import com.restaurant.pos.Enum.OrderType;
 import com.restaurant.pos.Iservice.IOrdersService;
@@ -146,10 +147,11 @@ public class OrdersServiceImpl implements IOrdersService {
 					variantEntity = foodEntity.getVariants().get(0);
 				} else {
 					variantEntity = new FoodItemVariant();
-					variantEntity.setVariantName("Regular");
+					variantEntity.setVariantValue("Regular");
 					variantEntity.setPrice(foodEntity.getPrice());
 					variantEntity.setMrp(foodEntity.getMrp());
 					variantEntity.setFoodItem(foodEntity);
+					variantEntity = foodItemVariantRepo.save(variantEntity);
 				}
 			}
 
@@ -352,8 +354,8 @@ public class OrdersServiceImpl implements IOrdersService {
 				itemDto.setFoodItemId(item.getFoodItem() != null ? item.getFoodItem().getFoodItemId() : null);
 				itemDto.setFoodName(item.getFoodItem() != null ? item.getFoodItem().getName() : "Unknown");
 				if (item.getFoodItemVariant() != null) {
-					itemDto.setVariantId(item.getFoodItemVariant().getVariantId());
-					itemDto.setVariantName(item.getFoodItemVariant().getVariantName());
+					itemDto.setVariantId(item.getFoodItemVariant().getId());
+					itemDto.setVariantName(item.getFoodItemVariant().getVariantValue());
 				}
 				itemDto.setFoodItemPrice(item.getFoodItemPrice());
 				itemDto.setQuantity(item.getQuantity());
@@ -414,7 +416,7 @@ public class OrdersServiceImpl implements IOrdersService {
 
 	// ── Valid status transitions ─────────────────────────────────────────
 	private static final Map<OrderStatus, Set<OrderStatus>> VALID_TRANSITIONS = Map.of(
-		OrderStatus.ACCEPTED, Set.of(OrderStatus.PREPARING, OrderStatus.CANCEL),
+		OrderStatus.ACCEPTED, Set.of(OrderStatus.PREPARING, OrderStatus.CANCEL, OrderStatus.REJECTED),
 		OrderStatus.PREPARING, Set.of(OrderStatus.READY, OrderStatus.CANCEL),
 		OrderStatus.READY, Set.of(OrderStatus.SERVED)
 	);
@@ -432,6 +434,20 @@ public class OrdersServiceImpl implements IOrdersService {
 			throw new RuntimeException("New status is required.");
 		}
 
+		// 1. If currently REJECTED and trying to transition to PREPARING (or any other status), throw custom exception
+		if (currentStatus == OrderStatus.REJECTED) {
+			throw new OrderProcessingException("You cannot process the rejected order to prepare");
+		}
+
+		if (currentStatus == OrderStatus.SERVED) {
+			throw new OrderProcessingException("You cannot change the status of an order that has already been served");
+		}
+
+		// 2. Intercept Reject/Cancel on ACCEPTED status to save it as REJECTED
+		if (currentStatus == OrderStatus.ACCEPTED && (newStatus == OrderStatus.CANCEL || newStatus == OrderStatus.REJECTED)) {
+			newStatus = OrderStatus.REJECTED;
+		}
+
 		// Validate transition
 		Set<OrderStatus> allowedNext = VALID_TRANSITIONS.get(currentStatus);
 		if (allowedNext == null || !allowedNext.contains(newStatus)) {
@@ -441,7 +457,7 @@ public class OrdersServiceImpl implements IOrdersService {
 		}
 
 		// Restore stock when order is cancelled/rejected
-		if (newStatus == OrderStatus.CANCEL) {
+		if (newStatus == OrderStatus.CANCEL || newStatus == OrderStatus.REJECTED) {
 			List<OrderItem> orderItems = order.getOrderItems();
 			if (orderItems != null && !orderItems.isEmpty()) {
 				List<FoodItem> itemsToRestore = new ArrayList<>();

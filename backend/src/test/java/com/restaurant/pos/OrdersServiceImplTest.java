@@ -20,6 +20,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.modelmapper.ModelMapper;
 
 import com.restaurant.pos.CustomException.OutOfStockException;
+import com.restaurant.pos.CustomException.OrderProcessingException;
 import com.restaurant.pos.Enum.OrderStatus;
 import com.restaurant.pos.Enum.OrderType;
 import com.restaurant.pos.Enum.PaymentMethod;
@@ -173,7 +174,7 @@ public class OrdersServiceImplTest {
 
 		// Stock should be restored: 8 + 2 = 10
 		assertEquals(10.0, food.getStockQuantity());
-		assertEquals(OrderStatus.CANCEL, order.getStatus());
+		assertEquals(OrderStatus.REJECTED, order.getStatus());
 		assertEquals(200, response.getStatusCode());
 	}
 
@@ -243,5 +244,23 @@ public class OrdersServiceImplTest {
 		});
 
 		assertTrue(exception.getMessage().contains("Invalid status transition"));
+	}
+
+	@Test
+	public void testUpdateOrderStatus_RejectedToPreparing_ThrowsOrderProcessingException() {
+		Orders order = new Orders();
+		order.setOrderId(1);
+		order.setStatus(OrderStatus.REJECTED);
+
+		when(ordersRepo.findById(1)).thenReturn(Optional.of(order));
+
+		OrderStatusUpdateDto dto = new OrderStatusUpdateDto();
+		dto.setStatus(OrderStatus.PREPARING);
+
+		OrderProcessingException exception = assertThrows(OrderProcessingException.class, () -> {
+			ordersService.updateOrderStatus(1, dto);
+		});
+
+		assertEquals("You cannot process the rejected order to prepare", exception.getMessage());
 	}
 }

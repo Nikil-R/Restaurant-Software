@@ -62,8 +62,8 @@ public class Ifood_itemServiceimp22Test {
 
 		List<FoodItemVariant> variants = new ArrayList<>();
 		FoodItemVariant variant1 = new FoodItemVariant();
-		variant1.setVariantId(10);
-		variant1.setVariantName("Small");
+		variant1.setId(10);
+		variant1.setVariantValue("Small");
 		variant1.setPrice(80.0);
 		variant1.setMrp(80.0);
 		variant1.setFoodItem(existingFoodItem);
@@ -86,7 +86,7 @@ public class Ifood_itemServiceimp22Test {
 		requestDto.setAvailableDineIn(true);
 		
 		// Send the same variant name but with updated price
-		requestDto.setVariantsJson("[{\"variantId\":10,\"variantName\":\"Small\",\"price\":90.0,\"mrp\":90.0}]");
+		requestDto.setVariantsJson("[{\"id\":10,\"variantValue\":\"Small\",\"price\":90.0,\"mrp\":90.0}]");
 
 		when(foodItemRepo.findById(3)).thenReturn(Optional.of(existingFoodItem));
 		when(categoryRepo.findById(1)).thenReturn(Optional.of(category));
@@ -101,8 +101,8 @@ public class Ifood_itemServiceimp22Test {
 		FoodItemVariant updatedVar = existingFoodItem.getVariants().get(0);
 		
 		// Verify it updated the existing instance in place (retaining variantId 10)
-		assertEquals(10, updatedVar.getVariantId());
-		assertEquals("Small", updatedVar.getVariantName());
+		assertEquals(10, updatedVar.getId());
+		assertEquals("Small", updatedVar.getVariantValue());
 		assertEquals(90.0, updatedVar.getPrice());
 		assertEquals(90.0, updatedVar.getMrp());
 	}

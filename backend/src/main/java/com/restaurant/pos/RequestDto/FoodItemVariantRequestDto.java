@@ -1,25 +1,26 @@
 package com.restaurant.pos.RequestDto;
 
 public class FoodItemVariantRequestDto {
-	private Integer variantId;
-	private String variantName;
+	private String propertyType;
+	private String variantValue;
 	private Double price;
 	private Double mrp;
+	private Boolean isActive = true;
 
-	public Integer getVariantId() {
-		return variantId;
+	public String getPropertyType() {
+		return propertyType;
 	}
 
-	public void setVariantId(Integer variantId) {
-		this.variantId = variantId;
+	public void setPropertyType(String propertyType) {
+		this.propertyType = propertyType;
 	}
 
-	public String getVariantName() {
-		return variantName;
+	public String getVariantValue() {
+		return variantValue;
 	}
 
-	public void setVariantName(String variantName) {
-		this.variantName = variantName;
+	public void setVariantValue(String variantValue) {
+		this.variantValue = variantValue;
 	}
 
 	public Double getPrice() {
@@ -38,15 +39,24 @@ public class FoodItemVariantRequestDto {
 		this.mrp = mrp;
 	}
 
+	public Boolean getIsActive() {
+		return isActive;
+	}
+
+	public void setIsActive(Boolean isActive) {
+		this.isActive = isActive;
+	}
+
 	public FoodItemVariantRequestDto() {
 		super();
 	}
 
-	public FoodItemVariantRequestDto(Integer variantId, String variantName, Double price, Double mrp) {
+	public FoodItemVariantRequestDto(String propertyType, String variantValue, Double price, Double mrp, Boolean isActive) {
 		super();
-		this.variantId = variantId;
-		this.variantName = variantName;
+		this.propertyType = propertyType;
+		this.variantValue = variantValue;
 		this.price = price;
 		this.mrp = mrp;
+		this.isActive = isActive;
 	}
 }

@@ -196,7 +196,7 @@ public class FoodItem {
 			}
 			if (this.variants.isEmpty()) {
 				FoodItemVariant defaultVar = new FoodItemVariant();
-				defaultVar.setVariantName("Regular");
+				defaultVar.setVariantValue("Regular");
 				defaultVar.setPrice(this.price != null ? this.price : 0.0);
 				defaultVar.setMrp(this.mrp != null ? this.mrp : 0.0);
 				defaultVar.setFoodItem(this);
