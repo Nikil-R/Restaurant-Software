@@ -9,15 +9,17 @@ import SubscriptionPlans from './pages/SubscriptionPlans'
 
 const App: React.FC = () => {
   return (
-    <BrowserRouter>
+    <BrowserRouter basename="/superadmin">
       <Routes>
         <Route path="/" element={<Login />} />
+        
         <Route path="/dashboard" element={<DashboardLayout />}>
           <Route index element={<Dashboard />} />
           <Route path="restaurants" element={<Restaurants />} />
           <Route path="payments" element={<Payments />} />
           <Route path="subscription-plans" element={<SubscriptionPlans />} />
         </Route>
+
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </BrowserRouter>
