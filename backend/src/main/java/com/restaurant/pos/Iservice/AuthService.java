@@ -9,6 +9,7 @@ import jakarta.servlet.http.HttpServletRequest;
 
 public interface AuthService {
     JwtResponse authenticateUser(LoginRequest loginRequest);
+    JwtResponse authenticateSuperAdmin(LoginRequest loginRequest);
     MessageResponse registerUser(SignupRequestDto signUpRequest);
     MessageResponse registerSuperAdmin(SignupRequestDto signUpRequest);
     MessageResponse logoutUser(HttpServletRequest request);

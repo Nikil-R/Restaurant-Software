@@ -25,7 +25,7 @@ public class SuperAdminAuthController {
 
 	@PostMapping("/login")
     public ResponseEntity<?> authenticateUser(@Valid @RequestBody LoginRequest loginRequest) {
-        return ResponseEntity.ok(authService.authenticateUser(loginRequest));
+        return ResponseEntity.ok(authService.authenticateSuperAdmin(loginRequest));
     }
 
 	@PostMapping("/signup")
