@@ -23,6 +23,7 @@ import com.restaurant.pos.entity.FoodItem;
 import com.restaurant.pos.entity.FoodItemVariant;
 import com.restaurant.pos.ResponseDto.FoodItemVariantDto;
 import com.restaurant.pos.RequestDto.FoodItemVariantRequestDto;
+import com.restaurant.pos.RequestDto.FoodItemVariantUpdateDto;
 import com.restaurant.pos.repository.CategoryRepository;
 import com.restaurant.pos.repository.FoodItemRepository;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -119,7 +120,9 @@ public class Ifood_itemServiceimp22 implements Ifood_itemService22 {
 
 				for (FoodItemVariantRequestDto reqVar : reqVariants) {
 					FoodItemVariant v = new FoodItemVariant();
-					v.setVariantName(reqVar.getVariantName());
+					v.setVariantValue(reqVar.getVariantValue());
+					v.setPropertyType(reqVar.getPropertyType());
+					v.setIsActive(reqVar.getIsActive() != null ? reqVar.getIsActive() : true);
 					v.setPrice(reqVar.getPrice() != null ? reqVar.getPrice() : 0.0);
 					v.setMrp(reqVar.getMrp() != null ? reqVar.getMrp() : 0.0);
 					v.setFoodItem(foodItem_entity);
@@ -173,7 +176,16 @@ public class Ifood_itemServiceimp22 implements Ifood_itemService22 {
 			// Map variants
 			if (food.getVariants() != null) {
 				dto.setVariants(food.getVariants().stream()
-						.map(v -> new FoodItemVariantDto(v.getVariantId(), v.getVariantName(), v.getPrice(), v.getMrp()))
+						.map(v -> new FoodItemVariantDto(
+								v.getId(),
+								v.getPropertyType(),
+								v.getVariantValue(),
+								v.getPrice(),
+								v.getMrp(),
+								v.getIsActive(),
+								v.getCreatedAt(),
+								v.getUpdatedAt()
+						))
 						.toList());
 			}
 
@@ -198,7 +210,16 @@ public class Ifood_itemServiceimp22 implements Ifood_itemService22 {
 		
 		if (foodItemEntity.getVariants() != null) {
 			foodItemResponseDto22.setVariants(foodItemEntity.getVariants().stream()
-					.map(v -> new FoodItemVariantDto(v.getVariantId(), v.getVariantName(), v.getPrice(), v.getMrp()))
+					.map(v -> new FoodItemVariantDto(
+							v.getId(),
+							v.getPropertyType(),
+							v.getVariantValue(),
+							v.getPrice(),
+							v.getMrp(),
+							v.getIsActive(),
+							v.getCreatedAt(),
+							v.getUpdatedAt()
+					))
 					.toList());
 		}
 
@@ -302,43 +323,49 @@ public class Ifood_itemServiceimp22 implements Ifood_itemService22 {
 		// Handle variantsJson in update (Option B)
 		if (foodItemDto.getVariantsJson() != null && !foodItemDto.getVariantsJson().isBlank()) {
 			try {
-				List<FoodItemVariantRequestDto> reqVariants = objectMapper.readValue(
+				List<FoodItemVariantUpdateDto> reqVariants = objectMapper.readValue(
 						foodItemDto.getVariantsJson(),
-						new TypeReference<List<FoodItemVariantRequestDto>>() {}
+						new TypeReference<List<FoodItemVariantUpdateDto>>() {}
 				);
 
 				List<FoodItemVariant> existingVariants = foodEntity.getVariants();
 				List<FoodItemVariant> updatedVariantsList = new ArrayList<>();
 
-				for (FoodItemVariantRequestDto reqVar : reqVariants) {
+				for (FoodItemVariantUpdateDto reqVar : reqVariants) {
 					FoodItemVariant matched = null;
 
 					// 1. Match by ID if provided
-					if (reqVar.getVariantId() != null) {
+					if (reqVar.getId() != null) {
 						matched = existingVariants.stream()
-								.filter(v -> reqVar.getVariantId().equals(v.getVariantId()))
+								.filter(v -> reqVar.getId().equals(v.getId()))
 								.findFirst()
 								.orElse(null);
 					}
 
-					// 2. Match by variantName case-insensitively if not matched by ID
-					if (matched == null && reqVar.getVariantName() != null) {
+					// 2. Match by variantValue case-insensitively if not matched by ID
+					if (matched == null && reqVar.getVariantValue() != null) {
 						matched = existingVariants.stream()
-								.filter(v -> reqVar.getVariantName().equalsIgnoreCase(v.getVariantName()))
+								.filter(v -> reqVar.getVariantValue().equalsIgnoreCase(v.getVariantValue()))
 								.findFirst()
 								.orElse(null);
 					}
 
 					if (matched != null) {
 						// Update fields in place
-						matched.setVariantName(reqVar.getVariantName());
+						matched.setVariantValue(reqVar.getVariantValue());
+						matched.setPropertyType(reqVar.getPropertyType());
+						if (reqVar.getIsActive() != null) {
+							matched.setIsActive(reqVar.getIsActive());
+						}
 						matched.setPrice(reqVar.getPrice() != null ? reqVar.getPrice() : 0.0);
 						matched.setMrp(reqVar.getMrp() != null ? reqVar.getMrp() : 0.0);
 						updatedVariantsList.add(matched);
 					} else {
 						// Create new variant
 						FoodItemVariant v = new FoodItemVariant();
-						v.setVariantName(reqVar.getVariantName());
+						v.setVariantValue(reqVar.getVariantValue());
+						v.setPropertyType(reqVar.getPropertyType());
+						v.setIsActive(reqVar.getIsActive() != null ? reqVar.getIsActive() : true);
 						v.setPrice(reqVar.getPrice() != null ? reqVar.getPrice() : 0.0);
 						v.setMrp(reqVar.getMrp() != null ? reqVar.getMrp() : 0.0);
 						v.setFoodItem(foodEntity);

@@ -1,25 +1,39 @@
 package com.restaurant.pos.ResponseDto;
 
+import java.time.LocalDateTime;
+
 public class FoodItemVariantDto {
-	private Integer variantId;
-	private String variantName;
+	private Integer id;
+	private String propertyType;
+	private String variantValue;
 	private Double price;
 	private Double mrp;
+	private Boolean isActive;
+	private LocalDateTime createdAt;
+	private LocalDateTime updatedAt;
 
-	public Integer getVariantId() {
-		return variantId;
+	public Integer getId() {
+		return id;
 	}
 
-	public void setVariantId(Integer variantId) {
-		this.variantId = variantId;
+	public void setId(Integer id) {
+		this.id = id;
 	}
 
-	public String getVariantName() {
-		return variantName;
+	public String getPropertyType() {
+		return propertyType;
 	}
 
-	public void setVariantName(String variantName) {
-		this.variantName = variantName;
+	public void setPropertyType(String propertyType) {
+		this.propertyType = propertyType;
+	}
+
+	public String getVariantValue() {
+		return variantValue;
+	}
+
+	public void setVariantValue(String variantValue) {
+		this.variantValue = variantValue;
 	}
 
 	public Double getPrice() {
@@ -38,15 +52,43 @@ public class FoodItemVariantDto {
 		this.mrp = mrp;
 	}
 
+	public Boolean getIsActive() {
+		return isActive;
+	}
+
+	public void setIsActive(Boolean isActive) {
+		this.isActive = isActive;
+	}
+
+	public LocalDateTime getCreatedAt() {
+		return createdAt;
+	}
+
+	public void setCreatedAt(LocalDateTime createdAt) {
+		this.createdAt = createdAt;
+	}
+
+	public LocalDateTime getUpdatedAt() {
+		return updatedAt;
+	}
+
+	public void setUpdatedAt(LocalDateTime updatedAt) {
+		this.updatedAt = updatedAt;
+	}
+
 	public FoodItemVariantDto() {
 		super();
 	}
 
-	public FoodItemVariantDto(Integer variantId, String variantName, Double price, Double mrp) {
+	public FoodItemVariantDto(Integer id, String propertyType, String variantValue, Double price, Double mrp, Boolean isActive, LocalDateTime createdAt, LocalDateTime updatedAt) {
 		super();
-		this.variantId = variantId;
-		this.variantName = variantName;
+		this.id = id;
+		this.propertyType = propertyType;
+		this.variantValue = variantValue;
 		this.price = price;
 		this.mrp = mrp;
+		this.isActive = isActive;
+		this.createdAt = createdAt;
+		this.updatedAt = updatedAt;
 	}
 }

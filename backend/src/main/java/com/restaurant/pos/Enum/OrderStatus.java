@@ -6,5 +6,6 @@ public enum OrderStatus {
     READY,
     SERVED,
     CANCEL,
-    PAID
+    PAID,
+    REJECTED
 }
