@@ -1,5 +1,6 @@
 import React, { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { loginSuperAdmin } from '../services/authService'
 
 const LogoMark = () => (
   <svg width="28" height="28" viewBox="0 0 32 32" fill="none">
@@ -182,9 +183,10 @@ const Login: React.FC = () => {
   const [remember, setRemember] = useState(true)
   const [error, setError] = useState('')
   const [showPass, setShowPass] = useState(false)
+  const [isSubmitting, setIsSubmitting] = useState(false)
   const navigate = useNavigate()
 
-  const handleLogin = (e: React.FormEvent) => {
+  const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault()
     setError('')
 
@@ -193,9 +195,38 @@ const Login: React.FC = () => {
       return
     }
 
-    localStorage.setItem('isSuperAdminLoggedIn', 'true')
-    navigate('/dashboard')
+    setIsSubmitting(true)
+    try {
+      const response = await loginSuperAdmin({
+        identifier: email.trim(),
+        password: password.trim(),
+      })
+
+      if (!response || !response.token) {
+        setError('Login failed. Please check your credentials.')
+        return
+      }
+
+      localStorage.setItem('isSuperAdminLoggedIn', 'true')
+      localStorage.setItem('superAdminToken', response.token)
+      localStorage.setItem('superAdminName', response.name || '')
+      localStorage.setItem('superAdminRole', response.role || '')
+      localStorage.setItem('superAdminInitials', response.initials || '')
+      localStorage.setItem('superAdminAvatarUrl', response.avatarUrl || '')
+
+      navigate('/dashboard')
+    } catch (err: any) {
+      setError(err?.message || 'Unable to login. Please try again.')
+    } finally {
+      setIsSubmitting(false)
+    }
   }
+
+  React.useEffect(() => {
+    if (localStorage.getItem('superAdminToken')) {
+      navigate('/dashboard', { replace: true })
+    }
+  }, [navigate])
 
   return (
     <div className="sa-login">
@@ -290,8 +321,8 @@ const Login: React.FC = () => {
               </a>
             </div>
 
-            <button type="submit" className="sa-login__submit">
-              <span>Sign in to dashboard</span>
+            <button type="submit" className="sa-login__submit" disabled={isSubmitting}>
+              <span>{isSubmitting ? 'Signing in...' : 'Sign in to dashboard'}</span>
               <ArrowRightIcon />
             </button>
           </form>
