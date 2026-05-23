@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import org.modelmapper.ModelMapper;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import com.restaurant.pos.CustomException.CategoryNotFoundException;
 import com.restaurant.pos.CustomException.FoodItemMissingFieldException;
@@ -143,6 +144,7 @@ public class Ifood_itemServiceimp22 implements Ifood_itemService22 {
 	}
 
 	@Override
+	@Transactional
 	public FoodItemListResponseDto getAllFoodItems() {
 
 		List<FoodItem> listFoodItem = foodItemRepo.findAll();
