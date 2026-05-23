@@ -20,7 +20,7 @@ public class FoodItemVariant {
 
 	@Id
 	@GeneratedValue(strategy = GenerationType.IDENTITY)
-	@Column(name = "id")
+	@Column(name = "variant_id")
 	private Integer id;
 
 	@ManyToOne(fetch = FetchType.LAZY)
@@ -31,7 +31,7 @@ public class FoodItemVariant {
 	@Column(name = "property_type")
 	private String propertyType;
 
-	@Column(name = "variant_value", nullable = false)
+	@Column(name = "variant_name", nullable = false)
 	private String variantValue;
 
 	@Column(name = "price", nullable = false)
