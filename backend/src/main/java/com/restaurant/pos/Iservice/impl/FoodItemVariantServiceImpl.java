@@ -41,6 +41,9 @@ public class FoodItemVariantServiceImpl implements IFoodItemVariantService {
 		variant.setFoodItem(foodItem);
 
 		FoodItemVariant saved = foodItemVariantRepo.save(variant);
+		foodItem.getVariants().add(saved);
+		foodItem.syncBasePriceAndMrp();
+		foodItemRepo.save(foodItem);
 		return new FoodItemVariantDto(
 				saved.getId(),
 				saved.getPropertyType(),
@@ -76,6 +79,11 @@ public class FoodItemVariantServiceImpl implements IFoodItemVariantService {
 		}
 
 		FoodItemVariant saved = foodItemVariantRepo.save(variant);
+		FoodItem foodItem = saved.getFoodItem();
+		if (foodItem != null) {
+			foodItem.syncBasePriceAndMrp();
+			foodItemRepo.save(foodItem);
+		}
 		return new FoodItemVariantDto(
 				saved.getId(),
 				saved.getPropertyType(),
@@ -94,6 +102,12 @@ public class FoodItemVariantServiceImpl implements IFoodItemVariantService {
 		FoodItemVariant variant = foodItemVariantRepo.findById(variantId)
 				.orElseThrow(() -> new FoodItemNotFoundException("Food variant not found with id: " + variantId));
 
+		FoodItem foodItem = variant.getFoodItem();
+		if (foodItem != null) {
+			foodItem.getVariants().remove(variant);
+			foodItem.syncBasePriceAndMrp();
+			foodItemRepo.save(foodItem);
+		}
 		foodItemVariantRepo.delete(variant);
 	}
 }

@@ -1,7 +1,6 @@
 package com.restaurant.pos.RequestDto;
-
-import com.restaurant.pos.Enum.FoodType;
 import org.springframework.web.multipart.MultipartFile;
+import com.restaurant.pos.Enum.FoodType;
 
 public class FoodItemRequestDto {
 	private Integer categoryId;
@@ -140,5 +139,15 @@ public class FoodItemRequestDto {
 
 	public void setVariantsJson(String variantsJson) {
 		this.variantsJson = variantsJson;
+	}
+
+	private Boolean isActive;
+
+	public Boolean getIsActive() {
+		return isActive;
+	}
+
+	public void setIsActive(Boolean isActive) {
+		this.isActive = isActive;
 	}
 }

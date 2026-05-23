@@ -134,6 +134,7 @@ public class Ifood_itemServiceimp22 implements Ifood_itemService22 {
 			}
 		}
 
+		foodItem_entity.syncBasePriceAndMrp();
 		foodItemRepo.save(foodItem_entity);
 
 		FoodItemResponseWithMessDto foodItemResponseWithMessDto = modelMapper.map(foodItem_entity,
@@ -147,7 +148,7 @@ public class Ifood_itemServiceimp22 implements Ifood_itemService22 {
 	@Transactional
 	public FoodItemListResponseDto getAllFoodItems() {
 
-		List<FoodItem> listFoodItem = foodItemRepo.findAll();
+		List<FoodItem> listFoodItem = foodItemRepo.findByIsActiveTrueOrIsActiveIsNull();
 
 		List<FoodItemDataDto> dispFoodItem = listFoodItem.stream().map(food -> {
 			// map basic food item fields
@@ -303,6 +304,10 @@ public class Ifood_itemServiceimp22 implements Ifood_itemService22 {
 			foodEntity.setLowStockAlertQuantity(foodItemDto.getLowStockAlertQuantity());
 		}
 
+		if (foodItemDto.getIsActive() != null) {
+			foodEntity.setIsActive(foodItemDto.getIsActive());
+		}
+
 		// Image logic
 		boolean updatedImage = false;
 		boolean clearedImage = false;
@@ -389,6 +394,7 @@ public class Ifood_itemServiceimp22 implements Ifood_itemService22 {
 			}
 		}
 
+		foodEntity.syncBasePriceAndMrp();
 		foodItemRepo.save(foodEntity);
 
 		FoodItemResponseWithMessDto dto = new FoodItemResponseWithMessDto();

@@ -96,20 +96,38 @@ public class FoodItem {
 	public void onCreate() {
 		this.created_at = LocalDateTime.now();
 		this.updated_at = LocalDateTime.now();
-		syncLegacyPriceAndMrp();
+		syncBasePriceAndMrp();
 	}
 
 	@PreUpdate
 	public void onUpdate() {
 		this.updated_at = LocalDateTime.now();
-		syncLegacyPriceAndMrp();
+		syncBasePriceAndMrp();
 	}
 
-	private void syncLegacyPriceAndMrp() {
+	public void syncBasePriceAndMrp() {
 		if (this.variants != null && !this.variants.isEmpty()) {
-			FoodItemVariant defaultVar = this.variants.get(0);
-			this.price = defaultVar.getPrice() != null ? defaultVar.getPrice() : 0.0;
-			this.mrp = defaultVar.getMrp() != null ? defaultVar.getMrp() : 0.0;
+			FoodItemVariant lowestVariant = null;
+			for (FoodItemVariant variant : this.variants) {
+				boolean isActive = variant.getIsActive() == null || variant.getIsActive();
+				if (isActive) {
+					if (lowestVariant == null || (variant.getPrice() != null && variant.getPrice() < lowestVariant.getPrice())) {
+						lowestVariant = variant;
+					}
+				}
+			}
+			// Fallback to lowest price among all variants if no active variants exist
+			if (lowestVariant == null) {
+				for (FoodItemVariant variant : this.variants) {
+					if (lowestVariant == null || (variant.getPrice() != null && variant.getPrice() < lowestVariant.getPrice())) {
+						lowestVariant = variant;
+					}
+				}
+			}
+			if (lowestVariant != null) {
+				this.price = lowestVariant.getPrice() != null ? lowestVariant.getPrice() : 0.0;
+				this.mrp = lowestVariant.getMrp() != null ? lowestVariant.getMrp() : 0.0;
+			}
 		} else {
 			if (this.price == null) this.price = 0.0;
 			if (this.mrp == null) this.mrp = 0.0;
@@ -158,27 +176,19 @@ public class FoodItem {
 	}
 
 	public Double getMrp() {
-		if (variants != null && !variants.isEmpty()) {
-			return variants.get(0).getMrp();
-		}
 		return mrp;
 	}
 
 	public void setMrp(Double mrp) {
 		this.mrp = mrp;
-		updateDefaultVariant();
 	}
 
 	public Double getPrice() {
-		if (variants != null && !variants.isEmpty()) {
-			return variants.get(0).getPrice();
-		}
 		return price;
 	}
 
 	public void setPrice(Double price) {
 		this.price = price;
-		updateDefaultVariant();
 	}
 
 	public List<FoodItemVariant> getVariants() {
@@ -187,26 +197,7 @@ public class FoodItem {
 
 	public void setVariants(List<FoodItemVariant> variants) {
 		this.variants = variants;
-	}
-
-	private void updateDefaultVariant() {
-		if (this.price != null || this.mrp != null) {
-			if (this.variants == null) {
-				this.variants = new ArrayList<>();
-			}
-			if (this.variants.isEmpty()) {
-				FoodItemVariant defaultVar = new FoodItemVariant();
-				defaultVar.setVariantValue("Regular");
-				defaultVar.setPrice(this.price != null ? this.price : 0.0);
-				defaultVar.setMrp(this.mrp != null ? this.mrp : 0.0);
-				defaultVar.setFoodItem(this);
-				this.variants.add(defaultVar);
-			} else {
-				FoodItemVariant defaultVar = this.variants.get(0);
-				if (this.price != null) defaultVar.setPrice(this.price);
-				if (this.mrp != null) defaultVar.setMrp(this.mrp);
-			}
-		}
+		syncBasePriceAndMrp();
 	}
 
 	public String getImageUrl() {

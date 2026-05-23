@@ -30,6 +30,7 @@ import com.restaurant.pos.RequestDto.OrderStatusUpdateDto;
 import com.restaurant.pos.RequestDto.OrdersRequestDto;
 import com.restaurant.pos.ResponseDto.OrdersMessResponseDto;
 import com.restaurant.pos.entity.FoodItem;
+import com.restaurant.pos.entity.FoodItemVariant;
 import com.restaurant.pos.entity.OrderItem;
 import com.restaurant.pos.entity.Orders;
 import com.restaurant.pos.repository.DineIn_Repository;
@@ -59,7 +60,7 @@ public class OrdersServiceImplTest {
 
 	@BeforeEach
 	public void setUp() {
-		// Mock dependency injection completed by @InjectMocks
+		org.springframework.test.util.ReflectionTestUtils.setField(ordersService, "taxPercentage", 0.0);
 	}
 
 	// ── Out-of-Stock Tests ─────────────────────────────────────────────────
@@ -262,5 +263,87 @@ public class OrdersServiceImplTest {
 		});
 
 		assertEquals("You cannot process the rejected order to prepare", exception.getMessage());
+	}
+
+	@Test
+	public void testCreateOrder_WithoutVariant_BillsFromFoodItem() {
+		OrdersRequestDto request = new OrdersRequestDto();
+		request.setName("Customer");
+		request.setPhoneNumber("9876543210");
+		request.setOrderType(OrderType.TAKEAWAY);
+		request.setPaymentMethod(PaymentMethod.CASH);
+
+		OrderItemRequestDto itemReq = new OrderItemRequestDto();
+		itemReq.setFoodItemId(1);
+		itemReq.setQuantity(2);
+		List<OrderItemRequestDto> items = new ArrayList<>();
+		items.add(itemReq);
+		request.setOrderItemReqdtos(items);
+
+		FoodItem food = new FoodItem();
+		food.setFoodItemId(1);
+		food.setName("Burgers");
+		food.setPrice(150.0);
+		food.setMrp(180.0);
+		food.setStockQuantity(10.0);
+		food.setLowStockAlertQuantity(2.0);
+
+		when(foodItemRepo.findById(1)).thenReturn(Optional.of(food));
+		when(ordersRepo.save(any(Orders.class))).thenAnswer(invocation -> {
+			Orders savedOrder = invocation.getArgument(0);
+			assertEquals(300.0, savedOrder.getSubTotal());
+			assertEquals(300.0, savedOrder.getTotalAmount());
+			assertEquals(0.0, savedOrder.getTotalTax());
+			return savedOrder;
+		});
+
+		OrdersMessResponseDto response = ordersService.createOrder(request);
+
+		assertEquals(201, response.getStatusCode());
+		assertEquals("Order Created successFully", response.getMessage());
+	}
+
+	@Test
+	public void testCreateOrder_WithVariant_BillsFromVariant() {
+		OrdersRequestDto request = new OrdersRequestDto();
+		request.setName("Customer");
+		request.setPhoneNumber("9876543210");
+		request.setOrderType(OrderType.TAKEAWAY);
+		request.setPaymentMethod(PaymentMethod.CASH);
+
+		OrderItemRequestDto itemReq = new OrderItemRequestDto();
+		itemReq.setVariantId(5);
+		itemReq.setQuantity(3);
+		List<OrderItemRequestDto> items = new ArrayList<>();
+		items.add(itemReq);
+		request.setOrderItemReqdtos(items);
+
+		FoodItem food = new FoodItem();
+		food.setFoodItemId(1);
+		food.setName("Burgers");
+		food.setPrice(150.0);
+		food.setMrp(180.0);
+		food.setStockQuantity(10.0);
+		food.setLowStockAlertQuantity(2.0);
+
+		FoodItemVariant variant = new FoodItemVariant();
+		variant.setId(5);
+		variant.setVariantValue("Double Cheese");
+		variant.setPrice(220.0);
+		variant.setMrp(250.0);
+		variant.setFoodItem(food);
+
+		when(foodItemVariantRepo.findById(5)).thenReturn(Optional.of(variant));
+		when(ordersRepo.save(any(Orders.class))).thenAnswer(invocation -> {
+			Orders savedOrder = invocation.getArgument(0);
+			assertEquals(660.0, savedOrder.getSubTotal());
+			assertEquals(660.0, savedOrder.getTotalAmount());
+			return savedOrder;
+		});
+
+		OrdersMessResponseDto response = ordersService.createOrder(request);
+
+		assertEquals(201, response.getStatusCode());
+		assertEquals("Order Created successFully", response.getMessage());
 	}
 }

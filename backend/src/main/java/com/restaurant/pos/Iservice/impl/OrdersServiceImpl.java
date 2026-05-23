@@ -142,24 +142,14 @@ public class OrdersServiceImpl implements IOrdersService {
 				}
 				foodEntity = foodItemRepo.findById(food_itemId)
 						.orElseThrow(() -> new FoodItemNotFoundException("Food item not found"));
-				
-				if (foodEntity.getVariants() != null && !foodEntity.getVariants().isEmpty()) {
-					variantEntity = foodEntity.getVariants().get(0);
-				} else {
-					variantEntity = new FoodItemVariant();
-					variantEntity.setVariantValue("Regular");
-					variantEntity.setPrice(foodEntity.getPrice());
-					variantEntity.setMrp(foodEntity.getMrp());
-					variantEntity.setFoodItem(foodEntity);
-					variantEntity = foodItemVariantRepo.save(variantEntity);
-				}
+				variantEntity = null;
 			}
 
 			OrderItem orderItem = new OrderItem(); // orderItem
 			orderItem.setFoodItem(foodEntity);
 			orderItem.setFoodItemVariant(variantEntity);
 
-			Double foodPrice = variantEntity.getPrice();
+			Double foodPrice = (variantEntity != null) ? variantEntity.getPrice() : foodEntity.getPrice();
 			orderItem.setFoodItemPrice(foodPrice);
 			orderItem.setQuantity(quantity);
 			orderItem.setOrderTable(order);
