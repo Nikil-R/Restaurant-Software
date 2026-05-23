@@ -559,6 +559,12 @@
   border: 1px solid #fee2e2;
 }
 
+.status-badge.rejected {
+  background: #fef2f2;
+  color: #b91c1c;
+  border: 1px solid #fee2e2;
+}
+
 /* Status Tag for Order History List */
 .status-tag {
   font-size: 10px;
@@ -586,6 +592,12 @@
 }
 
 .status-tag.cancelled {
+  background: #fef2f2;
+  color: #dc2626;
+  border: 1px solid rgba(220, 38, 38, 0.15);
+}
+
+.status-tag.rejected {
   background: #fef2f2;
   color: #dc2626;
   border: 1px solid rgba(220, 38, 38, 0.15);

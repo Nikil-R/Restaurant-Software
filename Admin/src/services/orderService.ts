@@ -19,6 +19,7 @@ export enum OrderStatus {
   READY = 'READY',
   SERVED = 'SERVED',
   CANCEL = 'CANCEL',
+  REJECTED = 'REJECTED',
 }
 
 export enum AddressLabel {

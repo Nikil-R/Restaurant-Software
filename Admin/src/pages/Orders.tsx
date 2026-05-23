@@ -677,7 +677,9 @@ const Orders: React.FC = () => {
       // If filtering for Preparing, also show ACCEPTED orders
       const matchesFilter = activeFilter === OrderStatus.PREPARING
         ? (o.status === OrderStatus.PREPARING || o.status === OrderStatus.ACCEPTED)
-        : o.status === activeFilter
+        : activeFilter === OrderStatus.CANCEL
+          ? (o.status === OrderStatus.CANCEL || o.status === OrderStatus.REJECTED)
+          : o.status === activeFilter
 
       const matchesSearch =
         o.orderNumber.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -749,6 +751,12 @@ const Orders: React.FC = () => {
             onClick={() => setActiveFilter(OrderStatus.SERVED)}
           >
             Served
+          </button>
+          <button
+            className={`tab-btn ${activeFilter === OrderStatus.CANCEL ? 'active' : ''}`}
+            onClick={() => setActiveFilter(OrderStatus.CANCEL)}
+          >
+            Cancelled / Rejected
           </button>
         </div>
 
@@ -871,7 +879,11 @@ const Orders: React.FC = () => {
                     </div>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                       <span style={{ fontSize: '13px', color: '#64748b', fontWeight: '600' }}>Status</span>
-                      <span style={{ fontSize: '13px', color: '#2563eb', fontWeight: '800' }}>{order.status}</span>
+                      <span style={{
+                        fontSize: '13px',
+                        color: order.status === OrderStatus.CANCEL || order.status === OrderStatus.REJECTED ? '#ef4444' : '#2563eb',
+                        fontWeight: '800'
+                      }}>{order.status}</span>
                     </div>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                       <span style={{ fontSize: '13px', color: '#64748b', fontWeight: '600' }}>Order Duration</span>

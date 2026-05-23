@@ -61,7 +61,7 @@ interface Order {
     totalTax: number
     taxPercentage: number
     discount: number
-    status: 'Accepted' | 'Preparing' | 'Ready' | 'Served' | 'Cancelled'
+    status: 'Accepted' | 'Preparing' | 'Ready' | 'Served' | 'Cancelled' | 'Rejected'
     items: OrderItem[]
     paymentMethod: 'Cash' | 'UPI' | 'Card' | 'Split'
     staffName?: string
@@ -184,6 +184,7 @@ const OrderHistory: React.FC = () => {
             case OrderStatus.READY: return 'Ready'
             case OrderStatus.SERVED: return 'Served'
             case OrderStatus.CANCEL: return 'Cancelled'
+            case OrderStatus.REJECTED: return 'Rejected'
             default: return 'Accepted'
         }
     }
@@ -205,7 +206,8 @@ const OrderHistory: React.FC = () => {
 
             const matchesStatus = activeFilter === 'All' ||
                 (activeFilter === 'Delivered' && order.status === 'Served') ||
-                (activeFilter === 'Cancelled' && order.status === 'Cancelled')
+                (activeFilter === 'Cancelled' && order.status === 'Cancelled') ||
+                (activeFilter === 'Rejected' && order.status === 'Rejected')
 
             const matchesType = orderTypeFilter === 'All' || order.type === orderTypeFilter
 
@@ -345,6 +347,7 @@ const OrderHistory: React.FC = () => {
         switch (status) {
             case 'Served': return { bg: '#f0fdf4', color: '#16a34a', label: 'DELIVERED' }
             case 'Cancelled': return { bg: '#fef2f2', color: '#dc2626', label: 'CANCELLED' }
+            case 'Rejected': return { bg: '#fef2f2', color: '#dc2626', label: 'REJECTED' }
             case 'Preparing': return { bg: '#eff6ff', color: '#2563eb', label: 'PREPARING' }
             case 'Accepted': return { bg: '#fff7ed', color: '#ea580c', label: 'ACCEPTED' }
             default: return { bg: '#f1f5f9', color: '#64748b', label: status.toUpperCase() }
@@ -703,12 +706,13 @@ const OrderHistory: React.FC = () => {
                                         <div className="order-stepper" style={{ padding: '20px 0', minWidth: 'auto', gap: '10px' }}>
                                             {(() => {
                                                 const baseStages = ['Accepted', 'Preparing', 'Ready', 'Served'];
-                                                const isCancelled = selectedOrder.status === 'Cancelled';
+                                                const isCancelled = selectedOrder.status === 'Cancelled' || selectedOrder.status === 'Rejected';
+                                                const terminalLabel = selectedOrder.status === 'Rejected' ? 'Rejected' : 'Cancelled';
 
                                                 let displayStages: string[] = [...baseStages];
                                                 if (isCancelled) {
                                                     const cancelledAtIdx = baseStages.indexOf(selectedOrder.cancelledAtStage || 'Accepted');
-                                                    displayStages = [...baseStages.slice(0, cancelledAtIdx + 1), 'Cancelled'];
+                                                    displayStages = [...baseStages.slice(0, cancelledAtIdx + 1), terminalLabel];
                                                 }
 
                                                 // Progress width calculation
@@ -735,7 +739,7 @@ const OrderHistory: React.FC = () => {
                                                         ></div>
 
                                                         {displayStages.map((stage, index) => {
-                                                            const isStageCancelled = stage === 'Cancelled';
+                                                            const isStageCancelled = stage === 'Cancelled' || stage === 'Rejected';
 
                                                             // Styling flags
                                                             const isCompleted = isCancelled
@@ -751,7 +755,7 @@ const OrderHistory: React.FC = () => {
                                                             if (stage === 'Preparing') Icon = ChefHat;
                                                             if (stage === 'Ready') Icon = Bell;
                                                             if (stage === 'Served') Icon = CheckCircle2;
-                                                            if (stage === 'Cancelled') Icon = X;
+                                                            if (stage === 'Cancelled' || stage === 'Rejected') Icon = X;
 
                                                             return (
                                                                 <div key={stage} className={`step ${isCompleted ? 'completed' : ''} ${isActive ? 'active' : ''} ${isStageCancelled ? 'cancelled' : ''}`} style={{ gap: '8px' }}>
@@ -760,7 +764,7 @@ const OrderHistory: React.FC = () => {
                                                                     </div>
                                                                     <span className="step-label" style={{ fontSize: '11px' }}>{stage}</span>
                                                                     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', minHeight: '24px' }}>
-                                                                        {(stage === 'Accepted' || (stage === 'Preparing' && selectedOrder.preparingAt) || (stage === 'Ready' && selectedOrder.readyAt) || (stage === 'Served' && selectedOrder.servedAt) || (stage === 'Cancelled' && selectedOrder.cancelledAt)) && (
+                                                                        {(stage === 'Accepted' || (stage === 'Preparing' && selectedOrder.preparingAt) || (stage === 'Ready' && selectedOrder.readyAt) || (stage === 'Served' && selectedOrder.servedAt) || ((stage === 'Cancelled' || stage === 'Rejected') && selectedOrder.cancelledAt)) && (
                                                                             <>
                                                                                 <span className="step-time" style={{ fontSize: '8px', marginBottom: '-2px' }}>{selectedOrder.date}</span>
                                                                                 <span className="step-time" style={{ fontSize: '10px' }}>
