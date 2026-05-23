@@ -6,6 +6,7 @@ import Dashboard from './pages/Dashboard'
 import Restaurants from './pages/Restaurants'
 import Payments from './pages/Payments'
 import SubscriptionPlans from './pages/SubscriptionPlans'
+import RequireAuth from './components/RequireAuth'
 
 const App: React.FC = () => {
   return (
@@ -13,7 +14,7 @@ const App: React.FC = () => {
       <Routes>
         <Route path="/" element={<Login />} />
         
-        <Route path="/dashboard" element={<DashboardLayout />}>
+        <Route path="/dashboard" element={<RequireAuth><DashboardLayout /></RequireAuth>}>
           <Route index element={<Dashboard />} />
           <Route path="restaurants" element={<Restaurants />} />
           <Route path="payments" element={<Payments />} />
