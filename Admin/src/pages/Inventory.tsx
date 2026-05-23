@@ -232,7 +232,7 @@ const Inventory: React.FC = () => {
 
   const [isVariantModalOpen, setIsVariantModalOpen] = useState(false);
   const [variantStep, setVariantStep] = useState<1 | 2>(1);
-  const [variantProperties, setVariantProperties] = useState([{ name: 'Quantity', options: ['250ml', '450ml', '750ml'] }]);
+  const [variantProperties, setVariantProperties] = useState([{ name: 'Quantity', options: ['Half', 'Full'] }]);
   const [variantPricing, setVariantPricing] = useState<{ id?: number, option: string, price: string, stock: string }[]>([]);
   const [initialVariantPricing, setInitialVariantPricing] = useState<{ id?: number, option: string, price: string, stock: string }[]>([]);
 
@@ -669,7 +669,7 @@ const Inventory: React.FC = () => {
       setInitialVariantPricing(JSON.parse(JSON.stringify(pricing)));
     } else {
       setVariantStep(1);
-      setVariantProperties([{ name: 'Quantity', options: ['250ml', '450ml', '750ml'] }]);
+      setVariantProperties([{ name: 'Quantity', options: ['Half', 'Full'] }]);
       setVariantPricing([]);
       setInitialVariantPricing([]);
     }
@@ -2047,14 +2047,12 @@ const Inventory: React.FC = () => {
 
     const getDefaultOptions = (name: string) => {
       switch(name) {
-        case 'Quantity': return ['250ml', '450ml', '750ml'];
+        case 'Regular': return ['Regular'];
         case 'Size': return ['Small', 'Medium', 'Large'];
-        case 'Crust Type': return ['Thin Crust', 'Cheese Burst', 'Pan Tossed'];
-        case 'Add-ons': return ['Extra Cheese', 'Extra Veggies'];
+        case 'Quantity': return ['Half', 'Full'];
         case 'Spice Level': return ['Mild', 'Medium', 'Spicy'];
+        case 'Add-ons': return ['Extra Cheese', 'Extra Mayo'];
         case 'Flavor': return ['Vanilla', 'Chocolate', 'Strawberry'];
-        case 'Choice of Meat': return ['Chicken', 'Beef', 'Pork'];
-        case 'Choice of Base': return ['Rice', 'Noodles'];
         default: return [''];
       }
     };
@@ -2142,14 +2140,12 @@ const Inventory: React.FC = () => {
                             padding: 0
                           }}
                         >
-                          <option value="Quantity">Quantity</option>
+                          <option value="Regular">Regular</option>
                           <option value="Size">Size</option>
-                          <option value="Crust Type">Crust Type</option>
-                          <option value="Add-ons">Add-ons</option>
+                          <option value="Quantity">Quantity</option>
                           <option value="Spice Level">Spice Level</option>
+                          <option value="Add-ons">Add-ons</option>
                           <option value="Flavor">Flavor</option>
-                          <option value="Choice of Meat">Choice of Meat</option>
-                          <option value="Choice of Base">Choice of Base</option>
                         </select>
                       </div>
                       <Trash2 size={16} color="#ef4444" style={{ cursor: 'pointer' }} onClick={() => {
@@ -2444,7 +2440,7 @@ const Inventory: React.FC = () => {
           <>
             {/* Top Level Module Tabs */}
             <div className="inv-module-tabs">
-              {['Menu editor', 'Manage inventory', 'Taxes', 'Charges'].map(tab => (
+              {['Menu editor', 'Manage inventory'].map(tab => (
                 <div 
                   key={tab} 
                   className={`inv-module-tab${activeTab === tab || (tab === 'Manage inventory' && ['Stock Overview', 'Purchase Entry', 'Vendors', 'Wastage Tracker', 'Consumption Reports'].includes(activeTab)) ? ' active' : ''}`} 

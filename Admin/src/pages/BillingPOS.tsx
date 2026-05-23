@@ -1357,41 +1357,49 @@ const BillingPOS: React.FC = () => {
             {loading ? (
               <div className="pos-loading">Loading menu items...</div>
             ) : (
-              filteredMenu.map((menuItem) => (
-                <article className={`pos-item-card${menuItem.stock <= 0 ? ' out-of-stock' : ''}`} key={menuItem.id}>
-                  <button
-                    type="button"
-                    className="pos-item-image-btn"
-                    onClick={() => menuItem.stock > 0 && handleItemClick(menuItem)}
-                    disabled={menuItem.stock <= 0}
-                    aria-label={menuItem.stock <= 0 ? `${menuItem.name} (Out of Stock)` : `Add ${menuItem.name}`}
-                  >
-                    <img src={menuItem.image} alt={menuItem.name} />
-                    {menuItem.stock <= 0 && (
-                      <div className="out-of-stock-overlay">
-                        <span>OUT OF STOCK</span>
+              filteredMenu.map((menuItem) => {
+                const variantsCount = menuItem.variants?.filter((v: any) => v.variantValue && v.variantValue !== 'Regular').length || 0;
+                return (
+                  <article className={`pos-item-card${menuItem.stock <= 0 ? ' out-of-stock' : ''}`} key={menuItem.id}>
+                    <button
+                      type="button"
+                      className="pos-item-image-btn"
+                      onClick={() => menuItem.stock > 0 && handleItemClick(menuItem)}
+                      disabled={menuItem.stock <= 0}
+                      aria-label={menuItem.stock <= 0 ? `${menuItem.name} (Out of Stock)` : `Add ${menuItem.name}`}
+                    >
+                      <img src={menuItem.image} alt={menuItem.name} />
+                      {variantsCount > 0 && (
+                        <div className="pos-item-variants-badge">
+                          {variantsCount} {variantsCount === 1 ? 'Variant' : 'Variants'}
+                        </div>
+                      )}
+                      {menuItem.stock <= 0 && (
+                        <div className="out-of-stock-overlay">
+                          <span>OUT OF STOCK</span>
+                        </div>
+                      )}
+                    </button>
+                    <div className="pos-item-body">
+                      <h3>{menuItem.name}</h3>
+                      <div className="pos-item-footer">
+                        <div className="pos-item-price-line">
+                          <span className="pos-item-mrp">MRP {currency(menuItem.mrp)}</span>
+                          <strong className="pos-item-price">{currency(menuItem.price)}</strong>
+                        </div>
+                        <button 
+                          onClick={() => menuItem.stock > 0 && handleItemClick(menuItem)} 
+                          disabled={menuItem.stock <= 0}
+                          aria-label={`Add ${menuItem.name}`}
+                          className={menuItem.stock <= 0 ? 'disabled' : ''}
+                        >
+                          {menuItem.stock <= 0 ? '✕' : '+'}
+                        </button>
                       </div>
-                    )}
-                  </button>
-                  <div className="pos-item-body">
-                    <h3>{menuItem.name}</h3>
-                    <div className="pos-item-footer">
-                      <div className="pos-item-price-line">
-                        <span className="pos-item-mrp">MRP {currency(menuItem.mrp)}</span>
-                        <strong className="pos-item-price">{currency(menuItem.price)}</strong>
-                      </div>
-                      <button 
-                        onClick={() => menuItem.stock > 0 && handleItemClick(menuItem)} 
-                        disabled={menuItem.stock <= 0}
-                        aria-label={`Add ${menuItem.name}`}
-                        className={menuItem.stock <= 0 ? 'disabled' : ''}
-                      >
-                        {menuItem.stock <= 0 ? '✕' : '+'}
-                      </button>
                     </div>
-                  </div>
-                </article>
-            )))
+                  </article>
+                );
+              }))
             }
           </div>
         </section>
@@ -2005,7 +2013,6 @@ const BillingPOS: React.FC = () => {
 
             <div style={{ 
               padding: '24px', 
-              marginTop: '-40px',
               position: 'relative',
               zIndex: 10
             }}>
@@ -2013,14 +2020,15 @@ const BillingPOS: React.FC = () => {
                 margin: '0 0 4px 0', 
                 fontSize: '22px', 
                 fontWeight: 700, 
-                color: 'white',
-                textShadow: '0 2px 4px rgba(0,0,0,0.3)',
+                color: '#0f172a',
                 letterSpacing: '-0.02em'
               }}>
                 {selectedItemForVariants.name}
               </h2>
               <p style={{ margin: '0 0 24px 0', fontSize: '14px', color: '#64748b', fontWeight: 500, background: '#fff', display: 'inline-block', padding: '4px 12px', borderRadius: '12px', boxShadow: '0 2px 10px rgba(0,0,0,0.05)' }}>
-                Select a variant
+                {selectedItemForVariants.variants?.[0]?.propertyType && selectedItemForVariants.variants[0].propertyType !== 'Regular'
+                  ? `Select ${selectedItemForVariants.variants[0].propertyType}`
+                  : 'Select a variant'}
               </p>
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>

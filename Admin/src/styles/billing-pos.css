@@ -354,7 +354,10 @@
   padding: 18px;
   display: flex;
   flex-direction: column;
-  height: 100%;
+  height: fit-content;
+  position: sticky;
+  top: 24px;
+  align-self: start;
   border-radius: 12px;
   gap: 14px;
   box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
@@ -880,8 +883,6 @@
   flex-direction: column;
   gap: 10px;
   flex: 1;
-  overflow-y: auto;
-  min-height: 0;
 }
 
 .pos-empty-cart {
@@ -1918,4 +1919,23 @@
   .pos-payment-pay-row {
     grid-template-columns: 1fr;
   }
+}
+
+.pos-item-variants-badge {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  background: rgba(37, 99, 235, 0.9);
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 800;
+  padding: 3px 8px;
+  border-radius: 20px;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.15);
+  pointer-events: none;
+  z-index: 5;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  backdrop-filter: blur(2px);
+  border: 1px solid rgba(255, 255, 255, 0.15);
 }
