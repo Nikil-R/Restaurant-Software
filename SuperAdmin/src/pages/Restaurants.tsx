@@ -1,5 +1,6 @@
-import React, { useState } from 'react'
+import React, { useState, useEffect } from 'react'
 import { usePlans } from '../state/plansStore'
+import { restaurantService } from '../services/restaurantService'
 
 /* ─────────────────────────────────────────────
    Types
@@ -17,10 +18,11 @@ interface Restaurant {
   fssaiNumber: string
   phone: string
   email: string
- streetNumber: string
+  streetNumber: string
   streetName: string
   areaName: string
   city: string
+  state: string
   pincode: string
   plan: Plan
   status: Status
@@ -30,85 +32,7 @@ interface Restaurant {
 
 /* ─────────────────────────────────────────────
    Seed data
-───────────────────────────────────────────── */
-const SEED: Restaurant[] = [
-  {
-    id: '1',
-    initials: 'BB',
-    avatarVariant: 'a',
-    name: 'Blue Basil Bistro',
-    ownerName: 'James Carter',
-    gstNumber: '29AABCU9603R1ZX',
-    fssaiNumber: '10020042000015',
-    phone: '+1 212-555-0193',
-    email: 'james@bluebasil.com',
-   streetNumber: '142',
-  streetName: 'W 34th St',
-  areaName: 'Manhattan',
-  city: 'New York',
-  pincode: '10001',
-    plan: 'Pro',
-    status: 'Active',
-    createdAt: '2024-01-15',
-  },
-  {
-    id: '2',
-    initials: 'OF',
-    avatarVariant: 'b',
-    name: 'Olive & Fig',
-    ownerName: 'Priya Nair',
-    gstNumber: '33AAACM2548E1Z5',
-    fssaiNumber: '10220042000082',
-    phone: '+1 512-555-0174',
-    email: 'priya@oliveandfig.com',
-    streetNumber: '600',
-    streetName: 'Congress Ave',
-    areaName: 'Downtown',
-    city: 'Austin',
-    pincode: '78701',
-   plan: 'Standard',
-    status: 'Pending',
-    createdAt: '2024-02-20',
-  },
-  {
-    id: '3',
-    initials: 'SS',
-    avatarVariant: 'c',
-    name: 'Saffron Street',
-    ownerName: 'Ravi Menon',
-    gstNumber: '27AAACR5055K1Z5',
-    fssaiNumber: '11519999000443',
-    phone: '+1 415-555-0101',
-    email: 'ravi@saffronstreet.com',
-    streetNumber: '1',
-    streetName: 'Market St',
-    areaName: 'Embarcadero',
-    city: 'San Francisco',
-    pincode: '94105',
-    plan: 'Pro',
-    status: 'Active',
-    createdAt: '2024-03-10',
-  },
-  {
-    id: '4',
-    initials: 'NN',
-    avatarVariant: 'd',
-    name: 'Noodle Nest',
-    ownerName: 'Lin Wei',
-    gstNumber: '09AAACL3456P1ZN',
-    fssaiNumber: '10620022000391',
-    phone: '+1 312-555-0189',
-    email: 'lin@noodlenest.com',
-   streetNumber: '233',
-    streetName: 'S Wacker Dr',
-    areaName: 'The Loop',
-    city: 'Chicago',
-    pincode: '60606',
-    plan: 'Starter',
-    status: 'Inactive',
-    createdAt: '2024-04-05',
-  },
-]
+───────────────────────────────────────────── *
 
 /* ─────────────────────────────────────────────
    Helpers
@@ -134,6 +58,15 @@ function uid() {
   return Math.random().toString(36).slice(2, 9)
 }
 
+function getDeterministicDate(tenantId: number, email: string): string {
+  const stored = localStorage.getItem('tenant_created_' + email)
+  if (stored) return stored
+  const baseDay = 1 + (tenantId % 28)
+  const baseMonth = 2 - (tenantId % 3)
+  const date = new Date(2026, baseMonth, baseDay)
+  return date.toISOString()
+}
+
 const EMPTY_FORM = {
   name: '',
   ownerName: '',
@@ -145,6 +78,7 @@ const EMPTY_FORM = {
   streetName: '',
   areaName: '',
   city: '',
+  state: '',
   pincode: '',
   plan: 'Starter' as Plan,
   status: 'Pending' as Status,
@@ -228,7 +162,6 @@ const Drawer: React.FC<DrawerProps> = ({ open, editing, onClose, onSave }) => {
   const activePlans = allPlans.filter((p) => p.active !== false)
   const [form, setForm] = useState<typeof EMPTY_FORM>(EMPTY_FORM)
   const [errors, setErrors] = useState<Partial<Record<keyof typeof EMPTY_FORM, string>>>({})
-
   React.useEffect(() => {
     if (open) {
       const defaultPlan = (activePlans[0]?.name as Plan) || 'Starter'
@@ -239,10 +172,15 @@ const Drawer: React.FC<DrawerProps> = ({ open, editing, onClose, onSave }) => {
         fssaiNumber: editing.fssaiNumber,
         phone: editing.phone,
         email: editing.email,
-        address: editing.address,
-        city: editing.city,
+        streetNumber: editing.streetNumber || '',
+        streetName: editing.streetName || '',
+        areaName: editing.areaName || '',
+        city: editing.city || '',
+        state: editing.state || '',
+        pincode: editing.pincode || '',
         plan: editing.plan,
         status: editing.status,
+        amount: editing.amount || '',
       } : { ...EMPTY_FORM, plan: defaultPlan })
       setErrors({})
     }
@@ -254,12 +192,30 @@ const Drawer: React.FC<DrawerProps> = ({ open, editing, onClose, onSave }) => {
   }
 
   const validate = () => {
-    const e: typeof errors = {}
+    const e: Partial<Record<keyof typeof EMPTY_FORM, string>> = {}
     if (!form.name.trim()) e.name = 'Restaurant name is required'
     if (!form.ownerName.trim()) e.ownerName = 'Owner name is required'
     if (!form.gstNumber.trim()) e.gstNumber = 'GST number is required'
     if (!form.fssaiNumber.trim()) e.fssaiNumber = 'FSSAI number is required'
-    if (!form.email.trim()) e.email = 'Email is required'
+    if (!form.email.trim()) {
+      e.email = 'Email is required'
+    } else if (!/^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,6}$/.test(form.email.trim())) {
+      e.email = 'Must be a valid email address'
+    }
+    if (!form.phone.trim()) {
+      e.phone = 'Phone number is required'
+    } else if (!/^[0-9]{10}$/.test(form.phone.trim())) {
+      e.phone = 'Phone must be exactly 10 digits'
+    }
+    if (!form.city.trim()) e.city = 'City is required'
+    if (!form.state.trim()) e.state = 'State is required'
+    if (!form.pincode.trim()) {
+      e.pincode = 'Pincode is required'
+    } else if (!/^[0-9]{6}$/.test(form.pincode.trim())) {
+      e.pincode = 'Pincode must be exactly 6 digits'
+    }
+    const addressStr = [form.streetNumber, form.streetName, form.areaName].filter(Boolean).join(', ');
+    if (!addressStr.trim()) e.streetName = 'Address is required'
     return e
   }
 
@@ -336,7 +292,7 @@ const Drawer: React.FC<DrawerProps> = ({ open, editing, onClose, onSave }) => {
             <input className="sa-login__input" style={{ paddingLeft: '14px' }} placeholder="e.g. James Carter" value={form.ownerName} onChange={set('ownerName')} />
           </Field>
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: editing ? '1fr 1fr' : '1fr', gap: '14px' }}>
             <Field label="Plan" error={errors.plan}>
               <select className="sa-login__input" style={{ paddingLeft: '14px', cursor: 'pointer' }} value={form.plan} onChange={set('plan')}>
                 {allPlans.map(p => {
@@ -349,11 +305,13 @@ const Drawer: React.FC<DrawerProps> = ({ open, editing, onClose, onSave }) => {
                 })}
               </select>
             </Field>
-            <Field label="Status" error={errors.status}>
-              <select className="sa-login__input" style={{ paddingLeft: '14px', cursor: 'pointer' }} value={form.status} onChange={set('status')}>
-                {STATUSES.map(s => <option key={s}>{s}</option>)}
-              </select>
-            </Field>
+            {editing && (
+              <Field label="Status" error={errors.status}>
+                <select className="sa-login__input" style={{ paddingLeft: '14px', cursor: 'pointer' }} value={form.status} onChange={set('status')}>
+                  {STATUSES.map(s => <option key={s}>{s}</option>)}
+                </select>
+              </Field>
+            )}
           </div>
 
           {/* Section: Legal */}
@@ -373,15 +331,15 @@ const Drawer: React.FC<DrawerProps> = ({ open, editing, onClose, onSave }) => {
           <Field label="Email" error={errors.email} required>
             <input className="sa-login__input" style={{ paddingLeft: '14px' }} type="email" placeholder="e.g. owner@restaurant.com" value={form.email} onChange={set('email')} />
           </Field>
-
-          <Field label="Phone" error={errors.phone}>
-            <input className="sa-login__input" style={{ paddingLeft: '14px' }} type="tel" placeholder="e.g. +1 212-555-0193" value={form.phone} onChange={set('phone')} />
+          <Field label="Phone" error={errors.phone} required>
+            <input className="sa-login__input" style={{ paddingLeft: '14px' }} type="tel" placeholder="e.g. 9876543210" value={form.phone} onChange={set('phone')} />
           </Field>
-<div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px' }}>
+
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px' }}>
             <Field label="Street Number" error={errors.streetNumber}>
               <input className="sa-login__input" style={{ paddingLeft: '14px' }} placeholder="e.g. 142" value={form.streetNumber} onChange={set('streetNumber')} />
             </Field>
-            <Field label="Street Name" error={errors.streetName}>
+            <Field label="Street Name" error={errors.streetName} required>
               <input className="sa-login__input" style={{ paddingLeft: '14px' }} placeholder="e.g. W 34th St" value={form.streetName} onChange={set('streetName')} />
             </Field>
           </div>
@@ -390,14 +348,19 @@ const Drawer: React.FC<DrawerProps> = ({ open, editing, onClose, onSave }) => {
             <Field label="Area Name" error={errors.areaName}>
               <input className="sa-login__input" style={{ paddingLeft: '14px' }} placeholder="e.g. Manhattan" value={form.areaName} onChange={set('areaName')} />
             </Field>
-            <Field label="City" error={errors.city}>
+            <Field label="City" error={errors.city} required>
               <input className="sa-login__input" style={{ paddingLeft: '14px' }} placeholder="e.g. New York" value={form.city} onChange={set('city')} />
             </Field>
           </div>
 
-          <Field label="Pincode" error={errors.pincode}>
-            <input className="sa-login__input" style={{ paddingLeft: '14px' }} placeholder="e.g. 10001" value={form.pincode} onChange={set('pincode')} />
-          </Field>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px' }}>
+            <Field label="State" error={errors.state} required>
+              <input className="sa-login__input" style={{ paddingLeft: '14px' }} placeholder="e.g. NY" value={form.state} onChange={set('state')} />
+            </Field>
+            <Field label="Pincode" error={errors.pincode} required>
+              <input className="sa-login__input" style={{ paddingLeft: '14px' }} placeholder="e.g. 560001" value={form.pincode} onChange={set('pincode')} />
+            </Field>
+          </div>
 
         </div>
 
@@ -499,7 +462,9 @@ const DeleteModal: React.FC<{ restaurant: Restaurant | null; onConfirm: () => vo
    Main Restaurants page
 ───────────────────────────────────────────── */
 const Restaurants: React.FC = () => {
-  const [restaurants, setRestaurants] = useState<Restaurant[]>(SEED)
+  const [restaurants, setRestaurants] = useState<Restaurant[]>([])
+  const [loading, setLoading] = useState(true)
+  const [fetchError, setFetchError] = useState<string | null>(null)
   const [search, setSearch] = useState('')
   const [filterStatus, setFilterStatus] = useState<Status | 'All'>('All')
   const [filterPlan, setFilterPlan] = useState<Plan | 'All'>('All')
@@ -507,6 +472,68 @@ const Restaurants: React.FC = () => {
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [editing, setEditing] = useState<Restaurant | null>(null)
   const [toDelete, setToDelete] = useState<Restaurant | null>(null)
+
+  /* Map API status → local Status type */
+  const mapStatus = (s: string): Status => {
+    if (s === 'ACTIVE') return 'Active'
+    if (s === 'PENDING') return 'Pending'
+    return 'Inactive'
+  }
+
+  /* Fetch all restaurants from API */
+  const fetchRestaurants = async () => {
+    setLoading(true)
+    setFetchError(null)
+    try {
+      const res = await restaurantService.getAllRestaurants()
+      const mapped: Restaurant[] = (res.data || []).map((t, idx) => {
+        const addressParts = (t.address || '').split(',').map(s => s.trim())
+        let streetNumber = ''
+        let streetName = ''
+        let areaName = ''
+        if (addressParts.length === 1) {
+          streetName = addressParts[0]
+        } else if (addressParts.length === 2) {
+          streetName = addressParts[0]
+          areaName = addressParts[1]
+        } else if (addressParts.length >= 3) {
+          streetNumber = addressParts[0]
+          streetName = addressParts[1]
+          areaName = addressParts.slice(2).join(', ')
+        }
+
+        const savedPlan = localStorage.getItem('tenant_plan_' + t.email) as Plan | null
+
+        return {
+          id: String(t.tenantId),
+          initials: getInitials(t.restaurantName || ''),
+          avatarVariant: AVATAR_VARIANTS[idx % 4],
+          name: t.restaurantName || '',
+          ownerName: t.ownerName || '',
+          gstNumber: t.gstNumber || '',
+          fssaiNumber: t.fssaiNumber || '',
+          phone: t.phone || '',
+          email: t.email || '',
+          streetNumber,
+          streetName,
+          areaName,
+          city: t.city || '',
+          state: t.state || '',
+          pincode: t.pincode || '',
+          plan: savedPlan || 'Starter',
+          status: mapStatus(t.status),
+          createdAt: getDeterministicDate(t.tenantId, t.email || ''),
+        }
+      })
+      setRestaurants(mapped)
+    } catch (err: any) {
+      setFetchError(err.message || 'Failed to load restaurants')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => { fetchRestaurants() }, [])
 
   /* Filtered list */
   const filtered = restaurants.filter(r => {
@@ -522,29 +549,57 @@ const Restaurants: React.FC = () => {
   const openEdit = (r: Restaurant) => { setEditing(r); setDrawerOpen(true) }
   const closeDrawer = () => setDrawerOpen(false)
 
-  const handleSave = (form: typeof EMPTY_FORM) => {
-    if (editing) {
-      setRestaurants(rs => rs.map(r => r.id === editing.id ? {
-        ...r,
-        ...form,
-        initials: getInitials(form.name),
-      } : r))
-    } else {
-     const next: Restaurant = {
-        id: uid(),
-        initials: getInitials(form.name),
-        avatarVariant: nextVariant(restaurants),
-        ...form,
-        createdAt: new Date().toISOString().split('T')[0],
+  const handleSave = async (form: typeof EMPTY_FORM) => {
+    try {
+      let statusEnum = 'PENDING';
+      if (form.status === 'Active') statusEnum = 'ACTIVE';
+      if (form.status === 'Inactive') statusEnum = 'SUSPENDED';
+
+      const addressStr = [form.streetNumber, form.streetName, form.areaName].filter(Boolean).join(', ');
+
+      const payload = {
+        restaurantName: form.name,
+        email: form.email,
+        phone: form.phone,
+        gstNumber: form.gstNumber,
+        fssaiNumber: form.fssaiNumber,
+        address: addressStr,
+        city: form.city,
+        state: form.state,
+        pincode: form.pincode,
+        status: statusEnum,
+        selectedSubscriptionId: null
+      };
+
+      if (editing) {
+        await restaurantService.updateRestaurant(Number(editing.id), payload);
+      } else {
+        await restaurantService.addRestaurant(payload);
+        localStorage.setItem('tenant_created_' + form.email, new Date().toISOString());
       }
-      setRestaurants(rs => [next, ...rs])
+
+      localStorage.setItem('tenant_plan_' + form.email, form.plan);
+      setDrawerOpen(false);
+      await fetchRestaurants();
+    } catch (error: any) {
+      console.error('Failed to save restaurant:', error);
+      alert('Failed to save restaurant: ' + (error.message || error));
     }
-    setDrawerOpen(false)
   }
 
-  const handleDelete = () => {
-    if (toDelete) setRestaurants(rs => rs.filter(r => r.id !== toDelete.id))
-    setToDelete(null)
+  const handleDelete = async () => {
+    if (toDelete) {
+      try {
+        await restaurantService.deleteRestaurant(Number(toDelete.id));
+        localStorage.removeItem('tenant_plan_' + toDelete.email);
+        localStorage.removeItem('tenant_created_' + toDelete.email);
+        setToDelete(null);
+        await fetchRestaurants();
+      } catch (error: any) {
+        console.error('Failed to delete restaurant:', error);
+        alert('Failed to delete restaurant: ' + (error.message || error));
+      }
+    }
   }
 
   /* Summary stats */
@@ -679,7 +734,33 @@ const Restaurants: React.FC = () => {
 
       {/* Table / list panel */}
       <div className="sa-dash__panel" style={{ padding: 0, overflow: 'hidden' }}>
-        {filtered.length === 0 ? (
+        {loading ? (
+          <div style={{ padding: '60px 24px', textAlign: 'center' }}>
+            <div style={{
+              width: 36, height: 36, borderRadius: '50%',
+              border: '3px solid var(--sa-border)',
+              borderTopColor: 'var(--sa-accent)',
+              animation: 'spin 0.8s linear infinite',
+              margin: '0 auto 12px',
+            }} />
+            <p style={{ margin: 0, fontSize: '14px', fontWeight: 600, color: 'var(--sa-text-muted)' }}>
+              Loading restaurants…
+            </p>
+            <style>{`@keyframes spin { to { transform: rotate(360deg) } }`}</style>
+          </div>
+        ) : fetchError ? (
+          <div style={{ padding: '40px 24px', textAlign: 'center' }}>
+            <p style={{ margin: '0 0 12px', fontSize: '15px', fontWeight: 700, color: 'var(--sa-danger)' }}>
+              Failed to load restaurants
+            </p>
+            <p style={{ margin: '0 0 16px', fontSize: '13px', color: 'var(--sa-text-muted)' }}>{fetchError}</p>
+            <button onClick={fetchRestaurants} style={{
+              padding: '8px 20px', borderRadius: 9, cursor: 'pointer',
+              background: 'var(--sa-accent)', color: '#fff', border: 'none',
+              fontWeight: 700, fontSize: '13px', fontFamily: 'inherit',
+            }}>Retry</button>
+          </div>
+        ) : filtered.length === 0 ? (
           <div style={{ padding: '60px 24px', textAlign: 'center' }}>
             <p style={{ margin: 0, fontSize: '15px', fontWeight: 600, color: 'var(--sa-text-muted)' }}>
               No restaurants match your search.
@@ -773,7 +854,20 @@ const Restaurants: React.FC = () => {
                   >
                     <IconEdit />
                   </button>
-    
+                  <button
+                    onClick={() => setToDelete(r)}
+                    title="Delete"
+                    style={{
+                      width: 34, height: 34, borderRadius: 9,
+                      background: 'rgba(220,38,38,0.08)', border: '1px solid transparent',
+                      color: 'var(--sa-danger)', display: 'flex', alignItems: 'center', justifyContent: 'center',
+                      cursor: 'pointer', transition: 'background 0.15s ease',
+                    }}
+                    onMouseEnter={e => (e.currentTarget.style.background = 'rgba(220,38,38,0.15)')}
+                    onMouseLeave={e => (e.currentTarget.style.background = 'rgba(220,38,38,0.08)')}
+                  >
+                    <IconTrash />
+                  </button>
                 </div>
               </div>
             ))}

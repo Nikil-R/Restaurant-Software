@@ -36,7 +36,7 @@ const DashboardLayout: React.FC = () => {
   )
 
   useEffect(() => {
-    if (!localStorage.getItem('isSuperAdminLoggedIn')) {
+    if (!localStorage.getItem('isSuperAdminLoggedIn') || !localStorage.getItem('superAdminToken')) {
       navigate('/', { replace: true })
     }
   }, [navigate])
@@ -54,6 +54,11 @@ const DashboardLayout: React.FC = () => {
 
   const handleLogout = () => {
     localStorage.removeItem('isSuperAdminLoggedIn')
+    localStorage.removeItem('superAdminToken')
+    localStorage.removeItem('superAdminName')
+    localStorage.removeItem('superAdminRole')
+    localStorage.removeItem('superAdminInitials')
+    localStorage.removeItem('superAdminAvatarUrl')
     navigate('/', { replace: true })
   }
 
