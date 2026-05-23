@@ -3,6 +3,7 @@ package com.restaurant.pos.config;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
 import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
@@ -18,7 +19,6 @@ import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 import org.springframework.security.config.Customizer;
 import java.util.Arrays;
-
 import com.restaurant.pos.security.AuthEntryPointJwt;
 import com.restaurant.pos.security.AuthTokenFilter;
 import com.restaurant.pos.security.UserDetailsServiceImpl;
@@ -66,6 +66,7 @@ public class WebSecurityConfig {
 				.exceptionHandling(exception -> exception.authenticationEntryPoint(unauthorizedHandler))
 				.sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
 				.authorizeHttpRequests(auth -> auth
+						.requestMatchers(HttpMethod.OPTIONS, "/**").permitAll() // Allow all CORS preflight requests
 						.requestMatchers("/api/auth/v1/admin/login", "/api/auth/v1/admin/signup").permitAll() //Allows anyone to access login & signup endpoints.
 						.requestMatchers("/api/auth/v1/superadmin/login", "/api/auth/v1/superadmin/signup").permitAll() //Allows anyone to access SuperAdmin login & signup endpoints.
 						.requestMatchers("/api/app/**").permitAll() //Allows anyone to access forgot password & OTP endpoints.
@@ -85,7 +86,7 @@ public class WebSecurityConfig {
 		CorsConfiguration configuration = new CorsConfiguration();
 		configuration.setAllowedOrigins(Arrays.asList("*"));
 		configuration.setAllowedMethods(Arrays.asList("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
-		configuration.setAllowedHeaders(Arrays.asList("authorization", "content-type", "x-auth-token"));
+		configuration.setAllowedHeaders(Arrays.asList("Authorization", "authorization", "content-type", "x-auth-token", "*"));
 		configuration.setExposedHeaders(Arrays.asList("x-auth-token"));
 		UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
 		source.registerCorsConfiguration("/**", configuration);
