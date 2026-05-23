@@ -1381,7 +1381,30 @@ const BillingPOS: React.FC = () => {
                       )}
                     </button>
                     <div className="pos-item-body">
-                      <h3>{menuItem.name}</h3>
+                      <h3 style={{ display: 'flex', alignItems: 'center' }}>
+                        <span style={{ 
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          width: '14px', 
+                          height: '14px', 
+                          border: `1px solid ${menuItem.type === 'NON_VEG' ? '#b91c1c' : menuItem.type === 'EGG' ? '#b45309' : '#047857'}`,
+                          borderRadius: '2px', 
+                          marginRight: '6px',
+                          flexShrink: 0,
+                          backgroundColor: '#fff'
+                        }}>
+                          <span style={{
+                            display: 'inline-block',
+                            width: '6px',
+                            height: '6px',
+                            borderRadius: menuItem.type === 'NON_VEG' ? '0' : '50%',
+                            clipPath: menuItem.type === 'NON_VEG' ? 'polygon(50% 0%, 0% 100%, 100% 100%)' : 'none',
+                            backgroundColor: menuItem.type === 'NON_VEG' ? '#ef4444' : menuItem.type === 'EGG' ? '#f59e0b' : '#10b981'
+                          }} />
+                        </span>
+                        {menuItem.name}
+                      </h3>
                       <div className="pos-item-footer">
                         <div className="pos-item-price-line">
                           <span className="pos-item-mrp">MRP {currency(menuItem.mrp)}</span>
@@ -1659,7 +1682,30 @@ const BillingPOS: React.FC = () => {
             {cart.map((cartItem) => (
               <div className="pos-cart-item" key={cartItem.item.id}>
                 <div>
-                  <h4>{cartItem.item.name}</h4>
+                  <h4 style={{ display: 'flex', alignItems: 'center' }}>
+                    <span style={{ 
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      width: '12px', 
+                      height: '12px', 
+                      border: `1px solid ${cartItem.item.type === 'NON_VEG' ? '#b91c1c' : cartItem.item.type === 'EGG' ? '#b45309' : '#047857'}`,
+                      borderRadius: '2px', 
+                      marginRight: '6px',
+                      flexShrink: 0,
+                      backgroundColor: '#fff'
+                    }}>
+                      <span style={{
+                        display: 'inline-block',
+                        width: '5px',
+                        height: '5px',
+                        borderRadius: cartItem.item.type === 'NON_VEG' ? '0' : '50%',
+                        clipPath: cartItem.item.type === 'NON_VEG' ? 'polygon(50% 0%, 0% 100%, 100% 100%)' : 'none',
+                        backgroundColor: cartItem.item.type === 'NON_VEG' ? '#ef4444' : cartItem.item.type === 'EGG' ? '#f59e0b' : '#10b981'
+                      }} />
+                    </span>
+                    {cartItem.item.name}
+                  </h4>
                   <small>{currency(cartItem.item.price)} each</small>
                 </div>
                 <div className="pos-cart-controls">

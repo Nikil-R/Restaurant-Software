@@ -5165,54 +5165,39 @@
   margin-top: 10px;
 }
 
-.me-health-badge {
-  font-size: 10px;
-  font-weight: 800;
-  padding: 4px 8px;
-  border-radius: 6px;
-  letter-spacing: 0.5px;
-  text-transform: uppercase;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.me-health-badge.good {
-  background: #f0fdf4;
-  color: #16a34a;
-}
-
-.me-health-badge.great {
-  background: #eff6ff;
-  color: #2563eb;
-}
-
-.me-health-badge.good::before { background: #16a34a; }
-.me-health-badge.great::before { background: #2563eb; }
-
 .me-stat-tag {
   font-size: 11px;
   font-weight: 600;
   padding: 4px 10px;
   border-radius: 6px;
-  background: #f8fafc;
-  color: #64748b;
-  border: 1px solid #e2e8f0;
+  border: 1px solid transparent;
   display: flex;
   align-items: center;
   gap: 4px;
 }
 
-.me-stat-tag.kcal {
-  background: #fff7ed;
-  color: #c2410c;
-  border-color: #ffedd5;
-}
-
-.me-stat-tag.protein {
+.me-stat-tag.variants {
   background: #f5f3ff;
   color: #6d28d9;
   border-color: #ede9fe;
+}
+
+.me-stat-tag.channels {
+  background: #eff6ff;
+  color: #2563eb;
+  border-color: #dbeafe;
+}
+
+.me-stat-tag.stock {
+  background: #f8fafc;
+  color: #475569;
+  border-color: #e2e8f0;
+}
+
+.me-stat-tag.stock.low {
+  background: #fef2f2;
+  color: #dc2626;
+  border-color: #fee2e2;
 }
 
 .me-stat-tag::before {
@@ -5223,8 +5208,10 @@
   display: inline-block;
 }
 
-.me-stat-tag.kcal::before { background: #f97316; }
-.me-stat-tag.protein::before { background: #8b5cf6; }
+.me-stat-tag.variants::before { background: #8b5cf6; }
+.me-stat-tag.channels::before { background: #3b82f6; }
+.me-stat-tag.stock::before { background: #94a3b8; }
+.me-stat-tag.stock.low::before { background: #ef4444; }
 
 
 /* -----------------------------------------------------------------------------

@@ -1839,20 +1839,21 @@ const Inventory: React.FC = () => {
                     )}
                   </div>
                   <div className="me-item-stats">
-                    {(() => {
-                      const kcal = ((item.id * 89) % 350 + 150).toFixed(0);
-                      const protein = ((item.id * 17) % 25 + 2).toFixed(1);
-                      const isGreat = parseFloat(protein) > 15;
-                      return (
-                        <>
-                          <span className={`me-health-badge ${isGreat ? 'great' : 'good'}`}>
-                            {isGreat ? 'GREAT' : 'GOOD'}
-                          </span>
-                          <span className="me-stat-tag kcal">{kcal} kcal</span>
-                          <span className="me-stat-tag protein">{protein}g protein</span>
-                        </>
-                      );
-                    })()}
+                    {item.variants && item.variants.length > 0 && (
+                      <span className="me-stat-tag variants">
+                        {item.variants.length} Variants: {item.variants.map((v: any) => v.variantValue || v.name).filter(Boolean).join(', ')}
+                      </span>
+                    )}
+                    <span className="me-stat-tag channels">
+                      {[
+                        item.availableDineIn ? 'Dine-In' : null,
+                        item.availableTakeaway ? 'Takeaway' : null,
+                        item.availableDelivery ? 'Delivery' : null
+                      ].filter(Boolean).join(' | ') || 'No Channels'}
+                    </span>
+                    <span className={`me-stat-tag stock ${item.stock <= item.minStock ? 'low' : ''}`}>
+                      Stock: {item.stock} {item.unit}
+                    </span>
                   </div>
                 </div>
                 <div className="me-action-group">
