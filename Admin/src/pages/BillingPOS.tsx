@@ -1407,8 +1407,10 @@ const BillingPOS: React.FC = () => {
                       </h3>
                       <div className="pos-item-footer">
                         <div className="pos-item-price-line">
-                          <span className="pos-item-mrp">MRP {currency(menuItem.mrp)}</span>
-                          <strong className="pos-item-price">{currency(menuItem.price)}</strong>
+                          <strong className="pos-item-price">
+                            {variantsCount > 0 && <span style={{ fontSize: '0.8em', fontWeight: 'normal', marginRight: '4px', color: '#64748b' }}>From</span>}
+                            {currency(menuItem.price)}
+                          </strong>
                         </div>
                         <button 
                           onClick={() => menuItem.stock > 0 && handleItemClick(menuItem)} 

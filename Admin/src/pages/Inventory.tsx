@@ -1830,9 +1830,6 @@ const Inventory: React.FC = () => {
                         <span className="me-item-price" style={{ fontSize: '13px' }}>
                           From ₹{Math.min(...item.variants.map((v: any) => v.price || v.mrp || 0))}
                         </span>
-                        <span className="variant-count-badge" style={{ fontSize: '10px', background: '#e2e8f0', padding: '2px 6px', borderRadius: '4px', marginLeft: '6px' }}>
-                          {item.variants.length} Variants
-                        </span>
                       </div>
                     ) : (
                       <span className="me-item-price">₹{item.price || item.mrp || 0}</span>
