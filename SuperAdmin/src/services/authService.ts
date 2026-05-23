@@ -14,7 +14,7 @@ export interface JwtResponse {
 }
 
 export async function loginSuperAdmin(payload: LoginRequestDto): Promise<JwtResponse> {
-  const response = await apiCall('/api/auth/v1/superadmin/login', {
+  const response = await apiCall('/nanoApp/api/auth/v1/superadmin/login', {
     method: 'POST',
     body: payload,
   })

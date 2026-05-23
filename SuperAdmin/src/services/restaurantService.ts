@@ -38,25 +38,25 @@ export interface TenantListResponseDto {
 
 export const restaurantService = {
   getAllRestaurants: async (): Promise<TenantListResponseDto> => {
-    return apiCall('/tenants', { method: 'GET' });
+    return apiCall('/nanoApp/tenants', { method: 'GET' });
   },
 
   addRestaurant: async (payload: AddRestaurantPayload) => {
-    return apiCall('/tenants', {
+    return apiCall('/nanoApp/tenants', {
       method: 'POST',
       body: payload,
     });
   },
 
   updateRestaurant: async (id: number, payload: AddRestaurantPayload) => {
-    return apiCall(`/tenants/${id}`, {
+    return apiCall(`/nanoApp/tenants/${id}`, {
       method: 'PUT',
       body: payload,
     });
   },
 
   deleteRestaurant: async (id: number) => {
-    return apiCall(`/tenants/${id}`, {
+    return apiCall(`/nanoApp/tenants/${id}`, {
       method: 'DELETE',
     });
   },
