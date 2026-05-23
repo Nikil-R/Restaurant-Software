@@ -11,6 +11,7 @@ import '../styles/inventory.css';
 import '../styles/dashboard-new.css'; // Import dashboard styles for the header
 import { categoryService, CategoryType } from '../services/categoryService';
 import { foodItemService } from '../services/foodItemService';
+import { foodItemVariantAPI } from '../utils/api';
 
 /* ─────────────────────────────────────────────────────────────────────────────
    TYPES & INTERFACES
@@ -232,7 +233,8 @@ const Inventory: React.FC = () => {
   const [isVariantModalOpen, setIsVariantModalOpen] = useState(false);
   const [variantStep, setVariantStep] = useState<1 | 2>(1);
   const [variantProperties, setVariantProperties] = useState([{ name: 'Quantity', options: ['250ml', '450ml', '750ml'] }]);
-  const [variantPricing, setVariantPricing] = useState<{ option: string, price: string, stock: string }[]>([]);
+  const [variantPricing, setVariantPricing] = useState<{ id?: number, option: string, price: string, stock: string }[]>([]);
+  const [initialVariantPricing, setInitialVariantPricing] = useState<{ id?: number, option: string, price: string, stock: string }[]>([]);
 
   /* ─────────────────────────────────────────────────────────────────────────────
      REFS & INTERACTION CONTROL
@@ -333,6 +335,14 @@ const Inventory: React.FC = () => {
           const dietary = typeMap[item.type] || 'Veg';
           const stockQty = item.stockQuantity ?? item.stock ?? 0;
           const minStockQty = item.lowStockAlertQuantity ?? 10;
+          // Safely parse variants in case the backend sends them as a JSON string
+          let parsedVariants = item.variants || [];
+          if (typeof item.variantJson === 'string') {
+            try { parsedVariants = JSON.parse(item.variantJson); } catch (e) { console.error('Failed to parse variantJson', e); }
+          } else if (typeof item.variantsJson === 'string') {
+            try { parsedVariants = JSON.parse(item.variantsJson); } catch (e) { console.error('Failed to parse variantsJson', e); }
+          }
+          
           return {
             id: item.foodItemId || item.id || Math.random(),
             name: item.name || 'Unnamed Item',
@@ -355,7 +365,8 @@ const Inventory: React.FC = () => {
             description: item.description || '',
             availableDineIn: item.availableDineIn ?? true,
             availableTakeaway: item.availableTakeaway ?? true,
-            availableDelivery: item.availableDelivery ?? false
+            availableDelivery: item.availableDelivery ?? false,
+            variants: Array.isArray(parsedVariants) ? parsedVariants : []
           };
         });
         setItems(prev => {
@@ -543,6 +554,24 @@ const Inventory: React.FC = () => {
         // send it back so the backend knows to keep it.
         formData.append('imageUrl', form.imageUrl);
       }
+
+      // Add variantsJson if user interacted with variants, even if empty (to support deletion)
+      const variantsToSave = (variantPricing || [])
+        .filter(vp => vp.option.trim() !== '' || variantProperties[0]?.name === 'Regular')
+        .map(vp => ({
+          id: vp.id,
+          propertyType: variantProperties[0]?.name || 'Size',
+          variantValue: vp.option.trim(),
+          price: parseFloat(vp.price || '0'),
+          mrp: parseFloat(vp.price || '0') * 1.2,
+          isActive: true
+        }));
+      
+      // Always append for updates so backend can process deletions. 
+      // For creation, empty array is fine too.
+      formData.append('variantsJson', JSON.stringify(variantsToSave));
+      formData.append('variantJson', JSON.stringify(variantsToSave));
+
       // Add stock and alert levels
       formData.append('stockQuantity', stock.toString());
       formData.append('lowStockAlertQuantity', minStock.toString());
@@ -614,6 +643,37 @@ const Inventory: React.FC = () => {
     setForm(f => ({ ...f, imageUrl: itemImageUrl }));
     setErrors({});
     setOpenActionId(null);
+
+    // Populate variants if they exist
+    if (item.variants && item.variants.length > 0) {
+      setVariantStep(2);
+      const propName = item.variants[0].propertyType || 'Regular';
+      
+      // We must preserve empty strings for the default 'Regular' variant
+      const options = item.variants.map((v: any) => {
+        if (v.variantValue !== undefined && v.variantValue !== null) return v.variantValue;
+        if (v.variantName !== undefined && v.variantName !== null) return v.variantName;
+        if (v.option !== undefined && v.option !== null) return v.option;
+        return '';
+      });
+      
+      setVariantProperties([{ name: propName, options: options.length > 0 ? options : [''] }]);
+      
+      const pricing = item.variants.map((v: any, index: number) => ({
+        id: v.variantId || v.id,
+        option: options[index],
+        price: String(v.price || ''),
+        stock: ''
+      }));
+      setVariantPricing(pricing);
+      setInitialVariantPricing(JSON.parse(JSON.stringify(pricing)));
+    } else {
+      setVariantStep(1);
+      setVariantProperties([{ name: 'Quantity', options: ['250ml', '450ml', '750ml'] }]);
+      setVariantPricing([]);
+      setInitialVariantPricing([]);
+    }
+
     setView('add');
   };
 
@@ -1350,46 +1410,96 @@ const Inventory: React.FC = () => {
                 You can offer variations of a item, such as size/base/crust, etc. When customers place an order, they must choose at least one from the defined variants.
               </span>
               
-              <button 
-                className="create-variant-btn" 
-                onClick={(e) => { 
-                  e.preventDefault(); 
-                  setVariantStep(1);
-                  setVariantProperties([{ name: 'Size', options: ['Small', 'Medium', 'Large'] }]);
-                  setIsVariantModalOpen(true);
-                }}
-                style={{
-                  width: '100%',
-                  padding: '24px',
-                  border: '1px solid #bfdbfe',
-                  borderRadius: '12px',
-                  backgroundColor: '#ffffff',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: '12px',
-                  color: '#2563eb',
-                  fontWeight: 600,
-                  cursor: 'pointer',
-                  transition: 'all 0.2s ease',
-                  boxShadow: '0 1px 2px rgba(0,0,0,0.05)'
-                }}
-              >
-                <div style={{ 
-                  width: '32px', 
-                  height: '32px', 
-                  borderRadius: '50%', 
-                  backgroundColor: '#3b82f6', 
-                  display: 'flex', 
-                  alignItems: 'center', 
-                  justifyContent: 'center',
-                  color: 'white'
-                }}>
-                  <Plus size={18} strokeWidth={3} />
+              {variantPricing.length > 0 ? (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                  {variantPricing.map((vp, idx) => (
+                    <div key={idx} style={{ 
+                      display: 'flex', 
+                      justifyContent: 'space-between', 
+                      alignItems: 'center', 
+                      padding: '12px 16px', 
+                      backgroundColor: '#f8fafc', 
+                      border: '1px solid #e2e8f0', 
+                      borderRadius: '8px' 
+                    }}>
+                      <span style={{ fontWeight: 500, color: '#1e293b' }}>
+                        {vp.option || (variantProperties[0]?.name === 'Regular' ? 'Regular' : 'Default Variant')}
+                      </span>
+                      <span style={{ fontWeight: 600, color: '#059669' }}>
+                        ₹{vp.price || '0'}
+                      </span>
+                    </div>
+                  ))}
+                  <button 
+                    onClick={(e) => { 
+                      e.preventDefault(); 
+                      setVariantStep(2);
+                      setIsVariantModalOpen(true);
+                    }}
+                    style={{
+                      marginTop: '8px',
+                      padding: '10px',
+                      backgroundColor: '#eff6ff',
+                      color: '#2563eb',
+                      border: '1px dashed #bfdbfe',
+                      borderRadius: '8px',
+                      fontWeight: 500,
+                      cursor: 'pointer',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: '6px',
+                      transition: 'all 0.2s ease'
+                    }}
+                    onMouseOver={(e) => e.currentTarget.style.backgroundColor = '#dbeafe'}
+                    onMouseOut={(e) => e.currentTarget.style.backgroundColor = '#eff6ff'}
+                  >
+                    <Edit2 size={16} />
+                    Edit Variants
+                  </button>
                 </div>
-                Create a new variant
-              </button>
+              ) : (
+                <button 
+                  className="create-variant-btn" 
+                  onClick={(e) => { 
+                    e.preventDefault(); 
+                    setVariantStep(1);
+                    setVariantProperties([{ name: 'Size', options: ['Small', 'Medium', 'Large'] }]);
+                    setIsVariantModalOpen(true);
+                  }}
+                  style={{
+                    width: '100%',
+                    padding: '24px',
+                    border: '1px solid #bfdbfe',
+                    borderRadius: '12px',
+                    backgroundColor: '#ffffff',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: '12px',
+                    color: '#2563eb',
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                    transition: 'all 0.2s ease',
+                    boxShadow: '0 1px 2px rgba(0,0,0,0.05)'
+                  }}
+                >
+                  <div style={{ 
+                    width: '32px', 
+                    height: '32px', 
+                    borderRadius: '50%', 
+                    backgroundColor: '#3b82f6', 
+                    display: 'flex', 
+                    alignItems: 'center', 
+                    justifyContent: 'center',
+                    color: 'white'
+                  }}>
+                    <Plus size={18} strokeWidth={3} />
+                  </div>
+                  Create a new variant
+                </button>
+              )}
             </div>
           )}
         </div>
@@ -1715,7 +1825,18 @@ const Inventory: React.FC = () => {
                     <span className="me-item-name">{item.name}</span>
                   </div>
                   <div className="me-item-price-row">
-                    <span className="me-item-price">₹{item.price || item.mrp}</span>
+                    {item.variants && item.variants.length > 0 ? (
+                      <div className="me-item-variants-tags">
+                        <span className="me-item-price" style={{ fontSize: '13px' }}>
+                          From ₹{Math.min(...item.variants.map((v: any) => v.price || v.mrp || 0))}
+                        </span>
+                        <span className="variant-count-badge" style={{ fontSize: '10px', background: '#e2e8f0', padding: '2px 6px', borderRadius: '4px', marginLeft: '6px' }}>
+                          {item.variants.length} Variants
+                        </span>
+                      </div>
+                    ) : (
+                      <span className="me-item-price">₹{item.price || item.mrp || 0}</span>
+                    )}
                   </div>
                   <div className="me-item-stats">
                     {(() => {
@@ -1940,7 +2061,17 @@ const Inventory: React.FC = () => {
 
     const handleNext = () => {
       const opts = variantProperties.flatMap(p => p.options.filter(o => o.trim()));
-      setVariantPricing(opts.map(o => ({ option: o, price: '', stock: '' })));
+      
+      // Preserve existing variant IDs and prices when navigating to Step 2
+      const newPricing = opts.map(o => {
+        const existing = variantPricing.find(vp => vp.option === o);
+        if (existing) {
+          return existing;
+        }
+        return { option: o, price: '', stock: '' };
+      });
+      
+      setVariantPricing(newPricing);
       setVariantStep(2);
     };
 
@@ -2115,10 +2246,10 @@ const Inventory: React.FC = () => {
                 {variantPricing.map((vp, idx) => (
                   <div key={idx} style={{ display: 'flex', gap: '16px', alignItems: 'center', marginBottom: idx !== variantPricing.length - 1 ? '16px' : '0' }}>
                     <div style={{ flex: 1, fontWeight: 500, color: '#1e293b', fontSize: '14px', display: 'flex', alignItems: 'center' }}>
-                      {vp.option}
+                      {vp.option || (variantProperties[0]?.name === 'Regular' ? 'Regular' : 'Default Variant')}
                       <span style={{ color: '#ef4444', marginLeft: '2px' }}>*</span>
                     </div>
-                    <div style={{ flex: 2 }}>
+                    <div style={{ flex: 2, display: 'flex', gap: '8px', alignItems: 'center' }}>
                       <input 
                         type="number" 
                         value={vp.price}
@@ -2139,6 +2270,30 @@ const Inventory: React.FC = () => {
                         onFocus={(e) => e.target.style.borderColor = '#3b82f6'}
                         onBlur={(e) => e.target.style.borderColor = '#cbd5e1'}
                       />
+                      <button
+                        title="Delete Variant"
+                        onClick={(e) => {
+                          e.preventDefault();
+                          const newPricing = variantPricing.filter((_, i) => i !== idx);
+                          setVariantPricing(newPricing);
+                        }}
+                        style={{
+                          background: 'none',
+                          border: 'none',
+                          color: '#ef4444',
+                          cursor: 'pointer',
+                          padding: '8px',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          borderRadius: '6px',
+                          transition: 'background 0.2s'
+                        }}
+                        onMouseOver={(e) => e.currentTarget.style.backgroundColor = '#fee2e2'}
+                        onMouseOut={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
+                      >
+                        <Trash2 size={18} />
+                      </button>
                     </div>
                   </div>
                 ))}
@@ -2161,7 +2316,7 @@ const Inventory: React.FC = () => {
                 if (variantStep === 1) handleNext();
                 else {
                   setIsVariantModalOpen(false);
-                  addToast('success', 'Variants saved successfully');
+                  addToast('success', 'Variants saved locally. Click Save Changes to update database.');
                 }
               }}
               style={{ padding: '8px 24px', borderRadius: '6px', border: 'none', backgroundColor: '#3b82f6', color: 'white', fontWeight: 500, cursor: 'pointer' }}

@@ -264,6 +264,31 @@ export const foodItemAPI = {
 }
 
 // ========================================
+// Food Item Variant API Functions
+// ========================================
+export const foodItemVariantAPI = {
+  create: async (foodItemId: number | string, variant: Record<string, any>) => {
+    return apiCall(`${API_ENDPOINTS.FOOD_ITEMS}/${foodItemId}/variants`, {
+      method: 'POST',
+      body: variant,
+    })
+  },
+
+  update: async (variantId: number | string, variant: Record<string, any>) => {
+    return apiCall(`${API_ENDPOINTS.FOOD_ITEMS}/variants/${variantId}`, {
+      method: 'PUT',
+      body: variant,
+    })
+  },
+
+  delete: async (variantId: number | string) => {
+    return apiCall(`${API_ENDPOINTS.FOOD_ITEMS}/variants/${variantId}`, {
+      method: 'DELETE',
+    })
+  },
+}
+
+// ========================================
 // Table API Functions (DineInTable)
 // ========================================
 export const tableAPI = {

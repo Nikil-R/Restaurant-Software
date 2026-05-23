@@ -14,7 +14,8 @@ type CategoryKey = string
 type DeliveryAddressLabel = 'Home' | 'Work' | 'Other'
 
 interface MenuItem {
-  id: number
+  id: number | string
+  baseItemId?: number
   name: string
   category: string
   descriptor: string
@@ -27,6 +28,7 @@ interface MenuItem {
   availableDineIn: boolean
   availableTakeaway: boolean
   availableDelivery: boolean
+  variants?: any[]
 }
 
 interface FoodCategoryOrder {
@@ -227,7 +229,15 @@ const mapMenuItems = (items: any[], allowedCategories: string[]): MenuItem[] => 
       const itemCategory = item.category?.categoryName || item.categoryName
       return allowedCategories.includes(itemCategory)
     })
-    .map((item: any) => ({
+    .map((item: any) => {
+      let parsedVariants = item.variants || [];
+      if (typeof item.variantJson === 'string') {
+        try { parsedVariants = JSON.parse(item.variantJson); } catch (e) {}
+      } else if (typeof item.variantsJson === 'string') {
+        try { parsedVariants = JSON.parse(item.variantsJson); } catch (e) {}
+      }
+
+      return {
       id: item.foodItemId,
       name: item.name,
       category: item.category?.categoryName || item.categoryName || 'Uncategorized',
@@ -241,7 +251,9 @@ const mapMenuItems = (items: any[], allowedCategories: string[]): MenuItem[] => 
       availableDineIn: item.availableDineIn ?? true,
       availableTakeaway: item.availableTakeaway ?? true,
       availableDelivery: item.availableDelivery ?? true,
-    }))
+      variants: Array.isArray(parsedVariants) ? parsedVariants : [],
+    }
+  })
 }
 
 const applyStoredCategoryOrder = (categoryNames: string[]): string[] => {
@@ -339,6 +351,8 @@ const BillingPOS: React.FC = () => {
   const [dropTargetPosition, setDropTargetPosition] = useState<'before' | 'after' | null>(null)
   const [showTables, setShowTables] = useState(true)
   const [loading, setLoading] = useState(true)
+  const [selectedItemForVariants, setSelectedItemForVariants] = useState<MenuItem | null>(null)
+  const [showVariantModal, setShowVariantModal] = useState(false)
   const [tableToDelete, setTableToDelete] = useState<string | null>(null)
   const [tableIdMap, setTableIdMap] = useState<Record<string, number>>({})
   const [tableMeta, setTableMeta] = useState<Record<string, TableMeta>>(
@@ -894,7 +908,18 @@ const BillingPOS: React.FC = () => {
     })
   }
 
-  const updateQty = (itemId: number, delta: number) => {
+  const handleItemClick = (item: MenuItem) => {
+    const hasVariants = item.variants && item.variants.length > 0 && !(item.variants.length === 1 && (!item.variants[0].variantValue || item.variants[0].variantValue === 'Regular'))
+    
+    if (hasVariants) {
+      setSelectedItemForVariants(item)
+      setShowVariantModal(true)
+    } else {
+      addToCart(item)
+    }
+  }
+
+  const updateQty = (itemId: number | string, delta: number) => {
     setCart((prev) =>
       prev
         .map((cartItem) =>
@@ -904,7 +929,7 @@ const BillingPOS: React.FC = () => {
     )
   }
 
-  const removeItem = (itemId: number) => {
+  const removeItem = (itemId: number | string) => {
     setCart((prev) => prev.filter((cartItem) => cartItem.item.id !== itemId))
   }
 
@@ -1091,10 +1116,22 @@ const BillingPOS: React.FC = () => {
         paymentMethod: apiPaymentMethod,
         discount: discountAmount,
         orderStatus: OrderStatus.ACCEPTED,
-        orderItemReqdtos: cart.map(cartItem => ({
-          foodItemId: cartItem.item.id,
-          quantity: cartItem.qty
-        }))
+        orderItemReqdtos: cart.map(cartItem => {
+          let foodItemId = cartItem.item.id;
+          let variantId = undefined;
+
+          if (typeof cartItem.item.id === 'string' && cartItem.item.baseItemId) {
+            foodItemId = cartItem.item.baseItemId;
+            const parts = cartItem.item.id.split('-');
+            variantId = parseInt(parts[1], 10);
+          }
+
+          return {
+            foodItemId: Number(foodItemId),
+            variantId: variantId,
+            quantity: cartItem.qty
+          };
+        })
       };
 
       let response;
@@ -1325,7 +1362,7 @@ const BillingPOS: React.FC = () => {
                   <button
                     type="button"
                     className="pos-item-image-btn"
-                    onClick={() => menuItem.stock > 0 && addToCart(menuItem)}
+                    onClick={() => menuItem.stock > 0 && handleItemClick(menuItem)}
                     disabled={menuItem.stock <= 0}
                     aria-label={menuItem.stock <= 0 ? `${menuItem.name} (Out of Stock)` : `Add ${menuItem.name}`}
                   >
@@ -1344,7 +1381,7 @@ const BillingPOS: React.FC = () => {
                         <strong className="pos-item-price">{currency(menuItem.price)}</strong>
                       </div>
                       <button 
-                        onClick={() => menuItem.stock > 0 && addToCart(menuItem)} 
+                        onClick={() => menuItem.stock > 0 && handleItemClick(menuItem)} 
                         disabled={menuItem.stock <= 0}
                         aria-label={`Add ${menuItem.name}`}
                         className={menuItem.stock <= 0 ? 'disabled' : ''}
@@ -1872,8 +1909,226 @@ const BillingPOS: React.FC = () => {
           </div>
         </div>
       )}
-      </div>
+
+      {/* Variant Selection Modal (Premium Redesign) */}
+      {showVariantModal && selectedItemForVariants && (
+        <div 
+          className="pos-modal-overlay" 
+          onClick={() => setShowVariantModal(false)}
+          style={{
+            backdropFilter: 'blur(8px)',
+            backgroundColor: 'rgba(15, 23, 42, 0.6)',
+            animation: 'fadeIn 0.2s ease-out'
+          }}
+        >
+          <style>{`
+            @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+            @keyframes slideUp { from { opacity: 0; transform: translateY(20px) scale(0.98); } to { opacity: 1; transform: translateY(0) scale(1); } }
+            .variant-card-btn {
+              position: relative;
+              overflow: hidden;
+            }
+            .variant-card-btn::after {
+              content: '';
+              position: absolute;
+              inset: 0;
+              background: linear-gradient(120deg, transparent, rgba(255,255,255,0.4), transparent);
+              transform: translateX(-100%);
+              transition: transform 0.6s ease;
+            }
+            .variant-card-btn:hover::after {
+              transform: translateX(100%);
+            }
+          `}</style>
+          
+          <div 
+            className="pos-modal" 
+            style={{ 
+              width: '440px', 
+              borderRadius: '24px', 
+              overflow: 'hidden',
+              boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.25)',
+              border: '1px solid rgba(255,255,255,0.4)',
+              animation: 'slideUp 0.3s cubic-bezier(0.16, 1, 0.3, 1)',
+              background: '#ffffff'
+            }} 
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Image Banner Area */}
+            <div style={{ position: 'relative', height: '160px', overflow: 'hidden' }}>
+              <img
+                src={selectedItemForVariants.image}
+                alt={selectedItemForVariants.name}
+                style={{
+                  width: '100%',
+                  height: '100%',
+                  objectFit: 'cover',
+                  objectPosition: 'center',
+                  display: 'block'
+                }}
+                onError={(e) => {
+                  const target = e.currentTarget;
+                  target.style.display = 'none';
+                  const parent = target.parentElement;
+                  if (parent) parent.style.background = 'linear-gradient(135deg, #3b82f6, #8b5cf6)';
+                }}
+              />
+              <div style={{
+                position: 'absolute',
+                inset: 0,
+                background: 'linear-gradient(to top, rgba(15,23,42,0.75), transparent 60%)'
+              }} />
+              <button
+                onClick={() => setShowVariantModal(false)}
+                style={{
+                  position: 'absolute',
+                  top: '16px',
+                  right: '16px',
+                  background: 'rgba(255,255,255,0.2)',
+                  backdropFilter: 'blur(4px)',
+                  border: 'none',
+                  color: 'white',
+                  width: '32px',
+                  height: '32px',
+                  borderRadius: '50%',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  cursor: 'pointer',
+                  fontSize: '20px',
+                  transition: 'all 0.2s'
+                }}
+                onMouseOver={(e) => e.currentTarget.style.background = 'rgba(255,255,255,0.4)'}
+                onMouseOut={(e) => e.currentTarget.style.background = 'rgba(255,255,255,0.2)'}
+              >×</button>
+            </div>
+
+            <div style={{ 
+              padding: '24px', 
+              marginTop: '-40px',
+              position: 'relative',
+              zIndex: 10
+            }}>
+              <h2 style={{ 
+                margin: '0 0 4px 0', 
+                fontSize: '22px', 
+                fontWeight: 700, 
+                color: 'white',
+                textShadow: '0 2px 4px rgba(0,0,0,0.3)',
+                letterSpacing: '-0.02em'
+              }}>
+                {selectedItemForVariants.name}
+              </h2>
+              <p style={{ margin: '0 0 24px 0', fontSize: '14px', color: '#64748b', fontWeight: 500, background: '#fff', display: 'inline-block', padding: '4px 12px', borderRadius: '12px', boxShadow: '0 2px 10px rgba(0,0,0,0.05)' }}>
+                Select a variant
+              </p>
+
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+                {selectedItemForVariants.variants?.map((variant: any, idx: number) => {
+                  if (!variant.variantValue || variant.variantValue === 'Regular') return null;
+                  
+                  const activePrice = variant.price || selectedItemForVariants.price;
+                  const activeMrp = variant.mrp || selectedItemForVariants.mrp;
+                  const hasDiscount = activeMrp > activePrice;
+                  const savings = hasDiscount ? Math.round(((activeMrp - activePrice) / activeMrp) * 100) : 0;
+
+                  return (
+                    <button
+                      key={idx}
+                      className="variant-card-btn"
+                      onClick={() => {
+                        const variantItem: MenuItem = {
+                          ...selectedItemForVariants,
+                          id: `${selectedItemForVariants.id}-${variant.id || variant.variantId || idx}`,
+                          baseItemId: typeof selectedItemForVariants.id === 'number' ? selectedItemForVariants.id : undefined,
+                          name: `${selectedItemForVariants.name} (${variant.variantValue})`,
+                          price: activePrice,
+                          mrp: activeMrp
+                        };
+                        addToCart(variantItem);
+                        setShowVariantModal(false);
+                      }}
+                      style={{
+                        padding: '18px 20px',
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        border: '2px solid #f1f5f9',
+                        borderRadius: '16px',
+                        backgroundColor: '#ffffff',
+                        cursor: 'pointer',
+                        transition: 'all 0.25s cubic-bezier(0.4, 0, 0.2, 1)',
+                        color: '#1e293b',
+                        boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.02), 0 2px 4px -1px rgba(0, 0, 0, 0.02)'
+                      }}
+                      onMouseOver={(e) => {
+                        e.currentTarget.style.borderColor = '#3b82f6';
+                        e.currentTarget.style.backgroundColor = '#f0f9ff';
+                        e.currentTarget.style.transform = 'translateY(-2px)';
+                        e.currentTarget.style.boxShadow = '0 10px 15px -3px rgba(59, 130, 246, 0.1), 0 4px 6px -2px rgba(59, 130, 246, 0.05)';
+                        const icon = e.currentTarget.querySelector('.variant-add-icon') as HTMLElement;
+                        if(icon) icon.style.opacity = '1';
+                      }}
+                      onMouseOut={(e) => {
+                        e.currentTarget.style.borderColor = '#f1f5f9';
+                        e.currentTarget.style.backgroundColor = '#ffffff';
+                        e.currentTarget.style.transform = 'translateY(0)';
+                        e.currentTarget.style.boxShadow = '0 4px 6px -1px rgba(0, 0, 0, 0.02), 0 2px 4px -1px rgba(0, 0, 0, 0.02)';
+                        const icon = e.currentTarget.querySelector('.variant-add-icon') as HTMLElement;
+                        if(icon) icon.style.opacity = '0';
+                      }}
+                    >
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                        <div style={{ textAlign: 'left' }}>
+                          <span style={{ display: 'block', fontSize: '16px', fontWeight: 600, color: '#0f172a' }}>
+                            {variant.variantValue}
+                          </span>
+                          {hasDiscount && (
+                            <span style={{ fontSize: '12px', color: '#10b981', fontWeight: 600 }}>
+                              Save {savings}%
+                            </span>
+                          )}
+                        </div>
+                      </div>
+
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
+                        <div style={{ textAlign: 'right' }}>
+                          <span style={{ display: 'block', fontSize: '18px', color: '#3b82f6', fontWeight: 700 }}>
+                            {currency(activePrice)}
+                          </span>
+                          {hasDiscount && (
+                            <span style={{ display: 'block', fontSize: '13px', color: '#94a3b8', textDecoration: 'line-through', marginTop: '-2px' }}>
+                              {currency(activeMrp)}
+                            </span>
+                          )}
+                        </div>
+                        <div className="variant-add-icon" style={{
+                          opacity: 0,
+                          transition: 'opacity 0.2s',
+                          width: '28px',
+                          height: '28px',
+                          borderRadius: '50%',
+                          background: '#3b82f6',
+                          color: 'white',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          fontSize: '18px',
+                          fontWeight: 'bold'
+                        }}>
+                          +
+                        </div>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
+  </div>
   )
 }
 
