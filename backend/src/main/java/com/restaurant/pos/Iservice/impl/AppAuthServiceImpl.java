@@ -8,8 +8,10 @@ import com.restaurant.pos.RequestDto.VerifyOtpRequest;
 import com.restaurant.pos.ResponseDto.*;
 import com.restaurant.pos.entity.ForgotPasswordToken;
 import com.restaurant.pos.entity.SignUpUser;
+import com.restaurant.pos.entity.Staff;
 import com.restaurant.pos.repository.ForgotPasswordTokenRepository;
 import com.restaurant.pos.repository.SignUpUserRepository;
+import com.restaurant.pos.repository.StaffRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -31,6 +33,9 @@ public class AppAuthServiceImpl implements AppAuthService {
     private SignUpUserRepository userRepository;
 
     @Autowired
+    private StaffRepository staffRepository;
+
+    @Autowired
     private ForgotPasswordTokenRepository tokenRepository;
 
     @Autowired
@@ -44,8 +49,9 @@ public class AppAuthServiceImpl implements AppAuthService {
     public ApiResponse<OtpSendResponseData> forgotPassword(ForgotPasswordRequest request) {
         String email = request.getEmail();
         Optional<SignUpUser> user = userRepository.findByEmailOrPhone(email);
+        Optional<Staff> staff = staffRepository.findByEmailOrPhoneNumber(email, email);
 
-        if (user.isEmpty()) {
+        if (user.isEmpty() && staff.isEmpty()) {
             return new ApiResponse<OtpSendResponseData>(false, null, "Email not found.", 404);
         }
 
@@ -55,7 +61,7 @@ public class AppAuthServiceImpl implements AppAuthService {
         ForgotPasswordToken token = new ForgotPasswordToken(email, otp, LocalDateTime.now().plusMinutes(10));
         tokenRepository.save(token);
 
-        String userName = user.get().getName();
+        String userName = user.isPresent() ? user.get().getName() : staff.get().getName();
         try {
             emailService.sendOtpEmail(email, otp, userName);
         } catch (Exception e) {
@@ -104,10 +110,18 @@ public class AppAuthServiceImpl implements AppAuthService {
         }
 
         Optional<SignUpUser> userOpt = userRepository.findByEmailOrPhone(token.getEmail());
+        Optional<Staff> staffOpt = staffRepository.findByEmailOrPhoneNumber(token.getEmail(), token.getEmail());
         if (userOpt.isPresent()) {
             SignUpUser user = userOpt.get();
             user.setPassword(passwordEncoder.encode(request.getNewPassword()));
             userRepository.save(user);
+            tokenRepository.delete(token); // Cleanup after success
+
+            return new ApiResponse<ResetPasswordResponseData>(true, new ResetPasswordResponseData(maskEmail(token.getEmail())), "Password has been reset successfully. Please login with your new password.", 200);
+        } else if (staffOpt.isPresent()) {
+            Staff staff = staffOpt.get();
+            staff.setPassword(passwordEncoder.encode(request.getNewPassword()));
+            staffRepository.save(staff);
             tokenRepository.delete(token); // Cleanup after success
 
             return new ApiResponse<ResetPasswordResponseData>(true, new ResetPasswordResponseData(maskEmail(token.getEmail())), "Password has been reset successfully. Please login with your new password.", 200);

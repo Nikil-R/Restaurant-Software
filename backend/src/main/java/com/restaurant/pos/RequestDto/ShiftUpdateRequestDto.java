@@ -1,11 +1,16 @@
 package com.restaurant.pos.RequestDto;
 
 import java.time.LocalTime;
+import com.fasterxml.jackson.annotation.JsonFormat;
 
 public class ShiftUpdateRequestDto {
 
 	private Integer staffId;
+
+	@JsonFormat(pattern = "[HH:mm:ss][H:mm:ss][HH:mm][H:mm]")
 	private LocalTime startTime;
+
+	@JsonFormat(pattern = "[HH:mm:ss][H:mm:ss][HH:mm][H:mm]")
 	private LocalTime endTime;
 	private String shiftDay;
 	private Boolean isActive;
