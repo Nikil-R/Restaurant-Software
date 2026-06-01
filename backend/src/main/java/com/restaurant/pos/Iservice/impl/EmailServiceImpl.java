@@ -20,11 +20,11 @@ public class EmailServiceImpl implements EmailService {
         MimeMessageHelper helper = new MimeMessageHelper(message, true);
 
         helper.setTo(toEmail);
-        helper.setSubject("OmniPOS - Password Reset OTP");
+        helper.setSubject("RestaurantOS - Password Reset OTP");
 
         String htmlContent = "<div style='font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #e0e0e0; border-radius: 10px;'>"
                 + "<div style='text-align: center; margin-bottom: 20px;'>"
-                + "<h1 style='color: #4CAF50; margin: 0;'>OmniPOS</h1>"
+                + "<h1 style='color: #4CAF50; margin: 0;'>RestaurantOS</h1>"
                 + "<p style='color: #666; font-size: 14px;'>Restaurant Management System</p>"
                 + "</div>"
                 + "<hr style='border: 0; border-top: 1px solid #eee;'>"
@@ -43,7 +43,7 @@ public class EmailServiceImpl implements EmailService {
                 + "</ul>"
                 + "</div>"
                 + "<p style='color: #666; font-size: 12px; text-align: center; margin-top: 30px;'>"
-                + "© 2026 OmniPOS Restaurant. All rights reserved."
+                + "© 2026 RestaurantOS. All rights reserved."
                 + "</p>"
                 + "</div>";
 
