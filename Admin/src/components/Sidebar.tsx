@@ -120,7 +120,7 @@ const Sidebar: React.FC<SidebarProps> = ({ isCollapsed, onToggle }) => {
               <LogoIcon />
             </div>
           )}
-          {!isCollapsed && <span className="sb-brand-text">OmniPOS</span>}
+          {!isCollapsed && <span className="sb-brand-text">RestaurantOS</span>}
         </div>
       </div>
 

@@ -1,12 +1,17 @@
 import React, { useState, useEffect, useRef } from 'react'
-import { useNavigate } from 'react-router-dom'// ---- Types ----
+import { useNavigate } from 'react-router-dom'
+import { orderService, OrderResponseDto, OrderStatus, OrderType } from '../services/orderService'
+import { tableService, TableItem as APITableItem } from '../services/tableService'
+import { foodItemService } from '../services/foodItemService'
+import { staffService, StaffItem, ShiftItem } from '../services/staffService'
+// ---- Types ----
 interface Order {
   id: string
   type: 'Dine-In' | 'Delivery' | 'Takeaway'
   typeDetail?: string
   customer: string
   amount: string
-  status: 'Preparing' | 'Ready for Pickup' | 'Completed' | 'Paid'
+  status: string
 }
 
 interface TableItem {
@@ -17,22 +22,6 @@ interface TableItem {
   time?: string
   amount?: string
 }
-
-// ---- Mock Data ----
-const ORDERS: Order[] = [
-  { id: '#ORD-1042', type: 'Dine-In',   customer: 'Table 04',  amount: '₹45.00',  status: 'Preparing' },
-  { id: '#ORD-1041', type: 'Delivery',  typeDetail: 'UberEats', customer: 'Mike R.',  amount: '₹32.50',  status: 'Ready for Pickup' },
-  { id: '#ORD-1040', type: 'Takeaway',  customer: 'Walk-in',   amount: '₹18.00',  status: 'Completed' },
-  { id: '#ORD-1039', type: 'Dine-In',   customer: 'Table 12',  amount: '₹112.00', status: 'Paid' },
-  { id: '#ORD-1038', type: 'Delivery',  typeDetail: 'DoorDash', customer: 'Sarah W.', amount: '₹42.80',  status: 'Preparing' },
-]
-
-const TABLES: TableItem[] = [
-  { id: 'T-01', state: 'occupied',  seats: 4, seatsUsed: 2, time: '45m' },
-  { id: 'T-02', state: 'available', seats: 4, seatsUsed: 0 },
-  { id: 'T-03', state: 'billing',   seats: 4, seatsUsed: 4, amount: '₹84.50' },
-  { id: 'T-04', state: 'occupied',  seats: 6, seatsUsed: 6, time: '1h 15m' },
-]
 
 // ---- SVG Icons ----
 const SettingsIcon = () => (
@@ -136,24 +125,25 @@ const ExpandIcon = () => (
 )
 
 // Quick Action Icons
-const QADineInIcon = () => (
+const QAOrdersIcon = () => (
   <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-    <path d="M3 11l19-9-9 19-2-8-8-2z"/>
+    <path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/>
+    <rect x="9" y="3" width="6" height="4" rx="1"/>
+    <path d="M9 12h6M9 16h4"/>
   </svg>
 )
-const QATakeawayIcon = () => (
+const QAInventoryIcon = () => (
   <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-    <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/>
-    <line x1="3" y1="6" x2="21" y2="6"/>
-    <path d="M16 10a4 4 0 0 1-8 0"/>
+    <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/>
+    <polyline points="3.27 6.96 12 12.01 20.73 6.96"/>
+    <line x1="12" y1="22.08" x2="12" y2="12"/>
   </svg>
 )
-const QADeliveryIcon = () => (
+const QAStaffIcon = () => (
   <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-    <rect x="1" y="3" width="15" height="13" rx="2"/>
-    <path d="M16 8h4l3 3v5h-7V8z"/>
-    <circle cx="5.5" cy="18.5" r="2.5"/>
-    <circle cx="18.5" cy="18.5" r="2.5"/>
+    <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/>
+    <circle cx="9" cy="7" r="4"/>
+    <path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>
   </svg>
 )
 const CloseIcon = () => (
@@ -163,14 +153,15 @@ const CloseIcon = () => (
   </svg>
 )
 // ---- Sub-components ----
-const StatusBadge: React.FC<{ status: Order['status'] }> = ({ status }) => {
-  const styles: Record<Order['status'], { bg: string; color: string }> = {
+const StatusBadge: React.FC<{ status: string }> = ({ status }) => {
+  const styles: Record<string, { bg: string; color: string }> = {
     'Preparing':        { bg: '#FFF7ED', color: '#C2570A' },
     'Ready for Pickup': { bg: '#F0FDF4', color: '#16A34A' },
     'Completed':        { bg: '#F0FDF4', color: '#15803D' },
     'Paid':             { bg: '#EFF6FF', color: '#2563EB' },
+    'Cancelled':        { bg: '#FEF2F2', color: '#DC2626' },
   }
-  const s = styles[status]
+  const s = styles[status] || { bg: '#F1F5F9', color: '#475569' }
   return (
     <span className="db-badge" style={{ background: s.bg, color: s.color }}>
       {status}
@@ -189,22 +180,54 @@ const OrderTypeCell: React.FC<{ order: Order }> = ({ order }) => {
   )
 }
 
+const Sparkline: React.FC<{ data: number[] }> = ({ data }) => {
+  if (!data || data.length === 0) return null
+  const max = Math.max(...data, 1)
+  const width = 100
+  const height = 30
+  
+  const points = data.map((val, i) => {
+    const x = (i / (data.length - 1)) * width
+    const y = height - (val / max) * height
+    return `${x},${y}`
+  }).join(' ')
+
+  return (
+    <svg viewBox={`0 -5 ${width} ${height + 10}`} style={{ width: '100%', height: '40px', marginTop: 'auto', overflow: 'visible' }}>
+      <polyline
+        fill="none"
+        stroke="#0F6BDC"
+        strokeWidth="2.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        points={points}
+      />
+      {data.length > 0 && (
+        <circle cx={width} cy={height - (data[data.length - 1] / max) * height} r="3" fill="#0F6BDC" />
+      )}
+    </svg>
+  )
+}
+
 // ---- Main Dashboard ----
 const Dashboard: React.FC = () => {
   const navigate = useNavigate()
 
   // Data States
-  const [orders, setOrders] = useState<Order[]>(ORDERS)
-  const [tables, setTables] = useState<TableItem[]>(TABLES)
-  const [notifications, setNotifications] = useState<string[]>([
-    'Low stock: Fresh Tomatoes',
-    'Table 04 requested the bill',
-    'New Delivery Order: #ORD-1043'
-  ])
-
+  const [orders, setOrders] = useState<Order[]>([])
+  const [tables, setTables] = useState<TableItem[]>([])
+  const [notifications, setNotifications] = useState<string[]>([])
+  const [stats, setStats] = useState({ grossSales: 0, totalOrders: 0, avgOrderValue: 0, onlineOrders: 0, lowStock: 0 })
+  
+  // New Widget States
+  const [topItems, setTopItems] = useState<{name: string, qty: number}[]>([])
+  const [activeStaff, setActiveStaff] = useState<StaffItem[]>([])
+  const [lowStockItems, setLowStockItems] = useState<any[]>([])
+  const [hourlySales, setHourlySales] = useState<number[]>([])
+  const [activityFeed, setActivityFeed] = useState<{id: string, time: string, msg: string}[]>([])
   // UI States
   const [tab, setTab] = useState<'All' | 'Dine-In' | 'Takeaway' | 'Delivery'>('All')
-  const [dateStr, setDateStr] = useState('')
+  const [filterMode, setFilterMode] = useState<'Today' | 'Yesterday' | 'Last 7 Days'>('Today')
   const [notificationMsg, setNotificationMsg] = useState<string | null>(null)
   
   const [isBellMenuOpen, setIsBellMenuOpen] = useState(false)
@@ -218,14 +241,15 @@ const Dashboard: React.FC = () => {
 
   // Profile Data
   const [profileData, setProfileData] = useState(() => {
-  const stored = localStorage.getItem('userData')
-  const user = stored ? JSON.parse(stored) : null
-  return {
-    name: user?.email || user?.name || 'Admin',
-    role: user?.role || 'Admin',
-    email: user?.email || 'admin@gmail.com',
-  }
-})
+    const stored = localStorage.getItem('userData')
+    const user = stored ? JSON.parse(stored) : null
+    const rawName = user?.name || user?.username || user?.email || 'Admin'
+    return {
+      name: rawName.toLowerCase() === 'admin2026@gmail.com' ? 'Admin' : rawName,
+      role: (user?.role || 'ADMIN').toUpperCase(),
+      email: user?.email || 'admin@gmail.com',
+    }
+  })
   const [editProfileData, setEditProfileData] = useState(profileData)
 
   // Form entries
@@ -233,9 +257,183 @@ const Dashboard: React.FC = () => {
   const [orderAmount, setOrderAmount] = useState('')
 
   useEffect(() => {
-    const d = new Date()
-    setDateStr(d.toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' }))
-  }, [])
+    fetchDashboardData(filterMode)
+  }, [filterMode])
+
+  const fetchDashboardData = async (mode: 'Today' | 'Yesterday' | 'Last 7 Days') => {
+    try {
+      // 1. Fetch Orders
+      let ordersRes
+      if (mode === 'Today') {
+        ordersRes = await orderService.getTodaysOrders()
+      } else {
+        ordersRes = await orderService.getAllOrders()
+      }
+      
+      let rawOrders: OrderResponseDto[] = []
+      if (ordersRes && ordersRes.data) {
+        rawOrders = Array.isArray(ordersRes.data) ? ordersRes.data : []
+      } else if (Array.isArray(ordersRes)) {
+        rawOrders = ordersRes as unknown as OrderResponseDto[]
+      }
+
+      if (mode === 'Yesterday') {
+        const yesterday = new Date();
+        yesterday.setDate(yesterday.getDate() - 1);
+        const yStr = yesterday.toDateString();
+        rawOrders = rawOrders.filter(o => o.createdAt && new Date(o.createdAt).toDateString() === yStr)
+      } else if (mode === 'Last 7 Days') {
+        const weekAgo = new Date();
+        weekAgo.setDate(weekAgo.getDate() - 7);
+        rawOrders = rawOrders.filter(o => o.createdAt && new Date(o.createdAt) >= weekAgo)
+      }
+
+      // 2. Fetch Tables
+      const tablesRes = await tableService.getAllTables()
+      let rawTables: APITableItem[] = []
+      if (tablesRes && tablesRes.data) {
+        rawTables = Array.isArray(tablesRes.data) ? tablesRes.data : []
+      } else if (Array.isArray(tablesRes)) {
+        rawTables = tablesRes as unknown as APITableItem[]
+      }
+
+      // 3. Fetch Food Items
+      const foodRes = await foodItemService.getAllFoodItems()
+      let rawFood: any[] = []
+      if (foodRes && foodRes.data) {
+        rawFood = Array.isArray(foodRes.data) ? foodRes.data : []
+      }
+
+      // Calculate Stats
+      let grossSales = 0
+      let onlineOrders = 0
+      const itemCounts: Record<string, number> = {}
+      const hourlyData = new Array(24).fill(0)
+      
+      const mappedOrders: Order[] = rawOrders.map(o => {
+        if (o.status !== 'CANCEL' && o.status !== 'REJECTED') {
+          grossSales += o.totalAmount || 0
+          
+          // Top items computation
+          o.orderItems?.forEach(item => {
+            itemCounts[item.foodName] = (itemCounts[item.foodName] || 0) + item.quantity
+          })
+          
+          // Hourly sales computation
+          if (o.createdAt) {
+             const date = new Date(o.createdAt)
+             if (date.toDateString() === new Date().toDateString()) {
+                hourlyData[date.getHours()] += o.totalAmount || 0
+             }
+          }
+        }
+        if (o.orderType === OrderType.DELIVERY || o.orderType === OrderType.TAKEAWAY) {
+          onlineOrders++
+        }
+        
+        let displayStatus = o.status as string
+        if (o.status === 'ACCEPTED' || o.status === 'PREPARING') displayStatus = 'Preparing'
+        else if (o.status === 'READY') displayStatus = 'Ready for Pickup'
+        else if (o.status === 'SERVED') displayStatus = 'Paid'
+        else if (o.status === 'CANCEL' || o.status === 'REJECTED') displayStatus = 'Cancelled'
+
+        return {
+          id: `#ORD-${o.orderId}`,
+          type: o.orderType === OrderType.DINE_IN ? 'Dine-In' : o.orderType === OrderType.DELIVERY ? 'Delivery' : 'Takeaway',
+          typeDetail: o.orderType === OrderType.DELIVERY ? o.addressLabel || 'Home' : '',
+          customer: o.tableName || o.name || 'Walk-in',
+          amount: `₹${(o.totalAmount || 0).toFixed(2)}`,
+          status: displayStatus
+        }
+      })
+      
+      // Sort orders descending
+      mappedOrders.sort((a, b) => parseInt(b.id.replace('#ORD-', '')) - parseInt(a.id.replace('#ORD-', '')))
+
+      const totalOrders = rawOrders.length
+      const avgOrderValue = totalOrders > 0 ? (grossSales / totalOrders) : 0
+      const lowStockList = rawFood.filter(f => f.stock <= 5)
+      const lowStock = lowStockList.length
+
+      setStats({ grossSales, totalOrders, avgOrderValue, onlineOrders, lowStock })
+      setOrders(mappedOrders)
+      setLowStockItems(lowStockList)
+      setHourlySales(hourlyData)
+
+      const sortedTop = Object.entries(itemCounts)
+        .map(([name, qty]) => ({ name, qty }))
+        .sort((a, b) => b.qty - a.qty)
+        .slice(0, 5)
+      setTopItems(sortedTop)
+
+      // Fetch Staff & Shifts
+      try {
+        const staffRes = await staffService.getAllStaff()
+        const shiftsRes = await staffService.getAllShifts()
+        let rawStaff: StaffItem[] = []
+        let rawShifts: ShiftItem[] = []
+        if (staffRes && staffRes.data) rawStaff = staffRes.data
+        if (shiftsRes && shiftsRes.data) rawShifts = shiftsRes.data
+        
+        const dayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
+        const todayStr = dayNames[new Date().getDay()]
+        const todayShifts = rawShifts.filter(s => s.shiftDay === todayStr)
+        const staffOnShift = rawStaff.filter(st => todayShifts.some(sh => sh.staffName === st.name))
+        setActiveStaff(staffOnShift.length > 0 ? staffOnShift : rawStaff.slice(0, 3)) // Fallback if no shifts
+      } catch (e) {
+        console.error('Failed to fetch staff data', e)
+      }
+
+      // Activity Feed (mocked from real recent orders)
+      const feed = mappedOrders.slice(0, 6).map(o => {
+        let action = 'placed a new order'
+        if (o.status === 'Paid') action = 'paid their bill'
+        else if (o.status === 'Ready for Pickup') action = 'order is ready'
+        else if (o.status === 'Cancelled') action = 'order was cancelled'
+        return {
+          id: o.id,
+          time: 'Just now',
+          msg: `${o.customer} ${action} (${o.amount})`
+        }
+      })
+      setActivityFeed(feed)
+
+      // Map Tables
+      const mappedTables: TableItem[] = rawTables.map(t => {
+        const tableOrders = rawOrders.filter(o => o.tableName === t.tableName && o.status !== 'CANCEL' && o.status !== 'REJECTED' && o.status !== 'SERVED')
+        const isBilling = rawOrders.some(o => o.tableName === t.tableName && o.status === 'SERVED')
+        
+        let state: 'available' | 'occupied' | 'billing' = 'available'
+        let amountStr: string | undefined = undefined
+        
+        if (isBilling) {
+          state = 'billing'
+          const billingOrder = rawOrders.find(o => o.tableName === t.tableName && o.status === 'SERVED')
+          if (billingOrder) amountStr = `₹${billingOrder.totalAmount.toFixed(2)}`
+        } else if (tableOrders.length > 0) {
+          state = 'occupied'
+        }
+        
+        return {
+          id: t.tableName,
+          state,
+          seats: 4,
+          seatsUsed: state === 'occupied' ? 2 : state === 'billing' ? 4 : 0,
+          amount: amountStr
+        }
+      })
+      setTables(mappedTables)
+
+      // Notifications
+      const newNotifs: string[] = []
+      if (lowStock > 0) newNotifs.push(`${lowStock} items are low on stock!`)
+      if (mappedOrders.length > 0) newNotifs.push(`New order: ${mappedOrders[0].id}`)
+      setNotifications(newNotifs)
+    } catch (err) {
+      console.error('Error fetching dashboard data:', err)
+      showNotification('Failed to sync data')
+    }
+  }
 
   const filteredOrders = orders.filter(o => {
     if (tab === 'All') return true
@@ -377,26 +575,15 @@ const Dashboard: React.FC = () => {
               className="db-user-pill" 
               onClick={() => { setIsAdminMenuOpen(!isAdminMenuOpen); setIsBellMenuOpen(false); setIsCalendarOpen(false); }}
             >
-              <div className="db-user-avatar" style={{ backgroundColor: '#2563EB', color: '#fff' }}>{profileData.email.slice(0, 2).toUpperCase()}</div>
+              <div className="db-user-avatar" style={{ backgroundColor: '#2563EB', color: '#fff' }}>{profileData.name.slice(0, 2).toUpperCase()}</div>
               <div className="db-user-info">
-                <div className="db-user-name">{profileData.email}</div>
+                <div className="db-user-name">{profileData.name}</div>
                 <div className="db-user-role">{profileData.role}</div>
               </div>
               <ChevronDownIcon />
             </div>
             {isAdminMenuOpen && (
               <div className="db-dropdown-menu">
-
-                <button
-                  className="db-dropdown-item"
-                  onClick={() => {
-                    setIsAdminMenuOpen(false)
-                    setEditProfileData(profileData)
-                    setActiveModal('profile')
-                  }}
-                >
-                  Profile
-                </button>
 
                 <button
                   className="db-dropdown-item"
@@ -423,18 +610,18 @@ const Dashboard: React.FC = () => {
       </div>
 
       {/* ── Date + Date picker ── */}
-      <div className="db-subheader">
-        <span className="db-date-str">{dateStr}</span>
+      <div className="db-subheader" style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '20px' }}>
         <div className="db-dropdown-container">
-          <button 
-            className="db-date-btn" 
-            type="button"
-            onClick={() => { setIsCalendarOpen(!isCalendarOpen); setIsBellMenuOpen(false); setIsAdminMenuOpen(false); }}
-          >
-            <CalendarIcon />
-            {dateStr.includes('Today') ? 'Today' : dateStr.split(',')[0]}
-            <ChevronDownIcon />
-          </button>
+          <div className="db-date-picker" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <span className="db-date-text" style={{ fontWeight: 600, color: '#334155' }}>
+              {filterMode === 'Today' 
+                ? new Date().toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })
+                : filterMode}
+            </span>
+            <button className="db-date-btn" onClick={() => setIsCalendarOpen(!isCalendarOpen)}>
+              <CalendarIcon />
+            </button>
+          </div>
           {isCalendarOpen && (
             <div className="db-dropdown-menu">
               <div className="db-dropdown-header">Select Range</div>
@@ -442,7 +629,7 @@ const Dashboard: React.FC = () => {
                 className="db-dropdown-item" 
                 onClick={() => { 
                   setIsCalendarOpen(false); 
-                  setDateStr(new Date().toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })); 
+                  setFilterMode('Today'); 
                 }}
               >
                 Today
@@ -451,8 +638,7 @@ const Dashboard: React.FC = () => {
                 className="db-dropdown-item" 
                 onClick={() => { 
                   setIsCalendarOpen(false); 
-                  const dt = new Date(); dt.setDate(dt.getDate() - 1);
-                  setDateStr(dt.toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })); 
+                  setFilterMode('Yesterday'); 
                 }}
               >
                 Yesterday
@@ -461,7 +647,7 @@ const Dashboard: React.FC = () => {
                 className="db-dropdown-item" 
                 onClick={() => { 
                   setIsCalendarOpen(false); 
-                  setDateStr('Last 7 Days'); 
+                  setFilterMode('Last 7 Days'); 
                 }}
               >
                 Last 7 Days
@@ -479,10 +665,7 @@ const Dashboard: React.FC = () => {
             <span className="db-stat-label">Gross Sales (Today)</span>
             <span className="db-stat-icon"><RupeeIcon /></span>
           </div>
-          <div className="db-stat-value">₹2,85,450</div>
-          <div className="db-stat-trend db-trend-up">
-            <TrendUpIcon /> +14.5% from yesterday
-          </div>
+          <div className="db-stat-value">₹{stats.grossSales.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
         </div>
         {/* Total Orders */}
         <div className="db-stat-card">
@@ -490,10 +673,7 @@ const Dashboard: React.FC = () => {
             <span className="db-stat-label">Total Orders</span>
             <span className="db-stat-icon"><ClipboardIcon /></span>
           </div>
-          <div className="db-stat-value">{orders.length + 137}</div>
-          <div className="db-stat-trend db-trend-up">
-            <TrendUpIcon /> +8% from yesterday
-          </div>
+          <div className="db-stat-value">{stats.totalOrders}</div>
         </div>
         {/* Avg Order Value */}
         <div className="db-stat-card">
@@ -501,8 +681,7 @@ const Dashboard: React.FC = () => {
             <span className="db-stat-label">Avg. Order Value</span>
             <span className="db-stat-icon"><CircleInfoIcon /></span>
           </div>
-          <div className="db-stat-value">₹2,010</div>
-          <div className="db-stat-trend db-trend-neutral">— No change</div>
+          <div className="db-stat-value">₹{stats.avgOrderValue.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
         </div>
         {/* Online Orders */}
         <div className="db-stat-card">
@@ -510,10 +689,7 @@ const Dashboard: React.FC = () => {
             <span className="db-stat-label">Online Orders</span>
             <span className="db-stat-icon"><GlobeIcon /></span>
           </div>
-          <div className="db-stat-value">38</div>
-          <div className="db-stat-trend db-trend-up">
-            <TrendUpIcon /> +22% via integrations
-          </div>
+          <div className="db-stat-value">{stats.onlineOrders}</div>
         </div>
         {/* Low Stock Alert */}
         <div className="db-stat-card db-stat-card--alert">
@@ -521,7 +697,7 @@ const Dashboard: React.FC = () => {
             <span className="db-stat-label">Low Stock Alert</span>
             <span className="db-stat-icon--alert"><AlertTriangleIcon /></span>
           </div>
-          <div className="db-stat-value">38</div>
+          <div className="db-stat-value">{stats.lowStock}</div>
           <button
             className="db-view-inv-btn"
             type="button"
@@ -631,26 +807,96 @@ const Dashboard: React.FC = () => {
           </div>
         </div>
 
-        {/* Right column – Quick Actions */}
+        {/* Right column */}
         <div className="db-right-col">
           {/* Quick Actions */}
-          <div className="db-qa-card">
-            <h2 className="db-section-title">Quick Actions</h2>
-            <div className="db-qa-grid">
-              <button className="db-qa-btn" type="button" onClick={() => handleOpenOrderModal('Dine-In')}>
-                <QADineInIcon />
-                <span>New Dine-In</span>
+          <div className="db-orders-card" style={{ padding: '24px' }}>
+            <h2 className="db-section-title" style={{ marginBottom: '16px' }}>Quick Actions</h2>
+            <div className="db-qa-grid" style={{ marginTop: 0 }}>
+              <button className="db-qa-btn" type="button" onClick={() => navigate('/dashboard/orders')} style={{ aspectRatio: '1', padding: 0 }}>
+                <div style={{ width: '48px', height: '48px', borderRadius: '50%', background: '#f8fafc', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                  <QAOrdersIcon />
+                </div>
+                <span>Orders</span>
               </button>
-              <button className="db-qa-btn" type="button" onClick={() => handleOpenOrderModal('Takeaway')}>
-                <QATakeawayIcon />
-                <span>Takeaway</span>
+              <button className="db-qa-btn" type="button" onClick={() => navigate('/dashboard/inventory')} style={{ aspectRatio: '1', padding: 0 }}>
+                <div style={{ width: '48px', height: '48px', borderRadius: '50%', background: '#f8fafc', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                  <QAInventoryIcon />
+                </div>
+                <span>Inventory</span>
               </button>
-              <button className="db-qa-btn" type="button" onClick={() => handleOpenOrderModal('Delivery')}>
-                <QADeliveryIcon />
-                <span>Delivery</span>
+              <button className="db-qa-btn" type="button" onClick={() => navigate('/dashboard/staff')} style={{ aspectRatio: '1', padding: 0 }}>
+                <div style={{ width: '48px', height: '48px', borderRadius: '50%', background: '#f8fafc', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                  <QAStaffIcon />
+                </div>
+                <span>Staff</span>
+              </button>
+              <button className="db-qa-btn db-qa-primary" type="button" onClick={() => navigate('/dashboard/billing-pos')} style={{ aspectRatio: '1', padding: 0 }}>
+                <div style={{ width: '48px', height: '48px', borderRadius: '50%', background: 'rgba(255,255,255,0.2)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <rect x="4" y="2" width="16" height="20" rx="2" ry="2"/>
+                    <line x1="12" y1="18" x2="12.01" y2="18"/>
+                    <path d="M8 6h.01M16 6h.01M12 6h.01M8 10h.01M16 10h.01M12 10h.01M8 14h.01M16 14h.01M12 14h.01"/>
+                  </svg>
+                </div>
+                <span>Billing</span>
               </button>
             </div>
           </div>
+
+          {/* Top Selling Items */}
+          <div className="db-orders-card" style={{ padding: '24px' }}>
+            <h2 className="db-section-title" style={{ marginBottom: '16px' }}>Top Selling Items</h2>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+              {topItems.length > 0 ? topItems.map((item, idx) => (
+                <div key={idx} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <span style={{ fontWeight: 600, color: '#334155' }}>{item.name}</span>
+                  <span style={{ fontWeight: 800, color: '#0F6BDC', background: '#eff6ff', padding: '4px 10px', borderRadius: '8px' }}>{item.qty}</span>
+                </div>
+              )) : (
+                <div style={{ color: '#94a3b8', fontSize: '13px' }}>No sales data today yet.</div>
+              )}
+            </div>
+          </div>
+
+          {/* Low Stock Detailed */}
+          {lowStockItems.length > 0 && (
+            <div className="db-orders-card" style={{ padding: '24px', borderLeft: '4px solid #ef4444' }}>
+              <h2 className="db-section-title" style={{ marginBottom: '16px', color: '#dc2626' }}>Low Stock Alert</h2>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                {lowStockItems.slice(0, 4).map(item => (
+                  <div key={item.foodItemId} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <span style={{ fontWeight: 600, color: '#334155' }}>{item.name}</span>
+                    <span style={{ fontWeight: 800, color: '#ef4444' }}>{item.stock} left</span>
+                  </div>
+                ))}
+                {lowStockItems.length > 4 && (
+                  <button className="db-view-inv-btn" onClick={() => navigate('/dashboard/inventory')} style={{ marginTop: '8px' }}>
+                    + {lowStockItems.length - 4} more items...
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* Live Activity Feed */}
+          <div className="db-orders-card" style={{ padding: '24px' }}>
+            <h2 className="db-section-title" style={{ marginBottom: '16px' }}>Live Activity</h2>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', position: 'relative' }}>
+              <div style={{ position: 'absolute', left: '7px', top: '10px', bottom: '10px', width: '2px', background: '#f1f5f9' }} />
+              {activityFeed.map((event, idx) => (
+                <div key={event.id} style={{ display: 'flex', gap: '12px', position: 'relative', zIndex: 1 }}>
+                  <div style={{ width: '16px', height: '16px', borderRadius: '50%', background: '#0F6BDC', border: '3px solid #fff', flexShrink: 0, marginTop: '2px' }} />
+                  <div style={{ display: 'flex', flexDirection: 'column', flex: 1 }}>
+                    <span style={{ fontSize: '13px', color: '#334155', fontWeight: 600, lineHeight: 1.4 }}>{event.msg}</span>
+                    <span style={{ fontSize: '11px', color: '#94a3b8', fontWeight: 700 }}>{event.time}</span>
+                  </div>
+                </div>
+              ))}
+              {activityFeed.length === 0 && <div style={{ color: '#94a3b8', fontSize: '13px', marginLeft: '24px' }}>No recent activity.</div>}
+            </div>
+          </div>
+
         </div>
       </div>
 
