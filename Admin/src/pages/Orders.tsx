@@ -26,7 +26,8 @@ import {
   User,
   MapPin,
   MessageSquare,
-  HelpCircle
+  HelpCircle,
+  Settings
 } from 'lucide-react'
 import { orderService, OrderResponseDto, OrderStatus, OrderType } from '../services/orderService'
 import '../styles/orders.css'
@@ -57,6 +58,7 @@ interface Order {
   rawCreatedAt: string
   tableName?: string
   guestCount?: number
+  paymentMethod?: string
 }
 
 const Orders: React.FC = () => {
@@ -80,9 +82,10 @@ const Orders: React.FC = () => {
   }
 
   const storedUser = JSON.parse(localStorage.getItem('userData') || '{}')
-  const userEmail = storedUser?.email || 'admin@gmail.com'
-  const userRole = storedUser?.role || 'Admin'
-  const userInitials = userEmail.slice(0, 2).toUpperCase()
+  const rawName = storedUser?.name || storedUser?.username || storedUser?.email || 'Admin'
+  const userName = rawName.toLowerCase() === 'admin2026@gmail.com' ? 'Admin' : rawName
+  const userRole = (storedUser?.role || 'ADMIN').toUpperCase()
+  const userInitials = userName.slice(0, 2).toUpperCase()
 
 
   const fetchOrders = async () => {
@@ -106,10 +109,11 @@ const Orders: React.FC = () => {
             quantity: item.quantity,
             price: item.foodItemPrice || 0
           })),
-          createdAt: new Date(o.createdAt).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true }),
-          rawCreatedAt: o.createdAt,
-          tableName: o.tableName
-        }))
+           createdAt: new Date(o.createdAt).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true }),
+           rawCreatedAt: o.createdAt,
+           tableName: o.tableName,
+           paymentMethod: o.paymentMethod || 'CASH'
+         }))
 
         // Handle incoming orders using localStorage to track notifications
         const notifiedOrderIds = JSON.parse(localStorage.getItem('notifiedOrderIds') || '[]')
@@ -326,18 +330,28 @@ const Orders: React.FC = () => {
               padding-top: 10px;
             }
             
-            @media print {
-              @page { margin: 0; size: 80mm auto; }
-              body { padding: 0; }
-              .print-container { width: 100%; padding: 4mm; }
-            }
+             @media print {
+               @page { margin: 0; size: 80mm auto; }
+               body { 
+                 padding: 0; 
+                 display: flex; 
+                 justify-content: center; 
+                 background: #fff;
+               }
+               .print-container { 
+                 width: 80mm; 
+                 max-width: 80mm; 
+                 margin: 0 auto; 
+                 padding: 4mm; 
+               }
+             }
           </style>
         </head>
         <body>
           <div class="print-container">
             <!-- Header -->
             <div class="text-center">
-              <h1 class="restaurant-name">RESTAURANT POS</h1>
+              <h1 class="restaurant-name">RestaurantOS</h1>
               ${!isKOT ? `
                 <div class="header-info">123 Food Street, Culinary Hub</div>
                 <div class="header-info">City, State - 560001</div>
@@ -358,7 +372,7 @@ const Orders: React.FC = () => {
               <div class="meta-item"><span class="meta-label">Type:</span> <span>${order.type}</span></div>
               ${order.tableName ? `<div class="meta-item"><span class="meta-label">Table:</span> <span class="bold">${order.tableName}</span></div>` : ''}
               <div class="meta-item"><span class="meta-label">Customer:</span> <span>${order.customerName}</span></div>
-              <div class="meta-item"><span class="meta-label">${isKOT ? 'Captain:' : 'Cashier:'}</span> <span>Staff</span></div>
+              <div class="meta-item"><span class="meta-label">Staff:</span> <span>${userName}</span></div>
             </div>
             
             <!-- Items -->
@@ -412,7 +426,7 @@ const Orders: React.FC = () => {
               <div class="solid-line"></div>
               <div class="meta-item" style="font-size: 11px;">
                 <span class="meta-label">Payment:</span>
-                <span class="bold">PAID (UPI)</span>
+                <span class="bold">PAID (${(order.paymentMethod || 'CASH').toUpperCase()})</span>
               </div>
             ` : ''}
             
@@ -710,23 +724,56 @@ const Orders: React.FC = () => {
           </div>
         </div>
 
-        <div className="db-header-right">
-          <button className="db-bell-btn" type="button">
-            <Bell size={18} />
-          </button>
+        <div className="db-header-right" style={{ display: 'flex', gap: '16px', alignItems: 'center' }}>
           <div className="db-dropdown-container">
             <button
-              className="db-user-pill"
+              className="db-bell-btn"
               type="button"
+              aria-label="Settings"
+              onClick={() => navigate('/dashboard/settings')}
+            >
+              <Settings size={18} />
+            </button>
+          </div>
+
+          <div className="db-dropdown-container">
+            <div 
+              className="db-user-pill" 
               onClick={() => setShowUserMenu(!showUserMenu)}
             >
-              <div className="db-user-avatar">{userInitials}</div>
+              <div className="db-user-avatar" style={{ backgroundColor: '#2563EB', color: '#fff' }}>
+                {userInitials}
+              </div>
               <div className="db-user-info">
-                <div className="db-user-name">{userEmail}</div>
+                <div className="db-user-name">{userName}</div>
                 <div className="db-user-role">{userRole}</div>
               </div>
               <ChevronDown size={14} />
-            </button>
+            </div>
+
+            {showUserMenu && (
+              <div className="db-dropdown-menu">
+                <button
+                  className="db-dropdown-item"
+                  onClick={() => {
+                    setShowUserMenu(false)
+                    navigate('/dashboard/change-password')
+                  }}
+                >
+                  Change Password
+                </button>
+                <button
+                  className="db-dropdown-item db-dropdown-item--danger"
+                  onClick={() => {
+                    setShowUserMenu(false)
+                    localStorage.removeItem('isAdminLoggedIn')
+                    navigate('/', { replace: true })
+                  }}
+                >
+                  Logout
+                </button>
+              </div>
+            )}
           </div>
         </div>
       </div>

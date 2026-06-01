@@ -26,7 +26,8 @@ import {
     FileText,
     DollarSign,
     Check,
-    X
+    X,
+    Settings
 } from 'lucide-react'
 import { orderService, OrderResponseDto, OrderType, OrderStatus, PaymentMethod } from '../services/orderService'
 import '../styles/orders.css'
@@ -120,13 +121,14 @@ const OrderHistory: React.FC = () => {
     }, [])
 
     const [storedUser] = useState<any>(() => {
-        const user = localStorage.getItem('user');
+        const user = localStorage.getItem('userData') || localStorage.getItem('user');
         return user ? JSON.parse(user) : null;
     });
 
-    const userEmail = storedUser?.email || 'admin@gmail.com'
-    const userRole = storedUser?.role || 'Admin'
-    const userInitials = userEmail.slice(0, 2).toUpperCase()
+    const rawName = storedUser?.name || storedUser?.username || storedUser?.email || 'Admin'
+    const userName = rawName.toLowerCase() === 'admin2026@gmail.com' ? 'Admin' : rawName
+    const userRole = (storedUser?.role || 'ADMIN').toUpperCase()
+    const userInitials = userName.slice(0, 2).toUpperCase()
 
     useEffect(() => {
         fetchOrders()
@@ -273,7 +275,22 @@ const OrderHistory: React.FC = () => {
       <html>
         <head>
           <style>
-            body { font-family: 'Inter', sans-serif; margin: 0; padding: 20px; color: #000; }
+            body { 
+              font-family: 'Inter', sans-serif; 
+              margin: 0; 
+              padding: 0; 
+              color: #000; 
+              display: flex; 
+              justify-content: center; 
+              background: #fff;
+            }
+            .print-container { 
+              width: 80mm; 
+              max-width: 80mm; 
+              padding: 4mm; 
+              margin: 0 auto; 
+              background: white; 
+            }
             .text-center { text-align: center; }
             .restaurant-name { font-size: 24px; font-weight: 800; margin-bottom: 5px; }
             .header-info { font-size: 12px; margin-bottom: 2px; }
@@ -289,41 +306,53 @@ const OrderHistory: React.FC = () => {
             .summary-row { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 5px; }
             .total-row { border-top: 1.5px solid #000; padding-top: 6px; display: flex; justify-content: space-between; font-size: 18px; font-weight: 800; }
             .footer { margin-top: 20px; text-align: center; font-size: 10px; border-top: 1px dashed #000; padding-top: 10px; }
-            @media print { @page { margin: 0; size: 80mm auto; } body { padding: 0; } }
+            @media print { 
+              @page { margin: 0; size: 80mm auto; } 
+              body { padding: 0; } 
+              .print-container { width: 80mm; max-width: 80mm; padding: 4mm; margin: 0 auto; } 
+            }
           </style>
         </head>
         <body>
-          <div class="text-center">
-            <h1 class="restaurant-name">RESTAURANT POS</h1>
-            <div class="header-info">123 Food Street, Culinary Hub</div>
-            <div class="header-info">City, State - 560001</div>
-          </div>
-          <div class="dashed-line"></div>
-          <div class="doc-title text-center">TAX INVOICE</div>
-          <div class="dashed-line"></div>
-          <div class="meta-grid">
-            <div class="meta-item"><span class="meta-label">Order ID:</span> <span>${order.id}</span></div>
-            <div class="meta-item"><span class="meta-label">Date:</span> <span>${order.date}</span></div>
-            <div class="meta-item"><span class="meta-label">Time:</span> <span>${order.time}</span></div>
-            <div class="meta-item"><span class="meta-label">Customer:</span> <span>${order.customer}</span></div>
-          </div>
-          <table class="items-table">
-            <thead><tr><th>QTY</th><th>ITEM</th><th style="text-align: right;">TOTAL</th></tr></thead>
-            <tbody>
-              ${order.items.map(item => `
-                <tr><td>${item.quantity}</td><td>${item.name}</td><td style="text-align: right;">₹${(item.price * item.quantity).toFixed(2)}</td></tr>
-              `).join('')}
-            </tbody>
-          </table>
-          <div class="summary">
-            <div class="summary-row"><span>Subtotal</span><span>₹${order.subTotal.toFixed(2)}</span></div>
-            <div class="summary-row"><span>Tax</span><span>₹${order.totalTax.toFixed(2)}</span></div>
-            ${order.discount > 0 ? `<div class="summary-row"><span>Discount</span><span>-₹${order.discount.toFixed(2)}</span></div>` : ''}
-            <div class="total-row"><span>TOTAL</span><span>₹${order.amount.toFixed(2)}</span></div>
-          </div>
-          <div class="footer">
-            <div style="font-weight: 700;">THANK YOU!</div>
-            <div>Visit us again soon 😊</div>
+          <div class="print-container">
+            <div class="text-center">
+              <h1 class="restaurant-name">RestaurantOS</h1>
+              <div class="header-info">123 Food Street, Culinary Hub</div>
+              <div class="header-info">City, State - 560001</div>
+            </div>
+            <div class="dashed-line"></div>
+            <div class="doc-title text-center">TAX INVOICE</div>
+            <div class="dashed-line"></div>
+            <div class="meta-grid">
+              <div class="meta-item"><span class="meta-label">Order ID:</span> <span>${order.id}</span></div>
+              <div class="meta-item"><span class="meta-label">Date:</span> <span>${order.date}</span></div>
+              <div class="meta-item"><span class="meta-label">Time:</span> <span>${order.time}</span></div>
+              <div class="meta-item"><span class="meta-label">Customer:</span> <span>${order.customer}</span></div>
+              <div class="meta-item"><span class="meta-label">Staff:</span> <span>${userName} (${userRole})</span></div>
+            </div>
+            <table class="items-table">
+              <thead><tr><th>QTY</th><th>ITEM</th><th style="text-align: right;">TOTAL</th></tr></thead>
+              <tbody>
+                ${order.items.map(item => `
+                  <tr><td>${item.quantity}</td><td>${item.name}</td><td style="text-align: right;">₹${(item.price * item.quantity).toFixed(2)}</td></tr>
+                `).join('')}
+              </tbody>
+            </table>
+            <div class="summary">
+              <div class="summary-row"><span>Subtotal</span><span>₹${order.subTotal.toFixed(2)}</span></div>
+              <div class="summary-row"><span>Tax</span><span>₹${order.totalTax.toFixed(2)}</span></div>
+              ${order.discount > 0 ? `<div class="summary-row"><span>Discount</span><span>-₹${order.discount.toFixed(2)}</span></div>` : ''}
+              <div class="total-row"><span>TOTAL</span><span>₹${order.amount.toFixed(2)}</span></div>
+            </div>
+            <div class="solid-line"></div>
+            <div class="meta-item" style="font-size: 11px;">
+              <span class="meta-label">Payment:</span>
+              <span class="bold">PAID (${(order.paymentMethod || 'CASH').toUpperCase()})</span>
+            </div>
+            <div class="footer">
+              <div style="font-weight: 700;">THANK YOU!</div>
+              <div>Visit us again soon 😊</div>
+            </div>
           </div>
         </body>
       </html>
@@ -482,39 +511,49 @@ const OrderHistory: React.FC = () => {
                         </button>
                     </div>
 
-                    <button className="db-bell-btn" type="button">
-                        <Bell size={18} />
-                    </button>
+                    <div className="db-dropdown-container">
+                        <button
+                            className="db-bell-btn"
+                            type="button"
+                            aria-label="Settings"
+                            onClick={() => navigate('/dashboard/settings')}
+                        >
+                            <Settings size={18} />
+                        </button>
+                    </div>
+
                     <div className="db-dropdown-container" ref={userMenuRef}>
-                        <button className="db-user-pill" type="button" onClick={() => setShowUserMenu(!showUserMenu)}>
-                            <div className="db-user-avatar">{userInitials}</div>
+                        <div className="db-user-pill" onClick={() => setShowUserMenu(!showUserMenu)}>
+                            <div className="db-user-avatar" style={{ backgroundColor: '#2563EB', color: '#fff' }}>
+                                {userInitials}
+                            </div>
                             <div className="db-user-info">
-                                <div className="db-user-name">{userEmail}</div>
+                                <div className="db-user-name">{userName}</div>
                                 <div className="db-user-role">{userRole}</div>
                             </div>
                             <ChevronDown size={14} />
-                        </button>
+                        </div>
 
                         {showUserMenu && (
-                            <div className="db-dropdown-menu" style={{ top: 'calc(100% + 8px)' }}>
-                                <div className="db-dropdown-header">Account</div>
-                                <button className="db-dropdown-item" type="button">
-                                    <User size={16} /> My Profile
-                                </button>
-                                <button className="db-dropdown-item" type="button">
-                                    <Bell size={16} /> Notifications
-                                </button>
-                                <div style={{ borderTop: '1px solid #f1f5f9', margin: '4px 0' }} />
+                            <div className="db-dropdown-menu">
                                 <button
-                                    className="db-dropdown-item db-dropdown-item--danger"
-                                    type="button"
+                                    className="db-dropdown-item"
                                     onClick={() => {
-                                        localStorage.removeItem('user');
-                                        localStorage.removeItem('token');
-                                        navigate('/login');
+                                        setShowUserMenu(false)
+                                        navigate('/dashboard/change-password')
                                     }}
                                 >
-                                    <XCircle size={16} /> Sign Out
+                                    Change Password
+                                </button>
+                                <button
+                                    className="db-dropdown-item db-dropdown-item--danger"
+                                    onClick={() => {
+                                        setShowUserMenu(false)
+                                        localStorage.removeItem('isAdminLoggedIn')
+                                        navigate('/', { replace: true })
+                                    }}
+                                >
+                                    Logout
                                 </button>
                             </div>
                         )}
