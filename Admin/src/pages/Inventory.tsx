@@ -1,11 +1,12 @@
 import React, { useState, useMemo, useRef, useEffect, useCallback } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   Package, Search, Plus, Download, Check, AlertTriangle,
   MoreHorizontal, Edit2, Trash, PackagePlus, ArrowLeft, ArrowUpRight,
   ArrowDownRight, Minus, RefreshCw, Trash2, Wallet, SlidersHorizontal,
   ChevronDown, Bell, LayoutDashboard, Filter, Upload, ImageIcon,
   Users, ChevronRight, UtensilsCrossed, X, GripVertical, CheckCircle, AlertCircle, ChefHat,
-  Loader2
+  Loader2, Settings
 } from 'lucide-react';
 import '../styles/inventory.css';
 import '../styles/dashboard-new.css'; // Import dashboard styles for the header
@@ -162,11 +163,6 @@ const computeStatus = (stock: number, minStock: number): InventoryItem['status']
   if (stock < minStock * 1.5) return 'Adequate';
   return 'In Stock';
 };
-const storedUser = JSON.parse(localStorage.getItem('userData') || '{}')
-const userEmail = storedUser?.email || 'admin@gmail.com'
-const userRole = storedUser?.role || 'Admin'
-const userInitials = userEmail.slice(0, 2).toUpperCase()
-
 /* --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- Component --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- */
 
 /* ─────────────────────────────────────────────────────────────────────────────
@@ -174,6 +170,12 @@ const userInitials = userEmail.slice(0, 2).toUpperCase()
    Main dashboard for managing kitchen stock and restaurant menu items.
    ───────────────────────────────────────────────────────────────────────────── */
 const Inventory: React.FC = () => {
+  const navigate = useNavigate();
+  const storedUser = JSON.parse(localStorage.getItem('userData') || '{}')
+  const rawName = storedUser?.name || storedUser?.username || storedUser?.email || 'Admin'
+  const userName = rawName.toLowerCase() === 'admin2026@gmail.com' ? 'Admin' : rawName
+  const userRole = (storedUser?.role || 'ADMIN').toUpperCase()
+  const userInitials = userName.slice(0, 2).toUpperCase()
 
   /* ------------------------------------ State ------------------------------------ */
   const [view, setView]                 = useState<'list' | 'add'>('list');
@@ -2403,7 +2405,7 @@ const Inventory: React.FC = () => {
         <div className="db-header-left">
           <h1 className="db-title">Inventory Management</h1>
         </div>
-        <div className="db-header-right">
+        <div className="db-header-right" style={{ display: 'flex', gap: '16px', alignItems: 'center' }}>
           <div 
             className={`db-status-pill ${isOnline ? 'online' : 'offline'}`}
             onClick={openStatusSidebar}
@@ -2413,20 +2415,54 @@ const Inventory: React.FC = () => {
             <span className="status-text">{isOnline ? 'ONLINE' : 'OFFLINE'}</span>
             <ChevronDown size={14} className="status-chevron" />
           </div>
-          <button className="db-bell-btn" type="button" aria-label="Notifications"><Bell size={18} /></button>
-          <div className="db-dropdown-container" ref={userMenuRef}>
-         <button className="pos-user-pill" type="button" onClick={() => setShowUserMenu(p => !p)}>
-  <div className="pos-user-avatar">{userInitials}</div>
-  <div className="pos-user-info">
-    <div className="pos-user-name">{userEmail}</div>
-    <div className="pos-user-role">{userRole}</div>
-  </div>
-              <ChevronDown size={14} />
+
+          <div className="db-dropdown-container">
+            <button
+              className="db-bell-btn"
+              type="button"
+              aria-label="Settings"
+              onClick={() => navigate('/dashboard/settings')}
+            >
+              <Settings size={18} />
             </button>
+          </div>
+
+          <div className="db-dropdown-container" ref={userMenuRef}>
+            <div 
+              className="db-user-pill" 
+              onClick={() => setShowUserMenu(p => !p)}
+            >
+              <div className="db-user-avatar" style={{ backgroundColor: '#2563EB', color: '#fff' }}>
+                {userInitials}
+              </div>
+              <div className="db-user-info">
+                <div className="db-user-name">{userName}</div>
+                <div className="db-user-role">{userRole}</div>
+              </div>
+              <ChevronDown size={14} />
+            </div>
+
             {showUserMenu && (
-              <div className="pos-user-dropdown" role="menu">
-                <button type="button">Profile</button>
-                <button type="button">Logout</button>
+              <div className="db-dropdown-menu">
+                <button
+                  className="db-dropdown-item"
+                  onClick={() => {
+                    setShowUserMenu(false)
+                    navigate('/dashboard/change-password')
+                  }}
+                >
+                  Change Password
+                </button>
+                <button
+                  className="db-dropdown-item db-dropdown-item--danger"
+                  onClick={() => {
+                    setShowUserMenu(false)
+                    localStorage.removeItem('isAdminLoggedIn')
+                    navigate('/', { replace: true })
+                  }}
+                >
+                  Logout
+                </button>
               </div>
             )}
           </div>

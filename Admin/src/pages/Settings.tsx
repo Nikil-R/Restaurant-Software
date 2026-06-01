@@ -36,8 +36,8 @@ export interface AppSettings {
 }
 
 const DEFAULT_SETTINGS: AppSettings = {
-  storeName: 'OmniPOS Downtown Branch',
-  contactEmail: 'admin@omnipos.com',
+  storeName: 'RestaurantOS Downtown Branch',
+  contactEmail: 'admin@restaurantos.com',
   phoneNumber: '+91 98765 43210',
   baseCurrency: 'INR',
   timezone: 'IST',
@@ -47,7 +47,7 @@ const DEFAULT_SETTINGS: AppSettings = {
   emailReports: true,
   notifications: true,
   autoLock: '15m',
-  legalName: 'OmniPOS Downtown',
+  legalName: 'RestaurantOS Downtown',
   taxNumber: '29AAQFB1312C1ZU',
   licenseNumber: '21223227000326',
   address: 'No. 12, 80 Feet Road, Koramangala 4th Block',
@@ -115,8 +115,11 @@ const Settings: React.FC = () => {
   const { settings, updateSettings, resetToDefaults } = useSettings();
   const navigate = useNavigate();
   const userData = JSON.parse(localStorage.getItem('userData') || '{}');
-const authEmail = userData?.email || 'admin@gmail.com';
-const authRole = userData?.role || 'Admin';
+  const authEmail = userData?.email || 'admin@gmail.com';
+  const rawName = userData?.name || userData?.username || userData?.email || 'Admin';
+  const authName = rawName.toLowerCase() === 'admin2026@gmail.com' ? 'Admin' : rawName;
+  const authRole = (userData?.role || 'ADMIN').toUpperCase();
+  const authInitials = authName.substring(0, 2).toUpperCase();
   const [activeTab, setActiveTab] = useState('General');
   const [darkMode, setDarkMode] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
@@ -262,27 +265,35 @@ const authRole = userData?.role || 'Admin';
             <SettingsIcon size={18} />
           </button>
           <div className="pos-user-pill">
-  <div className="pos-user-avatar">{authEmail.substring(0, 2).toUpperCase()}</div>
-  <div className="pos-user-info">
-    <div className="pos-user-name">{authEmail}</div>
-    <div className="pos-user-role">{authRole}</div>
-  </div>
-  <ChevronDown size={16} />
-</div>
+            <div className="pos-user-avatar">{authInitials}</div>
+            <div className="pos-user-info">
+              <div className="pos-user-name">{authName}</div>
+              <div className="pos-user-role">{authRole}</div>
+            </div>
+            <ChevronDown size={16} />
+          </div>
         </div>
       </div>
 
       <div className="inv-content-scroll" style={{ flex: 1, overflowY: 'auto' }}>
-        <div className="inv-tab-container">
-          {tabs.map((tab) => (
-            <div
-              key={tab}
-              className={`inv-tab ${activeTab === tab ? 'active' : ''}`}
-              onClick={() => setActiveTab(tab)}
-            >
-              {tab}
-            </div>
-          ))}
+        <div className="inv-tab-container" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <div style={{ display: 'flex', gap: '32px' }}>
+            {tabs.map((tab) => (
+              <div
+                key={tab}
+                className={`inv-tab ${activeTab === tab ? 'active' : ''}`}
+                onClick={() => setActiveTab(tab)}
+              >
+                {tab}
+              </div>
+            ))}
+          </div>
+          <div style={{ display: 'flex', gap: '12px', paddingRight: '32px' }}>
+            <button className="btn-discard" onClick={handleDiscard}>Discard</button>
+            <button className="btn-save" onClick={handleSave} disabled={isSaving}>
+              {isSaving ? 'Saving...' : 'Save Changes'}
+            </button>
+          </div>
         </div>
 
         <div className="inv-dashboard-content" style={{ padding: '0 32px 32px' }}>

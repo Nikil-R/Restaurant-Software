@@ -895,34 +895,68 @@ const Staff: React.FC = () => {
             ONLINE & SYNCED
           </div>
         </div>
-        <div className="db-header-right">
-          <button className="db-bell-btn" type="button" aria-label="Notifications">
-            <Bell size={18} />
-          </button>
-          <button className="db-bell-btn" type="button" aria-label="Settings" onClick={() => navigate('/dashboard/settings')}>
-            <Settings size={18} />
-          </button>
-          <div className="db-dropdown-container" ref={userMenuRef}>
+        <div className="db-header-right" style={{ display: 'flex', gap: '16px', alignItems: 'center' }}>
+          <div className="db-dropdown-container">
             <button
-  className="pos-user-pill"
-  type="button"
-  onClick={() => setIsUserMenuOpen(!isUserMenuOpen)}
->
-  <div className="pos-user-avatar">
-    {(JSON.parse(localStorage.getItem('userData') || '{}')?.email || 'admin@gmail.com').slice(0, 2).toUpperCase()}
-  </div>
-  <div className="pos-user-info">
-    <div className="pos-user-name">
-      {JSON.parse(localStorage.getItem('userData') || '{}')?.email || 'admin@gmail.com'}
-    </div>
-    <div className="pos-user-role">{JSON.parse(localStorage.getItem('userData') || '{}')?.role || 'Admin'}</div>
-  </div>
-  <ChevronDown size={14} />
-</button>
+              className="db-bell-btn"
+              type="button"
+              aria-label="Settings"
+              onClick={() => navigate('/dashboard/settings')}
+            >
+              <Settings size={18} />
+            </button>
+          </div>
+
+          <div className="db-dropdown-container" ref={userMenuRef}>
+            <div 
+              className="db-user-pill" 
+              onClick={() => setIsUserMenuOpen(!isUserMenuOpen)}
+            >
+              {(() => {
+                const storedUser = JSON.parse(localStorage.getItem('userData') || '{}')
+                const rawName = storedUser?.name || storedUser?.username || storedUser?.email || 'Admin'
+                const displayName = rawName.toLowerCase() === 'admin2026@gmail.com' ? 'Admin' : rawName
+                const displayRole = (storedUser?.role || 'ADMIN').toUpperCase()
+                return (
+                  <>
+                    <div className="db-user-avatar" style={{ backgroundColor: '#2563EB', color: '#fff' }}>
+                      {displayName.slice(0, 2).toUpperCase()}
+                    </div>
+                    <div className="db-user-info">
+                      <div className="db-user-name">
+                        {displayName}
+                      </div>
+                      <div className="db-user-role">
+                        {displayRole}
+                      </div>
+                    </div>
+                  </>
+                )
+              })()}
+              <ChevronDown size={14} />
+            </div>
+
             {isUserMenuOpen && (
-              <div className="pos-user-dropdown" role="menu">
-                <button type="button" onClick={handleProfile}>Profile</button>
-                <button type="button" onClick={handleLogout}>Logout</button>
+              <div className="db-dropdown-menu">
+                <button
+                  className="db-dropdown-item"
+                  onClick={() => {
+                    setIsUserMenuOpen(false)
+                    navigate('/dashboard/change-password')
+                  }}
+                >
+                  Change Password
+                </button>
+                <button
+                  className="db-dropdown-item db-dropdown-item--danger"
+                  onClick={() => {
+                    setIsUserMenuOpen(false)
+                    localStorage.removeItem('isAdminLoggedIn')
+                    navigate('/', { replace: true })
+                  }}
+                >
+                  Logout
+                </button>
               </div>
             )}
           </div>

@@ -94,12 +94,13 @@ const Integrations: React.FC = () => {
   const [customServiceDescription, setCustomServiceDescription] = useState('')
 
  const storedUser = JSON.parse(localStorage.getItem('userData') || '{}')
+ const rawName = storedUser?.name || storedUser?.username || storedUser?.email || 'Admin'
 const profileData = {
-  name: storedUser?.name || 'Admin',
-  role: storedUser?.role || 'Admin',
+  name: rawName.toLowerCase() === 'admin2026@gmail.com' ? 'Admin' : rawName,
+  role: (storedUser?.role || 'ADMIN').toUpperCase(),
   email: storedUser?.email || 'admin@gmail.com',
 }
-const userInitials = profileData.email.slice(0, 2).toUpperCase()
+const userInitials = profileData.name.slice(0, 2).toUpperCase()
 
   const syncAll = () => {
     setIntegrations(prev => prev.map(item => ({ ...item, status: 'Connected', enabled: true })))
@@ -253,7 +254,7 @@ const userInitials = profileData.email.slice(0, 2).toUpperCase()
 
               <div className="pos-user-avatar">{userInitials}</div>
               <div className="pos-user-info">
-                <div className="pos-user-name">{profileData.email}</div>
+                <div className="pos-user-name">{profileData.name}</div>
                 <div className="pos-user-role">{profileData.role}</div>
               </div>
               <ChevronDown size={18} />

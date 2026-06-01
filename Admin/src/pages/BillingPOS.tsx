@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams, useLocation } from 'react-router-dom'
-import { Bell, ChevronDown, GripVertical, Search, User, UserPlus } from 'lucide-react'
+import { Bell, ChevronDown, GripVertical, Search, User, UserPlus, Settings } from 'lucide-react'
 import { foodItemService } from '../services/foodItemService'
 import { categoryService, CategoryType } from '../services/categoryService'
 import { tableService, TableItem } from '../services/tableService'
@@ -338,6 +338,19 @@ const BillingPOS: React.FC = () => {
   const [toast, setToast] = useState('')
   const [showUserMenu, setShowUserMenu] = useState(false)
   const [showPaymentDropdown, setShowPaymentDropdown] = useState(false)
+
+  // Profile Data
+  const [profileData] = useState(() => {
+    const stored = localStorage.getItem('userData')
+    const user = stored ? JSON.parse(stored) : null
+    const rawName = user?.name || user?.username || user?.email || 'Admin'
+    return {
+      name: rawName.toLowerCase() === 'admin2026@gmail.com' ? 'Admin' : rawName,
+      role: (user?.role || 'ADMIN').toUpperCase(),
+      email: user?.email || 'admin@gmail.com',
+    }
+  })
+
   const [showAddTableModal, setShowAddTableModal] = useState(false)
   const [showDeleteTableModal, setShowDeleteTableModal] = useState(false)
   const [tableFormName, setTableFormName] = useState('')
@@ -1277,32 +1290,52 @@ const BillingPOS: React.FC = () => {
             </button>
           ))}
         </div>
-        <div className="db-header-right">
-          <button className="db-bell-btn" type="button" aria-label="Notifications">
-            <Bell size={18} />
-          </button>
-          <div className="db-dropdown-container" ref={userMenuRef}>
+        <div className="db-header-right" style={{ display: 'flex', gap: '16px', alignItems: 'center' }}>
+          <div className="db-dropdown-container">
             <button
-              className="db-user-pill"
+              className="db-bell-btn"
               type="button"
-              onClick={() => setShowUserMenu((prev) => !prev)}
-              aria-expanded={showUserMenu ? "true" : "false"}
-              aria-haspopup="menu"
+              aria-label="Settings"
+              onClick={() => navigate('/dashboard/settings')}
             >
-              <div className="db-user-avatar">SJ</div>
+              <Settings size={18} />
+            </button>
+          </div>
+
+          <div className="db-dropdown-container" ref={userMenuRef}>
+            <div 
+              className="db-user-pill" 
+              onClick={() => setShowUserMenu(!showUserMenu)}
+            >
+              <div className="db-user-avatar" style={{ backgroundColor: '#2563EB', color: '#fff' }}>
+                {profileData.name.slice(0, 2).toUpperCase()}
+              </div>
               <div className="db-user-info">
-                <div className="db-user-name">Sarah Jenkins</div>
-                <div className="db-user-role">Manager · Main Branch</div>
+                <div className="db-user-name">{profileData.name}</div>
+                <div className="db-user-role">{profileData.role}</div>
               </div>
               <ChevronDown size={14} />
-            </button>
+            </div>
 
             {showUserMenu && (
-              <div className="pos-user-dropdown" role="menu" aria-label="User menu">
-                <button type="button" onClick={handleProfileClick}>
-                  Profile
+              <div className="db-dropdown-menu">
+                <button
+                  className="db-dropdown-item"
+                  onClick={() => {
+                    setShowUserMenu(false)
+                    navigate('/dashboard/change-password')
+                  }}
+                >
+                  Change Password
                 </button>
-                <button type="button" onClick={handleLogout}>
+                <button
+                  className="db-dropdown-item db-dropdown-item--danger"
+                  onClick={() => {
+                    setShowUserMenu(false)
+                    localStorage.removeItem('isAdminLoggedIn')
+                    navigate('/', { replace: true })
+                  }}
+                >
                   Logout
                 </button>
               </div>
