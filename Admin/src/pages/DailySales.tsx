@@ -21,45 +21,93 @@ interface SalesItem {
   trend: number
 }
 
-const DailySales: React.FC = () => {
+interface DailySalesProps {
+  orders?: any[]
+}
+
+const DailySales: React.FC<DailySalesProps> = ({ orders }) => {
   const { isDark } = useTheme()
-  const [selectedDate, setSelectedDate] = useState('2026-04-03')
+  const todayDate = new Date().toISOString().split('T')[0]
+  const [selectedDate, setSelectedDate] = useState(todayDate)
   const [selectedMetric, setSelectedMetric] = useState('all')
 
-  // Check if selected date is today
-  const today = new Date().toISOString().split('T')[0]
-  const isToday = selectedDate === today
+  const isToday = selectedDate === todayDate
+
+  const validOrders = Array.isArray(orders) ? orders : [];
+  
+  // Filter for selected day
+  const dailyOrders = validOrders.filter(o => {
+    if (!o.createdAt || o.status === 'CANCELLED') return false;
+    const dateStr = new Date(o.createdAt).toISOString().split('T')[0];
+    return dateStr === selectedDate;
+  });
+
+  let totalRev = 0;
+  let totalCustomers = 0;
+  
+  const hourMap: Record<number, { orders: number, revenue: number, customers: number }> = {};
+  for(let i=0; i<24; i++) {
+    hourMap[i] = { orders: 0, revenue: 0, customers: 0 };
+  }
+
+  const productStats: Record<string, { orders: number, revenue: number }> = {};
+
+  dailyOrders.forEach(o => {
+    const rev = o.totalAmount || 0;
+    const h = new Date(o.createdAt).getHours();
+    
+    totalRev += rev;
+    totalCustomers += 1; // Assuming 1 order = 1 customer roughly
+    
+    hourMap[h].orders += 1;
+    hourMap[h].revenue += rev;
+    hourMap[h].customers += 1;
+    
+    const items = o.orderItems || o.items || (o.details && o.details.items) || [];
+    items.forEach((item: any) => {
+      const name = item.foodName || item.name || 'Unknown Item';
+      const qty = item.quantity || 1;
+      const price = item.foodItemPrice || item.price || 0;
+      const total = item.total || (qty * price);
+      
+      if (!productStats[name]) productStats[name] = { orders: 0, revenue: 0 };
+      productStats[name].orders += qty;
+      productStats[name].revenue += total;
+    });
+  });
+
+  const avgOrderVal = dailyOrders.length > 0 ? (totalRev / dailyOrders.length) : 0;
 
   // Dynamic Daily Sales Metrics based on selected date
   const metrics: DailySalesMetric[] = [
     {
       title: isToday ? 'Today\'s Revenue' : 'Total Revenue',
-      value: '₹12,450',
-      trend: 8.5,
+      value: `₹${Math.round(totalRev).toLocaleString()}`,
+      trend: 0,
       trendLabel: isToday ? 'vs yesterday' : 'vs today',
       icon: <DollarSign size={20} />,
       color: 'blue'
     },
     {
       title: 'Total Orders',
-      value: '48',
-      trend: 12.3,
+      value: dailyOrders.length.toString(),
+      trend: 0,
       trendLabel: isToday ? 'vs yesterday' : 'vs today',
       icon: <ShoppingCart size={20} />,
       color: 'green'
     },
     {
       title: 'Total Customers',
-      value: '156',
-      trend: 5.2,
+      value: totalCustomers.toString(),
+      trend: 0,
       trendLabel: isToday ? 'vs yesterday' : 'vs today',
       icon: <Users size={20} />,
       color: 'orange'
     },
     {
       title: 'Avg Order Value',
-      value: '₹259',
-      trend: 2.1,
+      value: `₹${Math.round(avgOrderVal)}`,
+      trend: 0,
       trendLabel: isToday ? 'vs yesterday' : 'vs today',
       icon: <TrendingUp size={20} />,
       color: 'red'
@@ -67,23 +115,68 @@ const DailySales: React.FC = () => {
   ]
 
   // Hourly Sales Data
-  const salesByHour: SalesItem[] = [
-    { time: '8', timeEnd: '9 AM', orders: 3, revenue: '₹685', customers: 8, avgOrderValue: '₹228', trend: -2 },
-    { time: '9', timeEnd: '10 AM', orders: 5, revenue: '₹1,240', customers: 14, avgOrderValue: '₹248', trend: 5 },
-    { time: '10', timeEnd: '11 AM', orders: 7, revenue: '₹1,820', customers: 18, avgOrderValue: '₹260', trend: 8 },
-    { time: '11', timeEnd: '12 PM', orders: 9, revenue: '₹2,340', customers: 22, avgOrderValue: '₹260', trend: 12 },
-    { time: '12', timeEnd: '1 PM', orders: 12, revenue: '₹3,120', customers: 29, avgOrderValue: '₹260', trend: 15 },
-    { time: '1', timeEnd: '2 PM', orders: 8, revenue: '₹2,080', customers: 19, avgOrderValue: '₹260', trend: 3 },
-    { time: '2', timeEnd: '3 PM', orders: 4, revenue: '₹1,040', customers: 12, avgOrderValue: '₹260', trend: -5 }
-  ]
+  const salesByHour: SalesItem[] = [];
+  for(let i=0; i<24; i++) {
+    if (hourMap[i].orders > 0) {
+      const hStr = i > 12 ? (i - 12) : (i === 0 ? 12 : i);
+      const hEndStr = (i + 1) > 12 ? ((i + 1) - 12) : ((i + 1) === 0 ? 12 : (i + 1));
+      const ampm = i >= 12 ? 'PM' : 'AM';
+      const ampmEnd = (i + 1) >= 12 && (i + 1) < 24 ? 'PM' : 'AM';
+      
+      const avg = hourMap[i].orders > 0 ? hourMap[i].revenue / hourMap[i].orders : 0;
+      
+      salesByHour.push({
+        time: `${hStr}`,
+        timeEnd: `${hEndStr} ${ampmEnd}`,
+        orders: hourMap[i].orders,
+        revenue: `₹${Math.round(hourMap[i].revenue).toLocaleString()}`,
+        customers: hourMap[i].customers,
+        avgOrderValue: `₹${Math.round(avg)}`,
+        trend: 0
+      });
+    }
+  }
 
   // Top Products
-  const topProducts = [
-    { name: 'Margherita Pizza', orders: 24, revenue: '₹2,880', percentage: 35 },
-    { name: 'Biryani Rice', orders: 18, revenue: '₹2,160', percentage: 26 },
-    { name: 'Garlic Bread', orders: 15, revenue: '₹1,350', percentage: 17 },
-    { name: 'Ice Cream Sundae', orders: 12, revenue: '₹1,200', percentage: 15 }
-  ]
+  const topProducts = Object.keys(productStats)
+    .map(name => {
+      const stat = productStats[name];
+      const perc = totalRev > 0 ? (stat.revenue / totalRev) * 100 : 0;
+      return {
+        name,
+        orders: stat.orders,
+        revenue: `₹${Math.round(stat.revenue).toLocaleString()}`,
+        percentage: Math.round(perc)
+      };
+    })
+    .sort((a, b) => Number(b.revenue.replace(/[^0-9.-]+/g,"")) - Number(a.revenue.replace(/[^0-9.-]+/g,"")))
+    .slice(0, 5);
+
+  let peakHour = 0;
+  let quietestHour = 0;
+  let maxOrders = -1;
+  let minOrders = 999999;
+  
+  for(let i=0; i<24; i++) {
+    if (hourMap[i].orders > maxOrders) {
+      maxOrders = hourMap[i].orders;
+      peakHour = i;
+    }
+    if (hourMap[i].orders < minOrders && hourMap[i].orders > 0) {
+      minOrders = hourMap[i].orders;
+      quietestHour = i;
+    }
+  }
+
+  const formatHour = (h: number) => {
+    if (maxOrders === -1 && minOrders === 999999) return 'N/A';
+    const ampm = h >= 12 ? 'PM' : 'AM';
+    const h12 = h > 12 ? h - 12 : (h === 0 ? 12 : h);
+    return `${h12}:00 ${ampm}`;
+  }
+
+  // Payment Methods
+  const uniqueMethods = new Set(dailyOrders.map(o => o.paymentMethod || 'CASH')).size;
 
   return (
     <div className={`daily-sales-page ${isDark ? 'dark-theme' : ''}`}>
@@ -204,23 +297,19 @@ const DailySales: React.FC = () => {
             <div className="ds-stats-list">
               <div className="ds-stat-row">
                 <span className="ds-stat-label">Peak Hour</span>
-                <span className="ds-stat-value">12:00 PM</span>
+                <span className="ds-stat-value">{formatHour(peakHour)}</span>
               </div>
               <div className="ds-stat-row">
                 <span className="ds-stat-label">Quietest Hour</span>
-                <span className="ds-stat-value">08:00 AM</span>
+                <span className="ds-stat-value">{formatHour(quietestHour)}</span>
               </div>
               <div className="ds-stat-row">
                 <span className="ds-stat-label">Avg Order Time</span>
                 <span className="ds-stat-value">8 mins</span>
               </div>
               <div className="ds-stat-row">
-                <span className="ds-stat-label">Busiest Period</span>
-                <span className="ds-stat-value">11 AM - 1 PM</span>
-              </div>
-              <div className="ds-stat-row">
                 <span className="ds-stat-label">Payment Methods</span>
-                <span className="ds-stat-value">3 types</span>
+                <span className="ds-stat-value">{uniqueMethods} types</span>
               </div>
             </div>
           </div>

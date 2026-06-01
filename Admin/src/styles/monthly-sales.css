@@ -4,53 +4,63 @@
 ═══════════════════════════════════════════════════════ */
 
 .monthly-sales-page {
-  padding: 32px 40px;
-  max-width: 1400px;
+  padding: 28px 32px;
+  max-width: 1440px;
   margin: 0 auto;
   width: 100%;
   background: #f8fafc;
   min-height: 100vh;
   font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  box-sizing: border-box;
 }
 
 .monthly-sales-page.dark-theme {
   background: #0f172a;
 }
 
-/* ── Year Selector ───────────────────────────────────── */
+/* ── Selector Row ──────────────────────────────────────── */
 .ms-selector-container {
   display: flex;
-  gap: 16px;
-  margin-bottom: 28px;
-  flex-wrap: wrap;
+  align-items: center;
+  gap: 0;
+  margin-bottom: 24px;
+  background: #fff;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  width: fit-content;
+  overflow: hidden;
+}
+
+.monthly-sales-page.dark-theme .ms-selector-container {
+  background: #1e293b;
+  border-color: #334155;
 }
 
 .ms-year-selector {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 14px 20px;
-  background: #fff;
-  border: 1px solid #e2e8f0;
-  border-radius: 12px;
-  width: fit-content;
+  gap: 10px;
+  padding: 12px 18px;
+  border-right: 1px solid #e2e8f0;
+  background: transparent;
 }
 
 .ms-date-selector {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 14px 20px;
-  background: #fff;
-  border: 1px solid #e2e8f0;
-  border-radius: 12px;
-  width: fit-content;
+  gap: 10px;
+  padding: 12px 18px;
+  background: transparent;
+}
+
+.monthly-sales-page.dark-theme .ms-year-selector {
+  border-right-color: #334155;
 }
 
 .monthly-sales-page.dark-theme .ms-year-selector,
 .monthly-sales-page.dark-theme .ms-date-selector {
-  background: #1e293b;
-  border-color: #334155;
+  background: transparent;
+  border-color: transparent;
 }
 
 .ms-year-label {
@@ -168,11 +178,11 @@
 .ms-metric-trend.positive { color: #10b981; }
 .ms-metric-trend.negative { color: #ef4444; }
 
-/* ── Main Grid ───────────────────────────────────────── */
+/* ── Main Grid ────────────────────────────────────────── */
 .ms-main-grid {
   display: grid;
-  grid-template-columns: 1.5fr 1fr;
-  gap: 24px;
+  grid-template-columns: 3fr 2fr;
+  gap: 20px;
   align-items: start;
 }
 
@@ -180,7 +190,8 @@
 .ms-right-column {
   display: flex;
   flex-direction: column;
-  gap: 24px;
+  gap: 20px;
+  min-width: 0;
 }
 
 /* ── Cards ───────────────────────────────────────────– */
@@ -226,15 +237,17 @@
   color: #cbd5e1;
 }
 
-/* ── Table ───────────────────────────────────────────– */
+/* ── Table ─────────────────────────────────────────────────── */
 .ms-table-wrapper {
   overflow-x: auto;
-  border-radius: 12px;
+  border-radius: 10px;
+  -webkit-overflow-scrolling: touch;
 }
 
 .ms-table {
   width: 100%;
   border-collapse: collapse;
+  min-width: 500px;
 }
 
 .ms-table th {
@@ -256,11 +269,12 @@
 }
 
 .ms-table td {
-  padding: 18px 20px;
+  padding: 14px 16px;
   border-bottom: 1px solid #f1f5f9;
   font-size: 13px;
-  font-weight: 600;
-  color: #64748b;
+  font-weight: 500;
+  color: #475569;
+  vertical-align: middle;
 }
 
 .monthly-sales-page.dark-theme .ms-table td {

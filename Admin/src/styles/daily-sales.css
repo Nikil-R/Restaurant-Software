@@ -4,13 +4,14 @@
 ═══════════════════════════════════════════════════════ */
 
 .daily-sales-page {
-  padding: 32px 40px;
-  max-width: 1400px;
+  padding: 28px 32px;
+  max-width: 1440px;
   margin: 0 auto;
   width: 100%;
   background: #f8fafc;
   min-height: 100vh;
   font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  box-sizing: border-box;
 }
 
 .daily-sales-page.dark-theme {
@@ -148,11 +149,11 @@
 .ds-metric-trend.positive { color: #10b981; }
 .ds-metric-trend.negative { color: #ef4444; }
 
-/* ── Main Grid ───────────────────────────────────────── */
+/* ── Main Grid ────────────────────────────────────────── */
 .ds-main-grid {
   display: grid;
-  grid-template-columns: 1.5fr 1fr;
-  gap: 24px;
+  grid-template-columns: 3fr 2fr;
+  gap: 20px;
   align-items: start;
 }
 
@@ -160,16 +161,18 @@
 .ds-right-column {
   display: flex;
   flex-direction: column;
-  gap: 24px;
+  gap: 20px;
+  min-width: 0;
 }
 
-/* ── Cards ───────────────────────────────────────────── */
+/* ── Cards ───────────────────────────────────────────────── */
 .ds-card {
   background: #fff;
-  border-radius: 16px;
+  border-radius: 14px;
   border: 1px solid #e2e8f0;
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.04);
-  padding: 22px;
+  padding: 20px 22px;
+  overflow: hidden;
 }
 
 .daily-sales-page.dark-theme .ds-card {
@@ -206,15 +209,17 @@
   color: #cbd5e1;
 }
 
-/* ── Table ───────────────────────────────────────────– */
+/* ── Table ─────────────────────────────────────────────────── */
 .ds-table-wrapper {
   overflow-x: auto;
-  border-radius: 12px;
+  border-radius: 10px;
+  -webkit-overflow-scrolling: touch;
 }
 
 .ds-table {
   width: 100%;
   border-collapse: collapse;
+  min-width: 520px;
 }
 
 .ds-table th {

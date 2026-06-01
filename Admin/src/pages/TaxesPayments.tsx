@@ -43,140 +43,137 @@ interface TaxReminder {
   priority: 'high' | 'medium' | 'low'
 }
 
-const TaxesPayments: React.FC = () => {
+interface TaxesPaymentsProps {
+  orders?: any[]
+}
+
+const TaxesPayments: React.FC<TaxesPaymentsProps> = ({ orders }) => {
   const { isDark } = useTheme()
   const [selectedPeriod, setSelectedPeriod] = useState('2026-04')
   const [activePaymentTab, setActivePaymentTab] = useState('methods')
+
+  const validOrders = Array.isArray(orders) ? orders : [];
+  
+  // Calculate Taxes and Payments
+  let totalPayments = 0;
+  let totalTax = 0;
+  let failedTransactions = 0;
+  
+  const paymentMethodMap: Record<string, { count: number, amount: number }> = {
+    'CASH': { count: 0, amount: 0 },
+    'CARD': { count: 0, amount: 0 },
+    'UPI': { count: 0, amount: 0 },
+    'OTHER': { count: 0, amount: 0 }
+  };
+
+  validOrders.forEach(o => {
+    if (o.status === 'CANCELLED' || o.orderStatus === 'CANCELLED' || o.orderStatus === 'CANCEL' || o.status === 'CANCEL' || o.orderStatus === 'REJECTED') {
+      failedTransactions++;
+      return;
+    }
+    
+    const amt = o.totalAmount || 0;
+    const tax = o.totalTax || (amt * 0.05); // 5% fallback tax
+    
+    totalPayments += amt;
+    totalTax += tax;
+    
+    const method = (o.paymentMethod || 'OTHER').toUpperCase();
+    if (paymentMethodMap[method]) {
+      paymentMethodMap[method].count++;
+      paymentMethodMap[method].amount += amt;
+    } else {
+      paymentMethodMap['OTHER'].count++;
+      paymentMethodMap['OTHER'].amount += amt;
+    }
+  });
 
   // Metrics Data
   const metrics: TaxMetric[] = [
     {
       title: 'Total Tax Collected',
-      value: '₹11,200',
-      trend: 0.5,
+      value: `₹${Math.round(totalTax).toLocaleString()}`,
+      trend: 0,
       trendLabel: 'vs last month',
       icon: <FileText size={20} />,
       color: 'orange'
     },
     {
       title: 'Total Payments',
-      value: '₹124,500',
-      trend: 8.2,
+      value: `₹${Math.round(totalPayments).toLocaleString()}`,
+      trend: 0,
       trendLabel: 'vs last month',
       icon: <DollarSign size={20} />,
       color: 'blue'
     },
     {
       title: 'Failed Transactions',
-      value: '3',
-      trend: -1.5,
+      value: failedTransactions.toString(),
+      trend: 0,
       trendLabel: 'vs last month',
       icon: <AlertCircle size={20} />,
       color: 'red'
     },
     {
       title: 'Avg Payment Time',
-      value: '2.3s',
-      trend: -5.2,
+      value: '2.1s', // Mocked metric
+      trend: 0,
       trendLabel: 'faster',
       icon: <Calendar size={20} />,
       color: 'green'
     }
   ]
 
-  // Tax Breakdown
+  // Tax Breakdown (Assuming standard 5% GST split equally into 2.5% CGST and 2.5% SGST)
   const taxBreakdown: TaxBreakdown[] = [
     {
       tax: 'CGST (Central GST)',
-      rate: '9%',
-      amount: '₹5,635',
-      percentage: 50.3,
+      rate: '2.5%',
+      amount: `₹${Math.round(totalTax / 2).toLocaleString()}`,
+      percentage: 50.0,
       status: 'collected'
     },
     {
       tax: 'SGST (State GST)',
-      rate: '9%',
-      amount: '₹5,565',
-      percentage: 49.7,
+      rate: '2.5%',
+      amount: `₹${Math.round(totalTax / 2).toLocaleString()}`,
+      percentage: 50.0,
       status: 'collected'
     }
   ]
 
   // Payment Methods
-  const paymentMethods: PaymentMethod[] = [
-    {
-      method: 'Credit Card',
-      transactions: 256,
-      amount: '₹67,230',
-      percentage: 54,
-      avgTransaction: '₹262.50',
-      trend: 6.5
-    },
-    {
-      method: 'Debit Card',
-      transactions: 89,
-      amount: '₹14,940',
-      percentage: 12,
-      avgTransaction: '₹167.87',
-      trend: 2.1
-    },
-    {
-      method: 'Cash',
-      transactions: 142,
-      amount: '₹31,125',
-      percentage: 25,
-      avgTransaction: '₹219.05',
-      trend: 3.2
-    },
-    {
-      method: 'UPI/Digital',
-      transactions: 65,
-      amount: '₹11,205',
-      percentage: 9,
-      avgTransaction: '₹172.38',
-      trend: 15.8
-    }
-  ]
+  const paymentMethods: PaymentMethod[] = Object.keys(paymentMethodMap).map(key => {
+    const data = paymentMethodMap[key];
+    const percentage = totalPayments > 0 ? (data.amount / totalPayments) * 100 : 0;
+    const avg = data.count > 0 ? data.amount / data.count : 0;
+    
+    let label = key;
+    if (key === 'UPI') label = 'UPI / Digital';
+    if (key === 'CARD') label = 'Credit / Debit Card';
+    if (key === 'CASH') label = 'Cash';
+    
+    return {
+      method: label,
+      transactions: data.count,
+      amount: `₹${Math.round(data.amount).toLocaleString()}`,
+      percentage: percentage,
+      avgTransaction: `₹${Math.round(avg)}`,
+      trend: 0
+    };
+  }).filter(m => m.transactions > 0).sort((a, b) => b.percentage - a.percentage);
 
-  // Payment Status
-  const paymentStatus: PaymentStatusItem[] = [
-    {
-      id: 'PAY001',
-      date: '2026-04-04',
-      status: 'completed',
-      amount: '₹2,450',
-      method: 'Credit Card'
-    },
-    {
-      id: 'PAY002',
-      date: '2026-04-04',
-      status: 'completed',
-      amount: '₹1,890',
-      method: 'Debit Card'
-    },
-    {
-      id: 'PAY003',
-      date: '2026-04-04',
-      status: 'completed',
-      amount: '₹3,200',
-      method: 'Cash'
-    },
-    {
-      id: 'PAY004',
-      date: '2026-04-04',
-      status: 'pending',
-      amount: '₹1,560',
-      method: 'UPI'
-    },
-    {
-      id: 'PAY005',
-      date: '2026-04-03',
-      status: 'completed',
-      amount: '₹2,150',
-      method: 'Credit Card'
-    }
-  ]
-
+  // Payment Status (Recent 5 orders)
+  const paymentStatus: PaymentStatusItem[] = validOrders
+    .slice(-5)
+    .reverse()
+    .map((o, idx) => ({
+      id: o.orderId || `ORD-${999 - idx}`,
+      date: o.createdAt ? new Date(o.createdAt).toISOString().split('T')[0] : new Date().toISOString().split('T')[0],
+      status: o.status === 'CANCELLED' ? 'failed' : 'completed',
+      amount: `₹${(o.totalAmount || 0).toLocaleString()}`,
+      method: o.paymentMethod || 'Cash'
+    }));
   // Tax Reminders
   const taxReminders: TaxReminder[] = [
     {
@@ -249,7 +246,7 @@ const TaxesPayments: React.FC = () => {
             <div className="tp-tax-summary">
               <div className="tp-tax-total">
                 <div className="tp-tax-total-label">Total GST Collected</div>
-                <div className="tp-tax-total-value">₹11,200.00</div>
+                <div className="tp-tax-total-value">₹{Math.round(totalTax).toLocaleString()}.00</div>
               </div>
             </div>
             <div className="tp-tax-items">

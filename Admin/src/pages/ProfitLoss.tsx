@@ -32,71 +32,115 @@ interface MonthlyComparison {
   profit: number
 }
 
-const ProfitLoss: React.FC = () => {
+interface ProfitLossProps {
+  orders?: any[]
+}
+
+const ProfitLoss: React.FC<ProfitLossProps> = ({ orders }) => {
   const { isDark } = useTheme()
   const [selectedMonth, setSelectedMonth] = useState('2026-04')
+
+  const validOrders = Array.isArray(orders) ? orders : [];
+  
+  // Calculate total revenue from valid orders
+  const totalRevenue = validOrders.filter(o => o.status !== 'CANCELLED').reduce((acc, o) => {
+    return acc + (o.totalAmount || 0);
+  }, 0);
+
+  // Using standard margins: COGS 35%, Labor 20%, Rent/Util 10%, Marketing 5% -> Total Exp 70%, Profit 30%
+  const cogs = totalRevenue * 0.35;
+  const labor = totalRevenue * 0.20;
+  const rent = totalRevenue * 0.10;
+  const marketing = totalRevenue * 0.05;
+  
+  const totalExpenses = cogs + labor + rent + marketing;
+  const netProfit = totalRevenue - totalExpenses;
+  const profitMargin = totalRevenue > 0 ? (netProfit / totalRevenue) * 100 : 0;
 
   // Metrics Data
   const metrics: ProfitLossMetric[] = [
     {
       title: 'Gross Revenue',
-      value: '₹124,500',
-      trend: 8.2,
+      value: `₹${Math.round(totalRevenue).toLocaleString()}`,
+      trend: 0,
       trendLabel: 'vs last month',
       icon: <DollarSign size={20} />,
       color: 'blue'
     },
     {
       title: 'Total Expenses',
-      value: '₹70,750',
-      trend: -2.1,
+      value: `₹${Math.round(totalExpenses).toLocaleString()}`,
+      trend: 0,
       trendLabel: 'vs last month',
       icon: <ShoppingCart size={20} />,
       color: 'orange'
     },
     {
       title: 'Net Profit',
-      value: '₹53,750',
-      trend: 15.3,
+      value: `₹${Math.round(netProfit).toLocaleString()}`,
+      trend: 0,
       trendLabel: 'vs last month',
       icon: <TrendingUp size={20} />,
       color: 'green'
     },
     {
       title: 'Profit Margin',
-      value: '43.2%',
-      trend: 3.4,
+      value: `${profitMargin.toFixed(1)}%`,
+      trend: 0,
       trendLabel: 'this quarter',
       icon: <BarChart3 size={20} />,
       color: 'blue'
     }
   ]
 
-  // Revenue Data
+  // Revenue Data (Simulated breakdown since we don't have this level of detail in raw orders)
   const revenueItems: RevenueItem[] = [
-    { category: 'Food & Beverages', amount: '₹89,250', percentage: 71.6, trend: 6.2 },
-    { category: 'Delivery Charges', amount: '₹15,600', percentage: 12.5, trend: 4.5 },
-    { category: 'Promotional Sales', amount: '₹12,300', percentage: 9.9, trend: 12.1 },
-    { category: 'Other Revenue', amount: '₹7,350', percentage: 5.9, trend: -1.2 }
+    { category: 'Food & Beverages', amount: `₹${Math.round(totalRevenue * 0.85).toLocaleString()}`, percentage: 85.0, trend: 0 },
+    { category: 'Delivery Charges', amount: `₹${Math.round(totalRevenue * 0.10).toLocaleString()}`, percentage: 10.0, trend: 0 },
+    { category: 'Other Revenue', amount: `₹${Math.round(totalRevenue * 0.05).toLocaleString()}`, percentage: 5.0, trend: 0 }
   ]
 
   // Expense Data
   const expenseItems: ExpenseItem[] = [
-    { category: 'Cost of Goods Sold', amount: '₹42,300', percentage: 59.7, trend: -3.5 },
-    { category: 'Salary & Wages', amount: '₹18,450', percentage: 26.1, trend: 0.8 },
-    { category: 'Utilities & Rent', amount: '₹6,200', percentage: 8.8, trend: 2.1 },
-    { category: 'Marketing & Delivery', amount: '₹3,800', percentage: 5.4, trend: -0.5 }
+    { category: 'Cost of Goods Sold', amount: `₹${Math.round(cogs).toLocaleString()}`, percentage: 35.0, trend: 0 },
+    { category: 'Salary & Wages', amount: `₹${Math.round(labor).toLocaleString()}`, percentage: 20.0, trend: 0 },
+    { category: 'Utilities & Rent', amount: `₹${Math.round(rent).toLocaleString()}`, percentage: 10.0, trend: 0 },
+    { category: 'Marketing & Delivery', amount: `₹${Math.round(marketing).toLocaleString()}`, percentage: 5.0, trend: 0 }
   ]
 
-  // Monthly Comparison Data
-  const monthlyData: MonthlyComparison[] = [
-    { month: 'Jan', revenue: 110000, expenses: 65000, profit: 45000 },
-    { month: 'Feb', revenue: 105000, expenses: 62000, profit: 43000 },
-    { month: 'Mar', revenue: 115000, expenses: 68000, profit: 47000 },
-    { month: 'Apr', revenue: 124500, expenses: 70750, profit: 53750 }
-  ]
+  // Monthly Data - Group orders by month
+  const monthlyMap: Record<string, { revenue: number, expenses: number, profit: number }> = {};
+  
+  validOrders.forEach(o => {
+    if (o.status === 'CANCELLED' || o.orderStatus === 'CANCELLED' || o.orderStatus === 'CANCEL' || o.status === 'CANCEL' || o.orderStatus === 'REJECTED') return;
+    const date = o.createdAt ? new Date(o.createdAt) : new Date();
+    const monthKey = date.toLocaleString('default', { month: 'short' });
+    
+    if (!monthlyMap[monthKey]) {
+      monthlyMap[monthKey] = { revenue: 0, expenses: 0, profit: 0 };
+    }
+    
+    const rev = o.totalAmount || 0;
+    const exp = rev * 0.70;
+    const prof = rev - exp;
+    
+    monthlyMap[monthKey].revenue += rev;
+    monthlyMap[monthKey].expenses += exp;
+    monthlyMap[monthKey].profit += prof;
+  });
 
-  const maxValue = Math.max(...monthlyData.flatMap(d => [d.revenue, d.expenses, d.profit]))
+  const monthlyData: MonthlyComparison[] = Object.keys(monthlyMap).map(m => ({
+    month: m,
+    revenue: monthlyMap[m].revenue,
+    expenses: monthlyMap[m].expenses,
+    profit: monthlyMap[m].profit
+  })).slice(-4);
+
+  if (monthlyData.length === 0) {
+      monthlyData.push({ month: 'N/A', revenue: 0, expenses: 0, profit: 0 });
+  }
+
+  const maxValue = Math.max(1, ...monthlyData.flatMap(d => [d.revenue, d.expenses, d.profit]))
 
   return (
     <div className={`pl-page ${isDark ? 'dark-theme' : ''}`}>
@@ -264,23 +308,23 @@ const ProfitLoss: React.FC = () => {
             <div className="pl-summary-grid">
               <div className="pl-summary-item">
                 <div className="pl-summary-label">Total Revenue</div>
-                <div className="pl-summary-value">₹454,500</div>
-                <div className="pl-summary-period">Q1 2026 (3 months)</div>
+                <div className="pl-summary-value">₹{Math.round(totalRevenue).toLocaleString()}</div>
+                <div className="pl-summary-period">All Time</div>
               </div>
               <div className="pl-summary-item">
                 <div className="pl-summary-label">Total Expenses</div>
-                <div className="pl-summary-value pl-summary-value--expense">₹195,750</div>
-                <div className="pl-summary-period">Q1 2026 (3 months)</div>
+                <div className="pl-summary-value pl-summary-value--expense">₹{Math.round(totalExpenses).toLocaleString()}</div>
+                <div className="pl-summary-period">All Time</div>
               </div>
               <div className="pl-summary-item pl-summary-item--highlight">
                 <div className="pl-summary-label">Total Net Profit</div>
-                <div className="pl-summary-value pl-summary-value--profit">₹258,750</div>
-                <div className="pl-summary-period">Q1 2026 (3 months)</div>
+                <div className="pl-summary-value pl-summary-value--profit">₹{Math.round(netProfit).toLocaleString()}</div>
+                <div className="pl-summary-period">All Time</div>
               </div>
               <div className="pl-summary-item pl-summary-item--highlight">
                 <div className="pl-summary-label">Avg Profit Margin</div>
-                <div className="pl-summary-value">42.1%</div>
-                <div className="pl-summary-period">Q1 2026 Average</div>
+                <div className="pl-summary-value">{profitMargin.toFixed(1)}%</div>
+                <div className="pl-summary-period">All Time Average</div>
               </div>
             </div>
           </div>

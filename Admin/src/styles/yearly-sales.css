@@ -4,13 +4,14 @@
 ═══════════════════════════════════════════════════════ */
 
 .yearly-sales-page {
-  padding: 32px 40px;
-  max-width: 1400px;
+  padding: 28px 32px;
+  max-width: 1440px;
   margin: 0 auto;
   width: 100%;
   background: #f8fafc;
   min-height: 100vh;
   font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  box-sizing: border-box;
 }
 
 .yearly-sales-page.dark-theme {

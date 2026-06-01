@@ -30,72 +30,137 @@ interface CategoryMonthly {
   percentage: number
 }
 
-const MonthlySales: React.FC = () => {
+interface MonthlySalesProps {
+  orders?: any[]
+}
+
+const MonthlySales: React.FC<MonthlySalesProps> = ({ orders }) => {
   const { isDark } = useTheme()
   const [selectedMonth, setSelectedMonth] = useState('April')
-  const [selectedDate, setSelectedDate] = useState('2026-04-15')
+  const [selectedDate, setSelectedDate] = useState(new Date().toISOString().split('T')[0])
   const [viewMode, setViewMode] = useState<'monthly' | 'category'>('monthly')
+
+  const validOrders = Array.isArray(orders) ? orders : [];
+  
+  let totalRevenue = 0;
+  let totalOrders = 0;
+  let totalCustomers = 0;
+
+  const monthMap: Record<string, { revenue: number, orders: number, customers: number }> = {};
+  const catMonthMap: Record<string, { total: number, m: Record<string, number> }> = {};
+
+  validOrders.forEach(o => {
+    if (o.status === 'CANCELLED') return;
+    const date = o.createdAt ? new Date(o.createdAt) : new Date();
+    const mName = date.toLocaleString('default', { month: 'long', year: 'numeric' });
+    const mShort = date.toLocaleString('default', { month: 'short' });
+    
+    if (!monthMap[mName]) monthMap[mName] = { revenue: 0, orders: 0, customers: 0 };
+    
+    const rev = o.totalAmount || 0;
+    monthMap[mName].revenue += rev;
+    monthMap[mName].orders += 1;
+    monthMap[mName].customers += 1; // Assuming 1 order = 1 customer
+    
+    totalRevenue += rev;
+    totalOrders += 1;
+    totalCustomers += 1;
+
+    // Categories
+    const items = o.orderItems || o.items || (o.details && o.details.items) || [];
+    items.forEach((item: any) => {
+      // In this component, we don't have foodToCatMap prop passed, so we use a fallback category for simplicity or map from item.category if exists
+      const cat = item.category || 'Menu Items';
+      const price = item.foodItemPrice || item.price || 0;
+      const qty = item.quantity || 1;
+      const itemRev = item.total || (price * qty);
+      
+      if (!catMonthMap[cat]) catMonthMap[cat] = { total: 0, m: {} };
+      if (!catMonthMap[cat].m[mShort]) catMonthMap[cat].m[mShort] = 0;
+      
+      catMonthMap[cat].total += itemRev;
+      catMonthMap[cat].m[mShort] += itemRev;
+    });
+  });
+
+  const numMonths = Object.keys(monthMap).length || 1;
+  const avgMonthlyRev = totalRevenue / numMonths;
+  const avgCustomers = totalCustomers / numMonths;
 
   // Monthly Sales Metrics
   const metrics: MonthlySalesMetric[] = [
     {
-      title: 'Q1 Total Revenue',
-      value: '₹342,400',
-      trend: 15.8,
-      trendLabel: 'vs Q4 2025',
+      title: 'Total Revenue',
+      value: `₹${Math.round(totalRevenue).toLocaleString()}`,
+      trend: 0,
+      trendLabel: 'All Time',
       icon: <DollarSign size={20} />,
       color: 'blue'
     },
     {
       title: 'Avg Monthly Revenue',
-      value: '₹114,133',
-      trend: 8.3,
-      trendLabel: 'vs previous quarter',
+      value: `₹${Math.round(avgMonthlyRev).toLocaleString()}`,
+      trend: 0,
+      trendLabel: 'All Time',
       icon: <BarChart3 size={20} />,
       color: 'green'
     },
     {
-      title: 'Total Orders (Q1)',
-      value: '1,248',
-      trend: 22.1,
-      trendLabel: 'vs previous quarter',
+      title: 'Total Orders',
+      value: totalOrders.toLocaleString(),
+      trend: 0,
+      trendLabel: 'All Time',
       icon: <ShoppingCart size={20} />,
       color: 'orange'
     },
     {
       title: 'Avg Customers/Month',
-      value: '4,520',
-      trend: 11.5,
-      trendLabel: 'vs Q4 2025',
+      value: Math.round(avgCustomers).toLocaleString(),
+      trend: 0,
+      trendLabel: 'All Time',
       icon: <Users size={20} />,
       color: 'red'
     }
   ]
 
   // Monthly Sales Data
-  const monthlyData: MonthData[] = [
-    { month: 'January 2026', revenue: '₹108,500', orders: 398, customers: 4200, avgOrderValue: '₹272', growth: 5.2 },
-    { month: 'February 2026', revenue: '₹110,850', orders: 412, customers: 4380, avgOrderValue: '₹269', growth: 2.1 },
-    { month: 'March 2026', revenue: '₹123,050', orders: 438, customers: 4840, avgOrderValue: '₹281', growth: 10.9 },
-    { month: 'April 2026', revenue: '₹98,200', orders: 356, customers: 3980, avgOrderValue: '₹275', growth: -20.2 }
-  ]
+  const monthlyData: MonthData[] = Object.keys(monthMap).map(m => {
+    const data = monthMap[m];
+    const avg = data.orders > 0 ? data.revenue / data.orders : 0;
+    return {
+      month: m,
+      revenue: `₹${Math.round(data.revenue).toLocaleString()}`,
+      orders: data.orders,
+      customers: data.customers,
+      avgOrderValue: `₹${Math.round(avg)}`,
+      growth: 0
+    };
+  }).slice(-6); // show last 6 months
+  
+  if (monthlyData.length === 0) {
+    monthlyData.push({ month: 'N/A', revenue: '₹0', orders: 0, customers: 0, avgOrderValue: '₹0', growth: 0 });
+  }
 
   // Category-wise Monthly Sales
-  const categoryMonthly: CategoryMonthly[] = [
-    { category: 'Pizza & Pasta', january: '₹32,400', february: '₹34,200', march: '₹38,900', april: '₹28,500', total: '₹134,000', percentage: 39 },
-    { category: 'Biryani & Rice', january: '₹28,600', february: '₹29,850', march: '₹32,150', april: '₹25,300', total: '₹115,900', percentage: 34 },
-    { category: 'Breads & Sides', january: '₹18,200', february: '₹19,400', march: '₹21,600', april: '₹16,800', total: '₹75,000', percentage: 22 },
-    { category: 'Beverages', january: '₹14,300', february: '₹15,200', march: '₹17,800', april: '₹13,600', total: '₹60,900', percentage: 18 }
-  ]
+  const categoryMonthly: CategoryMonthly[] = Object.keys(catMonthMap).map(c => {
+    const data = catMonthMap[c];
+    const perc = totalRevenue > 0 ? (data.total / totalRevenue) * 100 : 0;
+    return {
+      category: c,
+      january: `₹${Math.round(data.m['Jan'] || 0).toLocaleString()}`,
+      february: `₹${Math.round(data.m['Feb'] || 0).toLocaleString()}`,
+      march: `₹${Math.round(data.m['Mar'] || 0).toLocaleString()}`,
+      april: `₹${Math.round(data.m['Apr'] || 0).toLocaleString()}`,
+      total: `₹${Math.round(data.total).toLocaleString()}`,
+      percentage: Math.round(perc)
+    };
+  }).sort((a,b) => b.percentage - a.percentage).slice(0, 5);
 
-  // Year-over-year comparison
-  const comparisonData = [
-    { quarter: 'Q1 2025', revenue: '₹296,200' },
-    { quarter: 'Q2 2025', revenue: '₹318,500' },
-    { quarter: 'Q3 2025', revenue: '₹285,900' },
-    { quarter: 'Q4 2025', revenue: '₹312,400' },
-    { quarter: 'Q1 2026', revenue: '₹342,400' }
-  ]
+  // Quarterly / Comparison Data (Mapping months to mock quarters for UI consistency)
+  const comparisonData = monthlyData.slice(-5).map((m, idx) => ({
+    quarter: m.month,
+    revenue: m.revenue
+  }));
 
   return (
     <div className={`monthly-sales-page ${isDark ? 'dark-theme' : ''}`}>
@@ -104,7 +169,7 @@ const MonthlySales: React.FC = () => {
         <div className="ms-year-selector">
           <div className="ms-year-label">
             <Calendar size={16} />
-            <span>Month:</span>
+            <span>Sales Period:</span>
           </div>
           <select 
             value={selectedMonth}
@@ -214,8 +279,9 @@ const MonthlySales: React.FC = () => {
             </div>
             <div className="ms-comparison-list">
               {comparisonData.map((item, idx) => {
-                const maxValue = 342400
-                const percentage = (parseInt(item.revenue.replace(/₹|,/g, '')) / maxValue) * 100
+                const maxRev = Math.max(...comparisonData.map(d => parseInt(d.revenue.replace(/[^0-9]/g, '')) || 0), 1)
+                const revNum = parseInt(item.revenue.replace(/[^0-9]/g, '')) || 0
+                const percentage = (revNum / maxRev) * 100
                 return (
                   <div key={idx} className="ms-comparison-item">
                     <div className="ms-comparison-info">

@@ -481,7 +481,8 @@
 }
 
 .rep-right-column .rep-card:first-child {
-  min-height: 450px;
+  min-height: auto;
+  height: fit-content;
 }
 
 .rep-left-column .rep-card:first-child {
@@ -1197,5 +1198,39 @@
   .rep-metrics-grid {
     grid-template-columns: 1fr;
     gap: 16px;
+  }
+}
+
+@media print {
+  .sb-root,
+  .db-header,
+  .rep-tab-row,
+  .no-print {
+    display: none !important;
+  }
+  #app-fixed-container,
+  .dashboard-outer-wrapper,
+  .admin-layout,
+  .main-content,
+  .db-page,
+  .db-main-content {
+    height: auto !important;
+    min-height: auto !important;
+    overflow: visible !important;
+    display: block !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    border: none !important;
+    box-shadow: none !important;
+    background: transparent !important;
+    width: 100% !important;
+  }
+  body {
+    background: #fff !important;
+    color: #000 !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    height: auto !important;
+    overflow: visible !important;
   }
 }

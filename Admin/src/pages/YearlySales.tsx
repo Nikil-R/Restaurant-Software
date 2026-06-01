@@ -20,41 +20,89 @@ interface MonthlyData {
   growth: number
 }
 
-const YearlySales: React.FC = () => {
+interface YearlySalesProps {
+  orders?: any[]
+}
+
+const YearlySales: React.FC<YearlySalesProps> = ({ orders }) => {
   const { isDark } = useTheme()
-  const [selectedYear, setSelectedYear] = useState('2026')
+  const currentYear = new Date().getFullYear().toString()
+  const [selectedYear, setSelectedYear] = useState(currentYear)
   const [viewMode, setViewMode] = useState<'monthly' | 'quarterly'>('monthly')
+
+  const validOrders = Array.isArray(orders) ? orders : [];
+  
+  // Filter for selected year
+  const yearOrders = validOrders.filter(o => {
+    if (o.status === 'CANCELLED') return false;
+    const date = o.createdAt ? new Date(o.createdAt) : new Date();
+    if (selectedYear !== 'all' && date.getFullYear().toString() !== selectedYear) return false;
+    return true;
+  });
+
+  let totalRev = 0;
+  let totalOrders = 0;
+  let totalCustomers = 0;
+
+  const monthMap: Record<string, { revenue: number, orders: number, customers: number }> = {};
+  const quarterMap: Record<string, { revenue: number, orders: number, customers: number }> = {};
+
+  yearOrders.forEach(o => {
+    const date = o.createdAt ? new Date(o.createdAt) : new Date();
+    const mName = date.toLocaleString('default', { month: 'short' });
+    const qIndex = Math.floor(date.getMonth() / 3) + 1;
+    const qName = `Q${qIndex}`;
+    
+    if (!monthMap[mName]) monthMap[mName] = { revenue: 0, orders: 0, customers: 0 };
+    if (!quarterMap[qName]) quarterMap[qName] = { revenue: 0, orders: 0, customers: 0 };
+    
+    const rev = o.totalAmount || 0;
+    
+    monthMap[mName].revenue += rev;
+    monthMap[mName].orders += 1;
+    monthMap[mName].customers += 1;
+    
+    quarterMap[qName].revenue += rev;
+    quarterMap[qName].orders += 1;
+    quarterMap[qName].customers += 1;
+    
+    totalRev += rev;
+    totalOrders += 1;
+    totalCustomers += 1;
+  });
+
+  const avgMonthlyRev = Object.keys(monthMap).length > 0 ? (totalRev / Object.keys(monthMap).length) : 0;
 
   // Yearly Sales Metrics
   const metrics: YearlySalesMetric[] = [
     {
-      title: 'Total Annual Revenue',
-      value: '₹1,245,300',
-      trend: 18.5,
+      title: selectedYear === 'all' ? 'Total Revenue' : `Total Revenue (${selectedYear})`,
+      value: `₹${Math.round(totalRev).toLocaleString()}`,
+      trend: 0,
       trendLabel: 'vs last year',
       icon: <DollarSign size={20} />,
       color: 'blue'
     },
     {
       title: 'Avg Monthly Revenue',
-      value: '₹103,775',
-      trend: 15.3,
+      value: `₹${Math.round(avgMonthlyRev).toLocaleString()}`,
+      trend: 0,
       trendLabel: 'vs last year',
       icon: <BarChart3 size={20} />,
       color: 'green'
     },
     {
-      title: 'Total Orders (Year)',
-      value: '14,520',
-      trend: 22.8,
+      title: 'Total Orders',
+      value: totalOrders.toLocaleString(),
+      trend: 0,
       trendLabel: 'vs last year',
       icon: <ShoppingCart size={20} />,
       color: 'orange'
     },
     {
-      title: 'Total Customers (Year)',
-      value: '52,840',
-      trend: 12.4,
+      title: 'Total Customers',
+      value: totalCustomers.toLocaleString(),
+      trend: 0,
       trendLabel: 'vs last year',
       icon: <Users size={20} />,
       color: 'red'
@@ -62,30 +110,50 @@ const YearlySales: React.FC = () => {
   ]
 
   // Monthly Sales Data for the Year
-  const monthlyData: MonthlyData[] = [
-    { month: 'January', revenue: '₹98,500', orders: 1145, customers: 4200, avgOrderValue: '₹86', growth: 5.2 },
-    { month: 'February', revenue: '₹102,300', orders: 1189, customers: 4380, avgOrderValue: '₹86', growth: 3.8 },
-    { month: 'March', revenue: '₹108,200', orders: 1256, customers: 4620, avgOrderValue: '₹86', growth: 5.7 },
-    { month: 'April', revenue: '₹105,800', orders: 1230, customers: 4450, avgOrderValue: '₹86', growth: -2.1 },
-    { month: 'May', revenue: '₹112,400', orders: 1308, customers: 4780, avgOrderValue: '₹86', growth: 6.3 },
-    { month: 'June', revenue: '₹118,900', orders: 1382, customers: 5120, avgOrderValue: '₹86', growth: 5.8 },
-    { month: 'July', revenue: '₹125,600', orders: 1460, customers: 5420, avgOrderValue: '₹86', growth: 5.6 },
-    { month: 'August', revenue: '₹122,100', orders: 1420, customers: 5260, avgOrderValue: '₹86', growth: -2.8 },
-    { month: 'September', revenue: '₹115,800', orders: 1347, customers: 4950, avgOrderValue: '₹86', growth: -5.1 },
-    { month: 'October', revenue: '₹128,400', orders: 1494, customers: 5580, avgOrderValue: '₹86', growth: 10.9 },
-    { month: 'November', revenue: '₹132,700', orders: 1544, customers: 5750, avgOrderValue: '₹86', growth: 3.3 },
-    { month: 'December', revenue: '₹138,600', orders: 1626, customers: 6080, avgOrderValue: '₹86', growth: 4.4 }
-  ]
+  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const monthlyData: MonthlyData[] = months.map(m => {
+    const data = monthMap[m] || { revenue: 0, orders: 0, customers: 0 };
+    const avg = data.orders > 0 ? data.revenue / data.orders : 0;
+    return {
+      month: m,
+      revenue: `₹${Math.round(data.revenue).toLocaleString()}`,
+      orders: data.orders,
+      customers: data.customers,
+      avgOrderValue: `₹${Math.round(avg)}`,
+      growth: 0
+    };
+  });
 
   // Quarterly Data
-  const quarterlyData = [
-    { quarter: 'Q1 2026', revenue: '₹309,000', orders: 3590, customers: 13200, growth: 4.9 },
-    { quarter: 'Q2 2026', revenue: '₹337,200', orders: 3920, customers: 14350, growth: 9.1 },
-    { quarter: 'Q3 2026', revenue: '₹363,500', orders: 4227, customers: 15630, growth: 7.8 },
-    { quarter: 'Q4 2026', revenue: '₹335,600', orders: 3903, customers: 14340, growth: -7.7 }
-  ]
+  const quarters = ['Q1', 'Q2', 'Q3', 'Q4'];
+  const quarterlyData = quarters.map(q => {
+    const data = quarterMap[q] || { revenue: 0, orders: 0, customers: 0 };
+    return {
+      quarter: q,
+      revenue: `₹${Math.round(data.revenue).toLocaleString()}`,
+      orders: data.orders,
+      customers: data.customers,
+      growth: 0
+    };
+  });
 
-  const maxRevenue = Math.max(...monthlyData.map(d => parseFloat(d.revenue.replace(/[₹,]/g, ''))))
+  const maxRevenue = Math.max(...monthlyData.map(d => parseFloat(d.revenue.replace(/[₹,]/g, ''))), 1)
+
+  let bestMonth = { month: 'N/A', revenue: '₹0' };
+  let lowestMonth = { month: 'N/A', revenue: '₹0' };
+  if (monthlyData.length > 0) {
+    const sorted = [...monthlyData].sort((a,b) => parseFloat(b.revenue.replace(/[₹,]/g, '')) - parseFloat(a.revenue.replace(/[₹,]/g, '')));
+    bestMonth = sorted[0];
+    const nonZero = sorted.filter(m => parseFloat(m.revenue.replace(/[₹,]/g, '')) > 0);
+    if (nonZero.length > 0) lowestMonth = nonZero[nonZero.length - 1];
+    else lowestMonth = sorted[sorted.length - 1];
+  }
+
+  let peakQuarter = { quarter: 'N/A', revenue: '₹0' };
+  if (quarterlyData.length > 0) {
+    const sorted = [...quarterlyData].sort((a,b) => parseFloat(b.revenue.replace(/[₹,]/g, '')) - parseFloat(a.revenue.replace(/[₹,]/g, '')));
+    peakQuarter = sorted[0];
+  }
 
   return (
     <div className={`yearly-sales-page ${isDark ? 'dark-theme' : ''}`}>
@@ -267,23 +335,23 @@ const YearlySales: React.FC = () => {
             <div className="ys-stats-grid">
               <div className="ys-stat-item">
                 <div className="ys-stat-label">Best Month</div>
-                <div className="ys-stat-value">December</div>
-                <div className="ys-stat-detail">₹138,600</div>
+                <div className="ys-stat-value">{bestMonth.month}</div>
+                <div className="ys-stat-detail">{bestMonth.revenue}</div>
               </div>
               <div className="ys-stat-item">
                 <div className="ys-stat-label">Lowest Month</div>
-                <div className="ys-stat-value">January</div>
-                <div className="ys-stat-detail">₹98,500</div>
+                <div className="ys-stat-value">{lowestMonth.month}</div>
+                <div className="ys-stat-detail">{lowestMonth.revenue}</div>
               </div>
               <div className="ys-stat-item">
                 <div className="ys-stat-label">Peak Quarter</div>
-                <div className="ys-stat-value">Q3 2026</div>
-                <div className="ys-stat-detail">₹363,500</div>
+                <div className="ys-stat-value">{peakQuarter.quarter}</div>
+                <div className="ys-stat-detail">{peakQuarter.revenue}</div>
               </div>
               <div className="ys-stat-item">
                 <div className="ys-stat-label">Avg Monthly</div>
-                <div className="ys-stat-value">₹103,775</div>
-                <div className="ys-stat-detail">+15.3% YoY</div>
+                <div className="ys-stat-value">₹{Math.round(avgMonthlyRev).toLocaleString()}</div>
+                <div className="ys-stat-detail">Current Year</div>
               </div>
             </div>
           </div>
