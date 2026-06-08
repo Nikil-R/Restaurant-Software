@@ -5,9 +5,9 @@
 // Base URL Configuration
 const getBaseUrl = () => {
   try {
-    return (import.meta as any).env?.VITE_API_BASE_URL || 'http://15.206.117.213:8083'
+    return (import.meta as any).env?.VITE_API_BASE_URL || 'http://13.232.70.137:8083'
   } catch (e) {
-    return 'http://15.206.117.213:8083'
+    return 'http://13.232.70.137:8083'
   }
 }
 
