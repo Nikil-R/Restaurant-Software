@@ -7,7 +7,7 @@ export default defineConfig({
   server: {
     proxy: {
       '/nanoApp': {
-        target: 'http://13.232.70.137:8083',
+        target: 'https://13.232.59.23',
         changeOrigin: true,
       },
     },

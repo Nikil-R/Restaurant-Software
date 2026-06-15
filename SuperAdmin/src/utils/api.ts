@@ -2,7 +2,7 @@
 // Super Admin API Layer
 // ========================================
 export const getBaseUrl = () => {
-  return import.meta.env.VITE_API_BASE_URL || 'http://13.232.70.137:8083';
+  return import.meta.env.VITE_API_BASE_URL || 'https://13.232.59.23';
 };
 
 export async function apiCall(endpoint: string, options: RequestInit = {}) {
